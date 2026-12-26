@@ -354,8 +354,8 @@
         bossManaged: true,
         x, z,
         radius: radius || 3.0,
-        color: color || [1.0, 0.45, 0.14],
-        warnColor: (extra && extra.warnColor) || color || [1.0, 0.35, 0.12],
+        color: color || [0.95, 0.38, 0.10],
+        warnColor: (extra && extra.warnColor) || color || [1.0, 0.36, 0.08],
         delay: life || 0.6,
         life: life || 0.5,
         maxLife: life || 0.5,
@@ -609,7 +609,6 @@
     playSfx('boss_roar', 1.0);
     fx.shake(threshold.phase >= 3 ? 1.4 : 1.05);
     fx.toast(`${en.name.toUpperCase()} — ${threshold.title}!`, threshold.bannerColor || '#ffbb33');
-    fx.floatingText(en.x, 3.2 * en.scale, en.z, threshold.title, threshold.bannerColor || '#ffbb33', 1.45);
     fx.spawnAoEVisual('ring', en.x, en.z, 6.5, threshold.glow, 0.75);
     fx.burst(en.x, 1.4, en.z, threshold.glow, 24, 7.2, 0.75, 0.28, 3.0, 1.2);
     setAnimState(en, 'phase_transition', 0.4);
@@ -687,10 +686,10 @@
         });
       }
       if (pt.timer < 0.1 && en.bossTelegraphs.length === 0) {
-        fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 4.5, [0.95, 0.28, 0.38], 0.95, { warnColor: [0.30, 1.0, 0.48], shape: 'ring' });
-        fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 9.4, [0.28, 1.0, 0.48], 1.45, { warnColor: [0.95, 0.28, 0.38], shape: 'ring', innerRadius: 4.3 });
-        emitBossTelegraph(en, { kind: 'ring', x: en.x, z: en.z, radius: 4.5, color: [0.95, 0.28, 0.38], progress: 0 });
-        emitBossTelegraph(en, { kind: 'ring', x: en.x, z: en.z, radius: 9.4, innerRadius: 4.3, color: [0.28, 1.0, 0.48], progress: 0 });
+        fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 4.5, [0.84, 0.22, 0.30], 0.95, { warnColor: [0.24, 0.92, 0.42], shape: 'ring' });
+        fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 9.4, [0.24, 0.92, 0.42], 1.45, { warnColor: [0.84, 0.22, 0.30], shape: 'ring', innerRadius: 4.3 });
+        emitBossTelegraph(en, { kind: 'ring', x: en.x, z: en.z, radius: 4.5, color: [0.84, 0.22, 0.30], progress: 0 });
+        emitBossTelegraph(en, { kind: 'ring', x: en.x, z: en.z, radius: 9.4, innerRadius: 4.3, color: [0.24, 0.92, 0.42], progress: 0 });
       }
       if (!pt.didBlast1 && pt.timer >= 0.95) {
         pt.didBlast1 = true;
@@ -737,7 +736,7 @@
       const h = tNorm < 0.45 ? lerp(0, 1.9, tNorm / 0.45) : lerp(1.9, 0, Math.min(1, (tNorm - 0.45) / 0.35));
       setAirborne(en, Math.max(0, h));
       if (pt.timer < 0.1 && en.bossTelegraphs.length === 0) {
-        fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 8.8, pt.phase === 3 ? [1.0, 0.20, 0.08] : [1.0, 0.56, 0.12], 0.85, { warnColor: [1.0, 0.84, 0.32], shape: 'ring' });
+        fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 8.8, pt.phase === 3 ? [0.92, 0.18, 0.06] : [1.0, 0.36, 0.08], 0.85, { warnColor: [1.0, 0.36, 0.08], shape: 'ring' });
       }
       if (Math.random() < 0.95) {
         const a = Math.random() * Math.PI * 2;
@@ -885,6 +884,7 @@
   function updateHazards(en, dt, fx) {
     const S = getState();
     const p = S && S.player;
+    emitActiveTelegraphEmbers(en, fx);
     if (!en.bossHazards || en.bossHazards.length === 0) return;
 
     for (let i = en.bossHazards.length - 1; i >= 0; i--) {
@@ -958,6 +958,62 @@
       } else if (hz.life <= 0) {
         en.bossHazards.splice(i, 1);
       }
+    }
+  }
+
+  function emitActiveTelegraphEmbers(en, fx) {
+    const S = getState();
+    if (!S || !S.aoeEffects || S.aoeEffects.length === 0) return;
+    let emitted = 0;
+    const MAX_PER_FRAME = 4;
+    for (let i = 0; i < S.aoeEffects.length && emitted < MAX_PER_FRAME; i++) {
+      const aoe = S.aoeEffects[i];
+      if (!aoe || aoe.type !== 'boss_telegraph' || aoe.life <= 0) continue;
+      if (Math.random() > 0.65) continue;
+      const baseCol = aoe.warnColor || aoe.color || [1.0, 0.36, 0.08];
+      // Slight incandescent shift toward molten core without washing into flat neon yellow
+      const sparkCol = [
+        Math.min(1.0, baseCol[0] * 1.08),
+        Math.min(1.0, baseCol[1] * 1.15 + 0.06),
+        Math.min(1.0, baseCol[2] * 1.05)
+      ];
+      let px = aoe.x;
+      let pz = aoe.z;
+      if (aoe.shape === 'line') {
+        const ang = aoe.angle || 0;
+        const d = randRange(0.4, aoe.length || 8.0);
+        const wOff = randRange(-(aoe.width || 1.6) * 0.48, (aoe.width || 1.6) * 0.48);
+        px += Math.sin(ang) * d + Math.cos(ang) * wOff;
+        pz += Math.cos(ang) * d - Math.sin(ang) * wOff;
+      } else if (aoe.shape === 'cone') {
+        const ang = (aoe.angle || 0) + randRange(-(aoe.arcSpan || 1.4) * 0.5, (aoe.arcSpan || 1.4) * 0.5);
+        const r = (aoe.radius || 4.5) * (0.55 + Math.random() * 0.45);
+        px += Math.sin(ang) * r;
+        pz += Math.cos(ang) * r;
+      } else {
+        const a = Math.random() * Math.PI * 2;
+        const outer = aoe.radius || 3.0;
+        const inner = aoe.innerRadius || 0;
+        const r = (inner > 0 && Math.random() < 0.35) ? inner : outer * randRange(0.86, 1.02);
+        px += Math.cos(a) * r;
+        pz += Math.sin(a) * r;
+      }
+      fx.spawnParticle({
+        x: px,
+        y: randRange(0.10, 0.28),
+        z: pz,
+        vx: randRange(-0.42, 0.42),
+        vy: randRange(1.45, 3.15),
+        vz: randRange(-0.42, 0.42),
+        color: sparkCol,
+        size: randRange(0.08, 0.15),
+        life: randRange(0.32, 0.62),
+        gravity: -0.65,
+        alpha: 0.92,
+        glow: true,
+        additive: true
+      });
+      emitted++;
     }
   }
 
@@ -1226,7 +1282,7 @@
             kind: 'delayed_blast', aoeType: 'boss_telegraph',
             x: safe.x, z: safe.z, radius: 2.35,
             life: 0.85, dmg: en.dmg * 1.18,
-            color: [1.0, 0.76, 0.20], warnColor: [1.0, 0.28, 0.16],
+            color: [0.95, 0.56, 0.14], warnColor: [0.92, 0.22, 0.12],
             sfx: 'lightning', shake: 0.34, particles: 14,
             skyBolt: true, decalColor: [0.18, 0.08, 0.03]
           }, fx);
@@ -1265,8 +1321,8 @@
           fx.burst(en.x, 1.3, en.z, [1.0, 0.34, 0.16], 16, 5.5, 0.42, 0.22, 0, 1.0);
           en.bossTelegraphAngle = md.aimAngle;
           const span = (260 * Math.PI) / 180;
-          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 5.0, [1.0, 0.26, 0.14], 0.55, {
-            warnColor: [1.0, 0.85, 0.30], shape: 'cone', angle: md.aimAngle, arcSpan: span, length: 5.0
+          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 5.0, [0.92, 0.22, 0.12], 0.55, {
+            warnColor: [0.95, 0.56, 0.14], shape: 'cone', angle: md.aimAngle, arcSpan: span, length: 5.0
           });
           emitBossTelegraph(en, { kind: 'cone', x: en.x, z: en.z, radius: 5.0, angle: md.aimAngle, arcSpan: span, color: [1.0, 0.26, 0.14], progress: 0 });
           setAnimState(en, 'windup', 0.2);
@@ -1374,8 +1430,8 @@
             en.ry = md.dir;
             en.bossTelegraphAngle = md.dir;
             md.didHit = false;
-            fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 8.5, [1.0, 0.30, 0.14], teleDur, {
-              warnColor: [1.0, 0.90, 0.36], shape: 'line', angle: md.dir, length: 8.5, width: 1.9
+            fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 8.5, [0.92, 0.24, 0.12], teleDur, {
+              warnColor: [0.95, 0.56, 0.14], shape: 'line', angle: md.dir, length: 8.5, width: 1.9
             });
             playSfx('arcane', 0.72);
             fx.burst(en.x, 1.8, en.z, [1.0, 0.92, 0.42], 8, 3.8, 0.28, 0.22, 0, 0.5);
@@ -1405,7 +1461,7 @@
               kind: 'delayed_blast', aoeType: 'boss_telegraph',
               x: en.x + randRange(-0.4, 0.4), z: en.z + randRange(-0.4, 0.4),
               radius: 2.0, life: 0.65, dmg: en.dmg * 0.78,
-              color: [1.0, 0.48, 0.14], warnColor: [1.0, 0.90, 0.36],
+              color: [0.95, 0.42, 0.12], warnColor: [0.95, 0.56, 0.14],
               sfx: 'fire', shake: 0.16, particles: 8
             }, fx);
           }
@@ -1455,8 +1511,8 @@
           en.bossBeamActive = false;
           en.bossTelegraphAngle = md.startAngle;
           en.ry = md.startAngle;
-          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.2, [1.0, 0.88, 0.38], 0.70, {
-            warnColor: [1.0, 0.24, 0.14], shape: 'line', angle: md.startAngle, length: BEAM_LEN, width: 1.6
+          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.2, [0.95, 0.56, 0.14], 0.70, {
+            warnColor: [0.92, 0.22, 0.12], shape: 'line', angle: md.startAngle, length: BEAM_LEN, width: 1.6
           });
           emitBossTelegraph(en, { kind: 'line', x: en.x, z: en.z, angle: md.startAngle, length: BEAM_LEN, width: 1.6, color: [1.0, 0.86, 0.32], progress: 0 });
           playSfx('arcane', 0.95);
@@ -1583,8 +1639,8 @@
             const safe = fx.clampWalkable(md.targetX, md.targetZ, en.radius || 1.1);
             md.targetX = safe.x;
             md.targetZ = safe.z;
-            fx.spawnAoEVisual('boss_telegraph', md.targetX, md.targetZ, 3.8, [0.46, 1.0, 0.28], leapDur - t, {
-              warnColor: [0.95, 0.28, 0.36], shape: 'ring'
+            fx.spawnAoEVisual('boss_telegraph', md.targetX, md.targetZ, 3.8, [0.24, 0.92, 0.42], leapDur - t, {
+              warnColor: [0.84, 0.22, 0.30], shape: 'ring'
             });
           }
           // Glide horizontally to locked target
@@ -1618,7 +1674,7 @@
                   kind: 'delayed_blast', aoeType: 'boss_telegraph',
                   x: safeF.x, z: safeF.z, radius: 1.45,
                   life: 0.26 + s * 0.13, dmg: en.dmg * 0.85,
-                  color: [0.24, 1.0, 0.48], warnColor: [0.55, 1.0, 0.24],
+                  color: [0.20, 0.86, 0.40], warnColor: [0.24, 0.92, 0.42],
                   sfx: 'poison', shake: 0.12, particles: 7,
                   decalColor: [0.12, 0.44, 0.20]
                 }, fx);
@@ -1690,8 +1746,8 @@
             const a = en.ry + (k / 3) * Math.PI * 2 + 0.5;
             const pos = fx.clampWalkable(en.x + Math.cos(a) * 4.2, en.z + Math.sin(a) * 4.2, 0.6);
             md.spots.push(pos);
-            fx.spawnAoEVisual('boss_telegraph', pos.x, pos.z, 1.55, [0.22, 1.0, 0.56], 0.90, {
-              warnColor: [0.65, 1.0, 0.28], shape: 'ring'
+            fx.spawnAoEVisual('boss_telegraph', pos.x, pos.z, 1.55, [0.18, 0.82, 0.44], 0.90, {
+              warnColor: [0.24, 0.92, 0.42], shape: 'ring'
             });
           }
           playSfx('poison', 0.9);
@@ -1767,8 +1823,8 @@
             if (md.comboT <= dt * 1.2) {
               md.aim = toP;
               const isSlam = md.comboStep === 2;
-              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, isSlam ? 3.8 : 4.1, [0.30, 1.0, 0.48], windups[md.comboStep], {
-                warnColor: [0.95, 0.30, 0.38], shape: isSlam ? 'ring' : 'cone', angle: toP, arcSpan: Math.PI * 0.9
+              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, isSlam ? 3.8 : 4.1, [0.24, 0.92, 0.42], windups[md.comboStep], {
+                warnColor: [0.84, 0.22, 0.30], shape: isSlam ? 'ring' : 'cone', angle: toP, arcSpan: Math.PI * 0.9
               });
               setAnimState(en, 'windup', 0.35);
             }
@@ -1842,7 +1898,7 @@
             kind: 'delayed_blast', aoeType: 'boss_telegraph',
             x: en.x, z: en.z, radius: r, innerRadius: inner,
             life: 0.65, dmg: en.dmg * 1.15,
-            color: [0.28, 1.0, 0.48], warnColor: [0.95, 0.30, 0.38],
+            color: [0.24, 0.92, 0.42], warnColor: [0.84, 0.22, 0.30],
             sfx: 'poison', shake: 0.38, particles: 20
           }, fx);
           md.ringIdx++;
@@ -1880,7 +1936,7 @@
           if (md.windup) {
             en.ry = lerpAngle(en.ry, toP, clamp(dt * 8, 0, 1));
             if (md.st <= dt * 1.2) {
-              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 4.5, [1.0, 0.46, 0.10], 0.55, { warnColor: [1.0, 0.85, 0.30], shape: 'cone', angle: toP, arcSpan: 2.35 });
+              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 4.5, [0.92, 0.28, 0.08], 0.55, { warnColor: [1.0, 0.36, 0.08], shape: 'cone', angle: toP, arcSpan: 2.35 });
               setAnimState(en, 'windup', 0.25);
             }
             if (md.st >= 0.55) {
@@ -1914,7 +1970,7 @@
           if (md.windup) {
             if (md.st <= dt * 1.2) {
               md.dir = toP;
-              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 7.6, [1.0, 0.38, 0.08], 0.42, { warnColor: [1.0, 0.88, 0.32], shape: 'line', angle: md.dir, length: 7.6, width: 2.0 });
+              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 7.6, [0.92, 0.26, 0.06], 0.42, { warnColor: [1.0, 0.36, 0.08], shape: 'line', angle: md.dir, length: 7.6, width: 2.0 });
               playSfx('fire', 0.75);
               setAnimState(en, 'windup', 0.4);
             }
@@ -1936,7 +1992,7 @@
             if (md.st <= dt * 1.2) {
               md.dir = toP;
               en.ry = toP;
-              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 7.8, [1.0, 0.28, 0.06], 0.60, { warnColor: [1.0, 0.88, 0.32], shape: 'cone', angle: md.dir, arcSpan: 1.3 });
+              fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 7.8, [0.92, 0.22, 0.06], 0.60, { warnColor: [1.0, 0.36, 0.08], shape: 'cone', angle: md.dir, arcSpan: 1.3 });
               setAnimState(en, 'windup', 0.6);
             }
             if (md.st >= 0.60) {
@@ -1988,7 +2044,7 @@
                   kind: 'delayed_blast', aoeType: 'boss_telegraph',
                   x: safe.x, z: safe.z, radius: 1.55,
                   life: 0.75 + s * 0.13, dmg: en.dmg * 1.18,
-                  color: [1.0, 0.44, 0.08], warnColor: [1.0, 0.88, 0.30],
+                  color: [0.95, 0.34, 0.08], warnColor: [1.0, 0.36, 0.08],
                   sfx: 'fire', shake: 0.22, particles: 10,
                   decalColor: [0.12, 0.03, 0.02]
                 }, fx);
@@ -2018,7 +2074,7 @@
             kind: 'delayed_blast', aoeType: 'boss_telegraph',
             x: safe.x, z: safe.z, radius: 2.75,
             life: 0.92, dmg: en.dmg * 1.25,
-            color: [1.0, 0.36, 0.06], warnColor: [1.0, 0.82, 0.24],
+            color: [0.92, 0.26, 0.06], warnColor: [1.0, 0.36, 0.08],
             sfx: 'heavy_hit', shake: 0.44, particles: 18,
             decalColor: [0.10, 0.03, 0.02]
           }, fx);
@@ -2072,8 +2128,8 @@
               const safe = fx.clampWalkable(md.targetX, md.targetZ, en.radius || 1.2);
               md.targetX = safe.x;
               md.targetZ = safe.z;
-              fx.spawnAoEVisual('boss_telegraph', md.targetX, md.targetZ, 5.2, [1.0, 0.22, 0.06], airDur - t, {
-                warnColor: [1.0, 0.90, 0.34], shape: 'ring'
+              fx.spawnAoEVisual('boss_telegraph', md.targetX, md.targetZ, 5.2, [0.92, 0.20, 0.06], airDur - t, {
+                warnColor: [1.0, 0.36, 0.08], shape: 'ring'
               });
               fx.toast('Azrael plummets from the heavens — DODGE!', '#ffaa38');
               playSfx('arcane', 0.95);
@@ -2148,8 +2204,8 @@
           md.centerA = toP;
           md.hitCd = 0;
           en.ry = md.startA;
-          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, CONE_LEN, [1.0, 0.58, 0.14], 0.65, {
-            warnColor: [1.0, 0.90, 0.36], shape: 'cone', angle: md.centerA, arcSpan: SWEEP_ARC
+          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, CONE_LEN, [0.96, 0.36, 0.08], 0.65, {
+            warnColor: [1.0, 0.36, 0.08], shape: 'cone', angle: md.centerA, arcSpan: SWEEP_ARC
           });
           playSfx('fire', 0.9);
           setAnimState(en, 'windup', 0.45);
@@ -2201,8 +2257,8 @@
             en.ry = md.dir;
             md.didHit = false;
             md.trailT = 0;
-            fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 10.5, [1.0, 0.30, 0.06], 0.42, {
-              warnColor: [1.0, 0.88, 0.32], shape: 'line', angle: md.dir, length: 10.5, width: 2.2
+            fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 10.5, [0.92, 0.24, 0.06], 0.42, {
+              warnColor: [1.0, 0.36, 0.08], shape: 'line', angle: md.dir, length: 10.5, width: 2.2
             });
             playSfx('fire', 0.8);
             setAnimState(en, 'windup', 0.3);
@@ -2261,8 +2317,8 @@
           en.bossBeamColor = [1.0, 0.38, 0.08];
           en.bossBeamActive = false;
           en.bossBeam2Active = false;
-          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.0, [1.0, 0.30, 0.06], 0.75, { warnColor: [1.0, 0.90, 0.34], shape: 'line', angle: md.startA, length: BEAM_LEN, width: 1.5 });
-          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.0, [1.0, 0.30, 0.06], 0.75, { warnColor: [1.0, 0.90, 0.34], shape: 'line', angle: md.startA + Math.PI, length: BEAM_LEN, width: 1.5 });
+          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.0, [0.92, 0.22, 0.06], 0.75, { warnColor: [1.0, 0.36, 0.08], shape: 'line', angle: md.startA, length: BEAM_LEN, width: 1.5 });
+          fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.0, [0.92, 0.22, 0.06], 0.75, { warnColor: [1.0, 0.36, 0.08], shape: 'line', angle: md.startA + Math.PI, length: BEAM_LEN, width: 1.5 });
           playSfx('arcane', 1.0);
           setAnimState(en, 'windup', 0.6);
           en.bossMoveStage = 1;
@@ -2378,7 +2434,7 @@
           kind: 'delayed_blast', aoeType: 'boss_telegraph',
           x: safe.x, z: safe.z, radius: 2.35,
           life: 0.95, dmg: en.dmg * 0.95,
-          color: [1.0, 0.36, 0.06], warnColor: [1.0, 0.85, 0.28],
+          color: [0.92, 0.26, 0.06], warnColor: [1.0, 0.36, 0.08],
           sfx: 'fire', shake: 0.28, particles: 12,
           decalColor: [0.10, 0.03, 0.02]
         }, fx);

@@ -3253,6 +3253,350 @@ html, body {
   text-align: right;
 }
 
+/* ============================================================================
+   PASS 2 ART DIRECTION POLISH:
+   Title Lockup Backdrop & Slimmer Class Cards, Centered Boss Phase Banner,
+   Compact Zero-Clip Controls Modal, Tucked Hint Strip & Empty Slot Filigree
+   ============================================================================ */
+
+/* 1. Title Screen: Raised Top Lockup + Soft Dark Radial Backdrop Behind Subtitle */
+#title-screen {
+  padding: 6px 22px 10px;
+  background:
+    radial-gradient(ellipse 68% 60% at 50% 48%, rgba(0, 0, 0, 0.0) 0%, rgba(5, 4, 7, 0.34) 68%, rgba(4, 3, 5, 0.86) 100%),
+    linear-gradient(180deg, rgba(4, 3, 7, 0.86) 0%, rgba(5, 4, 8, 0.52) 13%, transparent 25%, transparent 70%, rgba(4, 3, 6, 0.90) 100%);
+}
+
+.title-header {
+  position: relative;
+  margin-top: -2px;
+  padding: 4px 56px 10px;
+  background: radial-gradient(ellipse 74% 88% at 50% 46%, rgba(5, 4, 8, 0.84) 0%, rgba(5, 4, 8, 0.56) 56%, rgba(5, 4, 8, 0) 100%);
+}
+
+.title-crest {
+  margin-bottom: 1px;
+  gap: 10px;
+}
+
+.title-crest-line {
+  width: 78px;
+}
+
+.title-logo {
+  font-size: clamp(28px, 4.0vw, 44px);
+  line-height: 1.02;
+}
+
+.title-subtitle {
+  display: inline-block;
+  position: relative;
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  margin-top: 2px;
+  padding: 2px 26px 3px;
+  color: #dbc294;
+  background: radial-gradient(ellipse 80% 90% at 50% 50%, rgba(4, 3, 7, 0.92) 0%, rgba(4, 3, 7, 0.68) 62%, rgba(4, 3, 7, 0) 100%);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 12px rgba(0, 0, 0, 0.95);
+}
+
+/* 2. Slimmed Bottom Class Cards (~28% shorter so boots, legs & campfire rim-light shine) */
+.title-bottom {
+  gap: 7px;
+  max-width: 900px;
+}
+
+.class-cards {
+  gap: 10px;
+}
+
+.class-card {
+  padding: 6px 10px 6px;
+  gap: 3px;
+}
+
+.class-card-head {
+  padding-bottom: 2px;
+}
+
+.class-card-name {
+  font-size: 14.5px;
+  line-height: 1.1;
+}
+
+.class-card-title {
+  font-size: 10px;
+}
+
+.class-card-lore {
+  display: block;
+  font-size: 10.2px;
+  line-height: 1.24;
+  min-height: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: unset;
+}
+
+.class-stats-row {
+  padding: 2px 6px;
+  gap: 4px;
+}
+
+.class-stat-pill {
+  line-height: 1.05;
+}
+
+.class-stat-pill span:first-child {
+  font-size: 8px;
+}
+
+.class-stat-pill span:last-child {
+  font-size: 10.5px;
+}
+
+.class-skill-previews {
+  margin-top: 1px;
+  gap: 4px;
+}
+
+.class-skill-mini {
+  width: 24px;
+  height: 24px;
+}
+
+#title-screen .title-actions .gothic-btn-primary {
+  padding: 8px 24px;
+  font-size: 13.5px;
+}
+
+/* 3. Centered Dramatic Gothic Boss Phase Banner (anchored directly below Boss HP Bar) */
+.boss-phase-banner {
+  position: relative;
+  margin-top: 6px;
+  padding: 5px 30px 6px;
+  min-width: min(360px, 82vw);
+  text-align: center;
+  background: linear-gradient(90deg, transparent 0%, rgba(12, 7, 9, 0.88) 18%, rgba(16, 8, 10, 0.94) 50%, rgba(12, 7, 9, 0.88) 82%, transparent 100%);
+  pointer-events: none;
+  z-index: 9;
+}
+
+.boss-phase-banner.is-active {
+  animation: bossPhaseBannerAnim 3.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bpb-rule {
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bpb-color, #ff9c38) 55%, #5c3b1e) 24%, var(--bpb-color, #ff9c38) 50%, color-mix(in srgb, var(--bpb-color, #ff9c38) 55%, #5c3b1e) 76%, transparent 100%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--bpb-color, #ff9c38) 45%, transparent);
+}
+
+.bpb-title {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bpb-color, #ffb84d);
+  padding: 4px 0 1px;
+  text-shadow:
+    0 2px 5px #000,
+    0 0 14px color-mix(in srgb, var(--bpb-color, #ff9c38) 58%, transparent);
+}
+
+.bpb-sub {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #dfd0b4;
+  padding-bottom: 4px;
+  text-shadow: 0 1px 4px #000;
+}
+
+@keyframes bossPhaseBannerAnim {
+  0%   { opacity: 0; transform: translateY(-6px) scale(0.95); }
+  11%  { opacity: 1; transform: translateY(0) scale(1); }
+  78%  { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+/* 4. Compact Zero-Clip Controls & Settings Modal (with graceful themed scrollbar fallback) */
+.modal-window.modal-controls .modal-header {
+  padding: 8px 14px;
+}
+
+.modal-window.modal-controls .modal-title {
+  font-size: 17px;
+}
+
+.controls-modal-body {
+  padding: 9px 14px 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5434 #0d0b10;
+}
+
+.controls-modal-body .section-heading {
+  font-size: 11.5px;
+  padding-bottom: 3px;
+  margin-bottom: 6px;
+}
+
+.controls-mid-cols {
+  margin-top: 8px;
+  gap: 12px;
+}
+
+.controls-ref-heading {
+  margin-top: 8px;
+}
+
+.controls-modal-body .scheme-cards-grid {
+  gap: 8px;
+}
+
+.controls-modal-body .scheme-card {
+  padding: 7px 9px;
+  gap: 3px;
+}
+
+.controls-modal-body .scheme-card-title {
+  font-size: 12.5px;
+}
+
+.controls-modal-body .scheme-card-desc {
+  font-size: 10px;
+  line-height: 1.28;
+}
+
+.controls-modal-body .settings-stack {
+  gap: 4px;
+}
+
+.controls-modal-body .setting-toggle-row {
+  padding: 5px 8px;
+}
+
+.controls-modal-body .setting-toggle-info strong {
+  font-size: 11.5px;
+}
+
+.controls-modal-body .setting-toggle-info span {
+  font-size: 9.8px;
+  line-height: 1.2;
+}
+
+.controls-modal-body .setting-slider-row {
+  padding: 5px 8px 6px;
+  gap: 3px;
+}
+
+.controls-modal-body .setting-slider-head strong {
+  font-size: 11.5px;
+}
+
+.controls-modal-body .setting-slider-val {
+  font-size: 11px;
+}
+
+.controls-modal-body .controls-grid {
+  gap: 4px 12px;
+}
+
+.controls-modal-body .ctrl-row {
+  padding: 4px 7px;
+}
+
+.controls-modal-body .ctrl-key {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.controls-modal-body .ctrl-desc {
+  font-size: 10.8px;
+}
+
+/* 5. Sleeker, Lower-Opacity Control Hint Strip Tucked Tightly Above Bottom HUD Deck */
+#hud-bottom {
+  gap: 0;
+}
+
+.control-hint-strip {
+  position: relative;
+  z-index: 6;
+  margin-bottom: -18px;
+  gap: 6px;
+  padding: 2px 8px 2px 10px;
+  background: rgba(8, 7, 11, 0.54);
+  border: 1px solid rgba(112, 92, 62, 0.24);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.58);
+  font-size: 9.5px;
+  color: rgba(206, 194, 170, 0.72);
+  opacity: 0.74;
+  transition: opacity 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.control-hint-strip:hover {
+  opacity: 0.96;
+  background: rgba(10, 8, 13, 0.78);
+  border-color: rgba(158, 128, 78, 0.44);
+}
+
+.control-hint-strip .ch-k {
+  color: rgba(226, 200, 144, 0.90);
+}
+
+.control-hint-strip .ch-sep {
+  margin: 0 2px;
+}
+
+.control-hint-dismiss {
+  font-size: 11.5px;
+}
+
+/* 6. Engraved Dark Gothic Border & Filigree Texture Inside Empty Backpack/Stash Slots */
+.item-slot.empty-slot {
+  background-color: #08070a;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(120, 98, 66, 0.06) 0%, rgba(5, 4, 7, 0.52) 72%),
+    var(--tex-soot-leather);
+  border-color: #312924;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.95),
+    inset 0 0 0 1px rgba(145, 118, 76, 0.09);
+}
+
+.item-slot.empty-slot::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+  border: 1px solid rgba(132, 108, 72, 0.13);
+  background:
+    linear-gradient(135deg, rgba(168, 138, 88, 0.22) 0 4px, transparent 4px) top left / 7px 7px no-repeat,
+    linear-gradient(225deg, rgba(168, 138, 88, 0.22) 0 4px, transparent 4px) top right / 7px 7px no-repeat,
+    linear-gradient(45deg, rgba(168, 138, 88, 0.22) 0 4px, transparent 4px) bottom left / 7px 7px no-repeat,
+    linear-gradient(315deg, rgba(168, 138, 88, 0.22) 0 4px, transparent 4px) bottom right / 7px 7px no-repeat;
+}
+
+.item-slot.empty-slot::after {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid rgba(142, 116, 76, 0.14);
+  box-shadow: inset 0 0 0 2px rgba(8, 7, 10, 0.72), inset 0 0 0 3px rgba(142, 116, 76, 0.08);
+  pointer-events: none;
+}
+
 @media (max-width: 760px) {
   .scheme-cards-grid {
     grid-template-columns: 1fr;

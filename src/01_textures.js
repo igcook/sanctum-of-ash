@@ -568,63 +568,66 @@
   // Texture Recipes (16 Core + 32 Bespoke D2R Materials = 48 PBR+ORM+Normal)
   // --------------------------------------------------------------------------
   const RECIPES = {
-    // 1. HERO TERRAIN: Overhauled organic dark forest-meadow grass (ZERO stripes!)
+    // 1. HERO TERRAIN: Overhauled organic dark forest-meadow grass (Pass 2: deeper tonal depth, moss pockets, clover & straw tufts!)
     grass_town: {
       size: ENV_SIZE,
-      normalStrength: 1.55,
+      normalStrength: 1.65,
       roughness: 0.88,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
         const mask = s - 1;
         const macro = buildFBMField(s, 4, 4, 4, 11);
+        const shadeM = buildFBMField(s, 3, 3, 3, 19);
         const clump = buildFBMField(s, 10, 10, 4, 29);
         const dryN  = buildFBMField(s, 6, 6, 3, 47);
-        const mossN = buildFBMField(s, 12, 12, 3, 73);
+        const mossN = buildFBMField(s, 9, 9, 3, 73);
         const loam  = buildFBMField(s, 28, 28, 3, 109);
         const micro = buildNoise1Field(s, 160, 131);
 
-        // Layer 1: Rich damp dark loam soil, deep emerald moss & olive under-canopy
+        // Layer 1: Rich damp dark loam soil, deep emerald moss pockets & dappled olive under-canopy
         for (let y = 0; y < s; y++) {
           const row = y * s;
           for (let x = 0; x < s; x++) {
             const idx = row + x;
             const m = macro[idx];
+            const sm = shadeM[idx];
             const c = clump[idx];
             const dr = dryN[idx];
             const mo = mossN[idx];
             const lm = loam[idx];
             const mc = micro[idx];
 
-            const soilPatch = smooth(clamp((m - 0.59) / 0.20, 0, 1));
-            const mossPatch = smooth(clamp((0.47 - c) / 0.22, 0, 1)) * (1 - soilPatch * 0.7);
-            const dryPatch = smooth(clamp((dr - 0.57) / 0.22, 0, 1)) * (1 - soilPatch * 0.85);
+            const soilPatch = smooth(clamp((m - 0.58) / 0.20, 0, 1));
+            const mossPocket = smooth(clamp((0.46 - mo) / 0.20, 0, 1)) * (1 - soilPatch * 0.72);
+            const dryPatch = smooth(clamp((dr - 0.53) / 0.22, 0, 1)) * (1 - soilPatch * 0.82);
+            const dapple = 0.72 + sm * 0.48; // organic broad meadow tonal depth
 
             // Base muted dark forest turf (deep olive/emerald with loam warmth)
-            let r = 0.092 + c * 0.056 + (lm - 0.5) * 0.032 + (mc - 0.5) * 0.018;
-            let g = 0.148 + c * 0.088 + (lm - 0.5) * 0.036 + (mc - 0.5) * 0.022;
-            let b = 0.064 + c * 0.034 + (lm - 0.5) * 0.016 + (mc - 0.5) * 0.010;
+            let r = (0.088 + c * 0.056 + (lm - 0.5) * 0.032 + (mc - 0.5) * 0.018) * dapple;
+            let g = (0.142 + c * 0.088 + (lm - 0.5) * 0.036 + (mc - 0.5) * 0.022) * dapple;
+            let b = (0.060 + c * 0.032 + (lm - 0.5) * 0.016 + (mc - 0.5) * 0.010) * dapple;
 
-            // Velvety dark emerald moss beds
-            r = lerp(r, 0.066 + mo * 0.028, mossPatch * 0.75);
-            g = lerp(g, 0.132 + mo * 0.052, mossPatch * 0.75);
-            b = lerp(b, 0.054 + mo * 0.022, mossPatch * 0.75);
+            // Dark damp velvety moss pockets
+            r = lerp(r, 0.044 + mo * 0.024, mossPocket * 0.82);
+            g = lerp(g, 0.098 + mo * 0.044, mossPocket * 0.82);
+            b = lerp(b, 0.038 + mo * 0.018, mossPocket * 0.82);
 
-            // Muted dry autumn-straw earth underlayer
-            r = lerp(r, 0.172 + lm * 0.044, dryPatch * 0.42);
-            g = lerp(g, 0.160 + lm * 0.036, dryPatch * 0.34);
-            b = lerp(b, 0.082 + lm * 0.018, dryPatch * 0.30);
+            // Warm muted dry-straw earth underlayer
+            r = lerp(r, (0.195 + lm * 0.048) * (0.85 + sm * 0.25), dryPatch * 0.52);
+            g = lerp(g, (0.172 + lm * 0.038) * (0.85 + sm * 0.25), dryPatch * 0.44);
+            b = lerp(b, (0.086 + lm * 0.020) * (0.85 + sm * 0.25), dryPatch * 0.36);
 
             // Damp dark forest humus soil peeking through thin meadow patches
-            r = lerp(r, 0.128 + lm * 0.050 + (mc - 0.5) * 0.024, soilPatch * 0.84);
-            g = lerp(g, 0.102 + lm * 0.038 + (mc - 0.5) * 0.020, soilPatch * 0.84);
-            b = lerp(b, 0.072 + lm * 0.026 + (mc - 0.5) * 0.014, soilPatch * 0.84);
+            r = lerp(r, 0.122 + lm * 0.048 + (mc - 0.5) * 0.024, soilPatch * 0.86);
+            g = lerp(g, 0.096 + lm * 0.036 + (mc - 0.5) * 0.020, soilPatch * 0.86);
+            b = lerp(b, 0.068 + lm * 0.024 + (mc - 0.5) * 0.014, soilPatch * 0.86);
 
-            const h = clamp(0.22 + c * 0.22 + lm * 0.10 - soilPatch * 0.14 + mossPatch * 0.08, 0.05, 0.68);
-            const ao = clamp(0.32 + h * 0.58 - mossPatch * 0.08 + soilPatch * 0.06, 0.22, 0.86);
-            const rough = clamp(0.84 + soilPatch * 0.08 - mossPatch * 0.05 + (mc - 0.5) * 0.06, 0.78, 0.94);
+            const h = clamp(0.22 + c * 0.22 + lm * 0.10 - soilPatch * 0.14 + mossPocket * 0.08, 0.05, 0.68);
+            const ao = clamp(0.28 + h * 0.60 - mossPocket * 0.12 + soilPatch * 0.06, 0.18, 0.86);
+            const rough = clamp(0.84 + soilPatch * 0.08 - mossPocket * 0.05 + (mc - 0.5) * 0.06, 0.78, 0.94);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, ao, rough, h, mossPatch * 0.05);
+            setORM(buf, x, y, ao, rough, h, mossPocket * 0.06);
           }
         }
 
@@ -635,70 +638,88 @@
           const cy = rng() * s;
           const idx = ((cy | 0) & mask) * s + ((cx | 0) & mask);
           const m = macro[idx];
-          if (m > 0.64 && rng() < (m - 0.58) * 3.1) continue;
+          if (m > 0.63 && rng() < (m - 0.56) * 3.1) continue;
 
           const c = clump[idx];
           const dr = dryN[idx];
+          const dapple = 0.74 + shadeM[idx] * 0.44;
           const ang = rng() * Math.PI * 2;
-          const len = 7.0 + rng() * 11.0 + (c > 0.52 ? 3.0 : 0);
-          const hw = 0.78 + rng() * 0.62;
+          const len = 7.0 + rng() * 11.5 + (c > 0.52 ? 3.2 : 0);
+          const hw = 0.78 + rng() * 0.64;
           const curve = (rng() - 0.5) * (len * 0.42);
-          const dryBlade = rng() < (0.08 + Math.max(0, dr - 0.50) * 0.75);
+          const dryBlade = rng() < (0.11 + Math.max(0, dr - 0.48) * 0.85);
 
           let r0, g0, b0, r1, g1, b1;
           if (dryBlade) {
-            const k = 0.82 + rng() * 0.34;
-            r0 = 0.14 * k; g0 = 0.13 * k; b0 = 0.065 * k;
-            r1 = 0.31 * k; g1 = 0.27 * k; b1 = 0.125 * k;
+            const k = (0.78 + rng() * 0.36) * dapple;
+            r0 = 0.15 * k; g0 = 0.13 * k; b0 = 0.062 * k;
+            r1 = 0.33 * k; g1 = 0.27 * k; b1 = 0.125 * k;
           } else {
-            const shade = 0.72 + c * 0.42 + rng() * 0.24;
-            const emeraldShift = rng() < 0.32 ? 0.022 : 0.0;
-            r0 = (0.065 - emeraldShift * 0.4) * shade;
-            g0 = (0.118 + emeraldShift * 0.5) * shade;
-            b0 = (0.048 + emeraldShift * 0.3) * shade;
-            r1 = (0.175 + rng() * 0.045 - emeraldShift * 0.5) * shade;
-            g1 = (0.265 + rng() * 0.055 + emeraldShift * 0.5) * shade;
-            b1 = (0.105 + rng() * 0.028) * shade;
+            const shade = (0.70 + c * 0.42 + rng() * 0.24) * dapple;
+            const emeraldShift = rng() < 0.34 ? 0.024 : 0.0;
+            r0 = (0.060 - emeraldShift * 0.4) * shade;
+            g0 = (0.112 + emeraldShift * 0.5) * shade;
+            b0 = (0.044 + emeraldShift * 0.3) * shade;
+            r1 = (0.168 + rng() * 0.048 - emeraldShift * 0.5) * shade;
+            g1 = (0.258 + rng() * 0.058 + emeraldShift * 0.5) * shade;
+            b1 = (0.098 + rng() * 0.026) * shade;
           }
           const hBase = clamp(0.28 + rng() * 0.14, 0, 1);
           const hTip = clamp(hBase + 0.28 + rng() * 0.20, 0, 1);
           const rgh = 0.80 + rng() * 0.13;
-          stampBlade(buf, mask, cx, cy, ang, len, hw, curve, r0, g0, b0, r1, g1, b1, hBase, hTip, rgh + 0.04, rgh - 0.03, 0.46, 0.94, 0.0, 0.12);
+          stampBlade(buf, mask, cx, cy, ang, len, hw, curve, r0, g0, b0, r1, g1, b1, hBase, hTip, rgh + 0.04, rgh - 0.03, 0.44, 0.94, 0.0, 0.13);
         }
 
-        // Layer 3: Subtle tiny clover clusters & sparse meadow specks (matches D2R camp!)
-        for (let i = 0; i < 620; i++) {
+        // Layer 3: Warm dry-straw tufts clustered in sunny dry pockets
+        for (let i = 0; i < 95; i++) {
+          const tx = rng() * s;
+          const ty = rng() * s;
+          const tidx = ((ty | 0) & mask) * s + ((tx | 0) & mask);
+          if (dryN[tidx] < 0.54 || macro[tidx] > 0.64) continue;
+          const blades = 7 + ((rng() * 7) | 0);
+          for (let j = 0; j < blades; j++) {
+            const ang = rng() * Math.PI * 2;
+            const len = 10 + rng() * 12;
+            const k = 0.82 + rng() * 0.32;
+            stampBlade(buf, mask, tx + (rng() - 0.5) * 6, ty + (rng() - 0.5) * 6, ang, len, 0.85, (rng() - 0.5) * 4,
+              0.16 * k, 0.13 * k, 0.06 * k, 0.36 * k, 0.29 * k, 0.13 * k, 0.34, 0.82, 0.90, 0.82, 0.48, 0.94, 0.0, 0.12);
+          }
+        }
+
+        // Layer 4: Richer organic clover clusters & sparse meadow specks (clustered near damp moss!)
+        for (let i = 0; i < 1050; i++) {
           const cx = rng() * s;
           const cy = rng() * s;
           const idx = ((cy | 0) & mask) * s + ((cx | 0) & mask);
-          if (macro[idx] > 0.62) continue;
-          const isSpeck = rng() < 0.14;
+          if (macro[idx] > 0.60) continue;
+          if (mossN[idx] > 0.58 && rng() < 0.55) continue;
+          const isSpeck = rng() < 0.11;
           const count = isSpeck ? 1 : 3;
           const baseAng = rng() * Math.PI * 2;
           for (let j = 0; j < count; j++) {
             const a = baseAng + j * 2.09 + (rng() - 0.5) * 0.4;
-            const px = (Math.round(cx + Math.cos(a) * 2.2)) & mask;
-            const py = (Math.round(cy + Math.sin(a) * 2.2)) & mask;
+            const px = (Math.round(cx + Math.cos(a) * 2.4)) & mask;
+            const py = (Math.round(cy + Math.sin(a) * 2.4)) & mask;
             const rad = isSpeck ? 1 : 2;
-            const cr = isSpeck ? 0.48 + rng() * 0.12 : 0.13 + rng() * 0.05;
-            const cg = isSpeck ? 0.49 + rng() * 0.10 : 0.25 + rng() * 0.07;
-            const cb = isSpeck ? 0.36 + rng() * 0.09 : 0.11 + rng() * 0.04;
+            const cr = isSpeck ? 0.46 + rng() * 0.10 : 0.10 + rng() * 0.05;
+            const cg = isSpeck ? 0.47 + rng() * 0.09 : 0.22 + rng() * 0.07;
+            const cb = isSpeck ? 0.34 + rng() * 0.08 : 0.09 + rng() * 0.04;
             for (let oy = -rad; oy <= rad; oy++) {
               for (let ox = -rad; ox <= rad; ox++) {
                 if (ox * ox + oy * oy > rad * rad + 0.3) continue;
-                blendPixel(buf, (px + ox) & mask, (py + oy) & mask, cr, cg, cb, 0.72, 0.86, 0.86, 0.0, 0.78);
+                blendPixel(buf, (px + ox) & mask, (py + oy) & mask, cr, cg, cb, 0.72, 0.84, 0.86, 0.0, 0.80);
               }
             }
           }
         }
 
-        // Layer 4: A few tiny damp sunken earth pebbles in thin patches
-        for (let i = 0; i < 110; i++) {
+        // Layer 5: Tiny damp sunken earth pebbles in thin patches
+        for (let i = 0; i < 120; i++) {
           const cx = rng() * s;
           const cy = rng() * s;
           const idx = ((cy | 0) & mask) * s + ((cx | 0) & mask);
-          if (macro[idx] < 0.56) continue;
-          const tone = 0.22 + rng() * 0.12;
+          if (macro[idx] < 0.55) continue;
+          const tone = 0.20 + rng() * 0.11;
           stampPebble(buf, mask, cx, cy, 2.2 + rng() * 3.0, 1.8 + rng() * 2.6, rng() * Math.PI, tone * 1.02, tone * 0.96, tone * 0.88, 0.30, 0.76, 0.08, rng());
         }
       }
@@ -792,25 +813,38 @@
           }
         }
 
-        // Smaller weathered earth-toned fieldstones sunken naturally into mud
+        // Smaller weathered earth-toned gravel pebbles & sunken fieldstones
         const rng = makeRng(88421);
-        for (let i = 0; i < 360; i++) {
+        for (let i = 0; i < 580; i++) {
           const cx = rng() * s;
           const cy = rng() * s;
-          const isBig = rng() < 0.16;
-          const rx = isBig ? 6.0 + rng() * 6.5 : 2.2 + rng() * 3.8;
-          const ry = isBig ? 4.4 + rng() * 5.2 : 1.8 + rng() * 3.0;
+          const isBig = rng() < 0.12;
+          const isGravel = !isBig && rng() < 0.55;
+          const rx = isBig ? 5.8 + rng() * 6.0 : (isGravel ? 1.5 + rng() * 2.0 : 2.6 + rng() * 3.6);
+          const ry = isBig ? 4.2 + rng() * 4.8 : (isGravel ? 1.3 + rng() * 1.7 : 2.0 + rng() * 2.8);
           const warm = rng();
-          const tone = 0.21 + rng() * 0.11;
+          const tone = (isGravel ? 0.23 : 0.20) + rng() * 0.12;
           stampPebble(
             buf, mask, cx, cy, rx, ry, rng() * Math.PI,
             tone * (1.06 + warm * 0.08), tone * (0.95 + warm * 0.03), tone * (0.80 - warm * 0.04),
-            isBig ? 0.40 : 0.36, 0.72 + rng() * 0.14, 0.14 + rng() * 0.12, rng()
+            isBig ? 0.40 : 0.36, 0.70 + rng() * 0.16, 0.14 + rng() * 0.12, rng()
           );
         }
 
+        // Fallen dead autumn leaf flecks pressed into damp forest mud
+        for (let i = 0; i < 310; i++) {
+          const cx = rng() * s;
+          const cy = rng() * s;
+          const ang = rng() * Math.PI * 2;
+          const russet = rng();
+          const lr = 0.22 + russet * 0.11;
+          const lg = 0.13 + russet * 0.07;
+          const lb = 0.068 + russet * 0.032;
+          stampLeaf(buf, mask, cx, cy, ang, 5.5 + rng() * 5.5, 2.4 + rng() * 2.0, lr, lg, lb, 0.42, 0.80 + rng() * 0.12, 0.16);
+        }
+
         // Stray dried twigs, dead grass flecks, & micro moss blades embedded in mud
-        for (let i = 0; i < 3200; i++) {
+        for (let i = 0; i < 3600; i++) {
           const cx = rng() * s;
           const cy = rng() * s;
           const isGrass = mossN[((cy | 0) & mask) * s + ((cx | 0) & mask)] > 0.60 && rng() < 0.7;
@@ -818,84 +852,107 @@
             stampBlade(buf, mask, cx, cy, rng() * 6.28, 5 + rng() * 6, 0.65, (rng() - 0.5) * 2.5,
               0.08, 0.13, 0.05, 0.16, 0.23, 0.09, 0.42, 0.62, 0.88, 0.84, 0.55, 0.88, 0.0, 0.1);
           } else {
+            const isTwig = rng() < 0.25;
             const k = 0.75 + rng() * 0.4;
-            stampBlade(buf, mask, cx, cy, rng() * 6.28, 4 + rng() * 7.5, 0.55, (rng() - 0.5) * 2.0,
-              0.16 * k, 0.12 * k, 0.075 * k, 0.27 * k, 0.21 * k, 0.12 * k, 0.40, 0.48, 0.90, 0.86, 0.58, 0.82, 0.0, 0.08);
+            stampBlade(buf, mask, cx, cy, rng() * 6.28, isTwig ? 8 + rng() * 11 : 4 + rng() * 7.5, isTwig ? 0.72 : 0.55, (rng() - 0.5) * (isTwig ? 3.0 : 2.0),
+              (isTwig ? 0.12 : 0.16) * k, (isTwig ? 0.09 : 0.12) * k, (isTwig ? 0.06 : 0.075) * k,
+              (isTwig ? 0.19 : 0.27) * k, (isTwig ? 0.14 : 0.21) * k, (isTwig ? 0.09 : 0.12) * k,
+              0.40, isTwig ? 0.52 : 0.48, 0.90, 0.86, 0.56, 0.82, 0.0, 0.10);
           }
         }
       }
     },
 
-    // 3. UPGRADED: Dressed irregular fieldstone/ashlar masonry with moss & grit
+    // 3. UPGRADED (Pass 2): Eroded irregular medieval dark stonework with missing mortar, soot & damp streaks
     stone_wall: {
       size: ENV_SIZE,
-      normalStrength: 2.1,
-      roughness: 0.88,
+      normalStrength: 2.25,
+      roughness: 0.90,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
-        const tbl = makeSlabTables(6, 4, 101);
-        const chip = buildFBMField(s, 14, 14, 3, 297);
-        const grit = buildFBMField(s, 26, 26, 4, 131);
+        const tbl = makeSlabTables(7, 4, 101);
+        const warpU = buildFBMField(s, 7, 7, 3, 113);
+        const warpV = buildFBMField(s, 7, 7, 3, 127);
+        const chip = buildFBMField(s, 18, 18, 4, 297);
+        const grit = buildFBMField(s, 28, 28, 4, 131);
         const macro = buildFBMField(s, 5, 5, 3, 149);
-        const streak = buildFBMField(s, 16, 4, 3, 173);
+        const soot = buildFBMField(s, 4, 4, 3, 157);
+        const streak = buildFBMField(s, 14, 3, 3, 173);
+        const erode = buildFBMField(s, 9, 9, 3, 181);
         const micro = buildNoise1Field(s, 128, 193);
 
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
-          const baseGrime = Math.sin(v * Math.PI) * 0.18;
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const sl = evalSlabFast(tbl, u, v, 0.015, chip[idx]);
+            // Multi-scale warp breaks up clean repeating brick rectangles
+            const wu = (u + (warpU[idx] - 0.5) * 0.042 + 1) % 1;
+            const wv = (v + (warpV[idx] - 0.5) * 0.032 + 1) % 1;
+            const sl = evalSlabFast(tbl, wu, wv, 0.017, chip[idx]);
             const gr = grit[idx];
             const ma = macro[idx];
             const st = streak[idx];
             const mc = micro[idx];
-            const moss = smooth(clamp((ma - 0.54) / 0.26, 0, 1)) * (1.0 - sl.inside * 0.65)
-                       + smooth(clamp((ma - 0.62) / 0.22, 0, 1)) * 0.45;
+            // Eroded missing mortar pockets & chipped stone corners
+            const pocket = smooth(clamp((0.36 - erode[idx]) / 0.16, 0, 1)) * smooth(clamp((0.68 - sl.inside) / 0.45, 0, 1));
+            const inside = clamp(sl.inside * (1.0 - pocket * 0.90), 0, 1);
+            const bev = Math.pow(sl.bevel, 0.42);
+            const dampStreak = smooth(clamp((st - 0.48) / 0.28, 0, 1));
+            const sootPatch = smooth(clamp((soot[idx] - 0.54) / 0.28, 0, 1)) * 0.52;
+            const moss = clamp(
+              (1.0 - inside * 0.72) * smooth(clamp((ma - 0.46) / 0.24, 0, 1)) +
+              dampStreak * smooth(clamp((ma - 0.58) / 0.22, 0, 1)) * 0.45, 0, 1
+            );
 
-            // Deep dark recessed mortar
-            let r = 0.055 + gr * 0.032;
-            let g = 0.054 + gr * 0.030;
-            let b = 0.050 + gr * 0.026;
+            // Deep dark eroded mortar cavities
+            let r = 0.032 + gr * 0.022;
+            let g = 0.031 + gr * 0.020;
+            let b = 0.029 + gr * 0.018;
 
-            // Varied chiseled ashlar blocks with subtle warm/cool weathering
             const warm = hash2(sl.col, sl.row, 163) - 0.5;
-            const tone = 0.22 + sl.id * 0.14 + gr * 0.085 - st * 0.065 + (mc - 0.5) * 0.04;
-            const bevMod = 0.62 + sl.bevel * 0.42;
-            r = lerp(r, tone * (1.02 + warm * 0.10) * bevMod, sl.inside);
-            g = lerp(g, tone * (0.99 + warm * 0.04) * bevMod, sl.inside);
-            b = lerp(b, tone * (0.93 - warm * 0.06) * bevMod, sl.inside);
+            const tone = 0.16 + sl.id * 0.15 + (gr - 0.5) * 0.11 - dampStreak * 0.055 + (mc - 0.5) * 0.04;
+            const bm = 0.62 + bev * 0.42;
+            r = lerp(r, tone * (1.02 + warm * 0.14) * bm, inside);
+            g = lerp(g, tone * (0.98 + warm * 0.06) * bm, inside);
+            b = lerp(b, tone * (0.93 - warm * 0.08) * bm, inside);
 
-            // Creeping damp moss & grime
-            r = lerp(r, 0.075 + gr * 0.03, clamp(moss, 0, 1) * 0.72);
-            g = lerp(g, 0.165 + gr * 0.04, clamp(moss, 0, 1) * 0.72);
-            b = lerp(b, 0.068 + gr * 0.02, clamp(moss, 0, 1) * 0.72);
-            r *= 1 - baseGrime; g *= 1 - baseGrime * 0.9; b *= 1 - baseGrime;
+            // Soot stains & damp vertical water streaks
+            r *= (1 - sootPatch) * (1 - dampStreak * 0.28);
+            g *= (1 - sootPatch * 0.96) * (1 - dampStreak * 0.26);
+            b *= (1 - sootPatch * 0.92) * (1 - dampStreak * 0.22);
 
-            const h = lerp(0.05, 0.46 + sl.bevel * 0.38 + gr * 0.14 + (mc - 0.5) * 0.05, sl.inside);
-            const ao = clamp(lerp(0.18, 0.78 + sl.bevel * 0.22 - baseGrime * 0.28, sl.inside), 0.14, 1.0);
-            const rough = clamp(0.86 - baseGrime * 0.30 + (1 - sl.inside) * 0.10 + (mc - 0.5) * 0.08, 0.54, 0.97);
+            // Dark mossy crevices
+            r = lerp(r, 0.055 + gr * 0.022, moss * 0.76);
+            g = lerp(g, 0.118 + gr * 0.038, moss * 0.76);
+            b = lerp(b, 0.048 + gr * 0.018, moss * 0.76);
+
+            const h = clamp(lerp(0.03, 0.50 + bev * 0.24 + gr * 0.20 + (mc - 0.5) * 0.06, inside) - pocket * 0.18, 0.02, 1.0);
+            const ao = clamp(lerp(0.12, 0.74 + bev * 0.24 - sootPatch * 0.22 - dampStreak * 0.12, inside), 0.10, 1.0);
+            const rough = clamp(0.88 - dampStreak * 0.26 + (1 - inside) * 0.08 + (mc - 0.5) * 0.08, 0.56, 0.97);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, ao, rough, h, baseGrime * 0.42);
+            setORM(buf, x, y, ao, rough, h, dampStreak * 0.40);
           }
         }
       }
     },
 
-    // 4. Cathedral slate flagstones with rainwater puddles
+    // 4. Cathedral slate flagstones (Pass 2: flatter worn slate, sharp chipped edges, mortar dust, rich slab variance!)
     flagstone_cathedral: {
       size: ENV_SIZE,
-      normalStrength: 1.85,
-      roughness: 0.48,
-      metallic: 0.05,
+      normalStrength: 1.75,
+      roughness: 0.50,
+      metallic: 0.04,
       gen(buf) {
         const s = buf.size;
         const tbl = makeSlabTables(5, 4, 211);
-        const chip = buildFBMField(s, 14, 14, 3, 409);
+        const warpU = buildFBMField(s, 8, 8, 3, 223);
+        const warpV = buildFBMField(s, 8, 8, 3, 227);
+        const chip = buildFBMField(s, 18, 18, 4, 409);
         const grain = buildFBMField(s, 30, 30, 4, 233);
+        const dust = buildFBMField(s, 10, 10, 3, 241);
         const pit = buildNoise1Field(s, 128, 251);
         const crackN = buildFBMField(s, 16, 16, 3, 263);
         const poolN = buildFBMField(s, 3, 3, 3, 277);
@@ -906,145 +963,198 @@
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const sl = evalSlabFast(tbl, u, v, 0.011, chip[idx]);
+            const wu = (u + (warpU[idx] - 0.5) * 0.022 + 1) % 1;
+            const wv = (v + (warpV[idx] - 0.5) * 0.022 + 1) % 1;
+            const sl = evalSlabFast(tbl, wu, wv, 0.010, chip[idx]);
             const gr = grain[idx];
             const pt = pit[idx];
+            // Chipped stone corners instead of puffy pillow rounding
+            const cornerDist = Math.hypot(Math.min(sl.fx, 1 - sl.fx), Math.min(sl.fy, 1 - sl.fy));
+            const cornerChip = smooth(clamp((0.12 - cornerDist) / 0.08, 0, 1)) * smooth(clamp((chip[idx] - 0.42) / 0.28, 0, 1));
+            const inside = clamp(sl.inside * (1.0 - cornerChip * 0.82), 0, 1);
+            const crispBev = Math.pow(sl.bevel, 0.34); // Flat slab top + crisp chiseled rim!
+
             const crackA = Math.abs(crackN[idx] - 0.5);
-            const crackMask = smooth(clamp((0.010 - crackA) / 0.010, 0, 1)) * smooth(clamp((hash2(sl.col, sl.row, 281) - 0.46) / 0.1, 0, 1)) * sl.inside;
-            const puddle = smooth(clamp((0.40 - poolN[idx]) / 0.13, 0, 1));
+            const crackMask = smooth(clamp((0.0085 - crackA) / 0.0085, 0, 1)) * smooth(clamp((hash2(sl.col, sl.row, 281) - 0.40) / 0.14, 0, 1)) * inside;
+            const puddle = smooth(clamp((0.39 - poolN[idx]) / 0.13, 0, 1));
+            const mortarDust = (1.0 - inside) * (0.45 + dust[idx] * 0.55);
 
-            let r = 0.038 + gr * 0.020;
-            let g = 0.044 + gr * 0.022;
-            let b = 0.062 + gr * 0.030;
+            // Dusty weathered dark-slate mortar (not pitch-black uniform grooves)
+            let r = 0.068 + gr * 0.030 + mortarDust * 0.038;
+            let g = 0.069 + gr * 0.028 + mortarDust * 0.034;
+            let b = 0.076 + gr * 0.030 + mortarDust * 0.030;
 
-            const base = 0.165 + sl.id * 0.085 + gr * 0.056 - (pt > 0.88 ? 0.03 : 0);
-            let sr = base * 0.86;
-            let sg = base * 0.94;
-            let sb = base * 1.14;
-            const chiseled = smooth(clamp((sl.bevel - 0.58) / 0.36, 0, 1)) * (1.0 - crackMask);
-            sr += chiseled * 0.025; sg += chiseled * 0.030; sb += chiseled * 0.042;
+            // Rich slab-to-slab hue & value variance (cool blue-slate, neutral ash, faint warm shale)
+            const hueVar = hash2(sl.col, sl.row, 293) - 0.5;
+            const base = 0.125 + sl.id * 0.115 + (gr - 0.5) * 0.068 - (pt > 0.88 ? 0.028 : 0);
+            let sr = base * (0.88 + hueVar * 0.22);
+            let sg = base * (0.93 + hueVar * 0.08);
+            let sb = base * (1.06 - hueVar * 0.20);
+            const bm = 0.82 + crispBev * 0.18;
+            r = lerp(r, sr * bm, inside);
+            g = lerp(g, sg * bm, inside);
+            b = lerp(b, sb * bm, inside);
 
-            const bm = 0.72 + sl.bevel * 0.30;
-            r = lerp(r, sr * bm, sl.inside);
-            g = lerp(g, sg * bm, sl.inside);
-            b = lerp(b, sb * bm, sl.inside);
+            // Subtle dusty scuffs & rainwater darkening
+            const scuff = smooth(clamp((dust[idx] - 0.62) / 0.24, 0, 1)) * inside * 0.20;
+            r = lerp(r, 0.20, scuff); g = lerp(g, 0.19, scuff); b = lerp(b, 0.18, scuff);
+            r *= (1 - crackMask * 0.60) * (1 - puddle * 0.28);
+            g *= (1 - crackMask * 0.60) * (1 - puddle * 0.24);
+            b *= (1 - crackMask * 0.52) * (1 - puddle * 0.18);
 
-            r *= (1 - crackMask * 0.62) * (1 - puddle * 0.28);
-            g *= (1 - crackMask * 0.62) * (1 - puddle * 0.24);
-            b *= (1 - crackMask * 0.54) * (1 - puddle * 0.16);
-
-            const h = lerp(0.05, 0.62 + sl.bevel * 0.26 + gr * 0.10 - (pt > 0.88 ? 0.09 : 0) - crackMask * 0.30, sl.inside);
-            const ao = clamp(lerp(0.22, 0.84 + sl.bevel * 0.16 - crackMask * 0.45, sl.inside), 0.16, 1.0);
-            const rough = clamp(lerp(0.54 + gr * 0.18, 0.12 + gr * 0.06, puddle), 0.10, 0.88);
+            const h = clamp(lerp(0.12, 0.66 + crispBev * 0.12 + (gr - 0.5) * 0.14 - (pt > 0.88 ? 0.07 : 0) - crackMask * 0.26, inside), 0.04, 1.0);
+            const ao = clamp(lerp(0.32, 0.82 + crispBev * 0.14 - crackMask * 0.44, inside), 0.18, 1.0);
+            const rough = clamp(lerp(0.62 + gr * 0.18 + scuff * 0.4, 0.13 + gr * 0.06, puddle), 0.11, 0.90);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, ao, rough, h, puddle * 0.92);
+            setORM(buf, x, y, ao, rough, h, puddle * 0.88);
           }
         }
       }
     },
 
-    // 5. Ornate gothic burgundy cathedral runner carpet
+    // 5. Ornate gothic dark-oxblood cathedral runner carpet (Pass 2: frayed antique gold, ash burns, woven damask!)
     crimson_carpet: {
       size: SIZE,
-      normalStrength: 1.35,
-      roughness: 0.90,
-      metallic: 0.05,
+      normalStrength: 1.5,
+      roughness: 0.92,
+      metallic: 0.04,
       gen(buf) {
         const s = buf.size;
         const dirtN = buildFBMField(s, 8, 8, 4, 307);
-        const stainN = buildFBMField(s, 5, 5, 3, 331);
+        const frayN = buildFBMField(s, 22, 22, 3, 317);
+        const burnN = buildFBMField(s, 5, 5, 3, 331);
+        const yarnN = buildNoise1Field(s, 144, 347);
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
-          const sinV = Math.sin(v * Math.PI * 192) * 0.5 + 0.5;
-          const dv = Math.abs(((v * 4) % 1) - 0.5);
+          const weft = Math.sin(v * Math.PI * 168) * 0.5 + 0.5;
+          const tv = ((v * 4) % 1) - 0.5;
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const weave = (Math.sin(u * Math.PI * 192) * 0.5 + 0.5) * 0.5 + sinV * 0.5;
+            const warp = Math.sin(u * Math.PI * 168) * 0.5 + 0.5;
+            const over = (((x >> 1) + (y >> 1)) & 1) ? 0.65 : 0.35;
+            const weave = warp * over + weft * (1 - over);
             const dirt = dirtN[idx];
-            const sootCenter = Math.exp(-Math.pow((u - 0.5) / 0.22, 2)) * (0.25 + dirt * 0.35);
-            const stain = smooth(clamp((stainN[idx] - 0.68) / 0.16, 0, 1));
-            const du = Math.abs(((u * 4) % 1) - 0.5);
-            const diamond = Math.abs((du + dv) - 0.36);
-            const brocade = smooth(clamp((0.045 - diamond) / 0.028, 0, 1));
+            const fray = frayN[idx];
+            const yn = yarnN[idx];
+
+            // Worn darkened foot-traffic center path & grimy outer edges blending into flagstones
+            const traffic = Math.exp(-Math.pow((u - 0.5) / 0.24, 2)) * (0.34 + dirt * 0.42);
+            const edgeGrime = smooth(clamp((0.12 - Math.min(u, 1 - u)) / 0.12, 0, 1)) * (0.55 + fray * 0.45);
+            const burn = smooth(clamp((burnN[idx] - 0.64) / 0.16, 0, 1));
+
+            // Ornate Gothic damask diamond/scroll motif woven into oxblood cloth
+            const tu = ((u * 4) % 1) - 0.5;
+            const rad = Math.hypot(tu, tv);
+            const ang = Math.atan2(tv, tu);
+            const scroll = Math.abs(rad - (0.28 + 0.06 * Math.cos(ang * 4)));
+            const diamond = Math.abs((Math.abs(tu) + Math.abs(tv)) - 0.38);
+            const brocade = clamp(
+              smooth(clamp((0.036 - scroll) / 0.018, 0, 1)) * 0.85 +
+              smooth(clamp((0.034 - diamond) / 0.018, 0, 1)) * 0.65, 0, 1
+            ) * (0.65 + weave * 0.35);
+
+            // Frayed tarnished antique-gold border (NO cartoon mustard yellow!)
             const borderDist = Math.min(u, 1 - u);
-            const edgeTrim = clamp(
-              smooth(clamp((0.018 - Math.abs(borderDist - 0.09)) / 0.011, 0, 1)) +
-              smooth(clamp((0.012 - Math.abs(borderDist - 0.145)) / 0.008, 0, 1)) * 0.72, 0, 1
-            );
+            const trimRaw = smooth(clamp((0.017 - Math.abs(borderDist - 0.095)) / 0.010, 0, 1))
+                          + smooth(clamp((0.011 - Math.abs(borderDist - 0.145)) / 0.007, 0, 1)) * 0.72;
+            const edgeTrim = clamp(trimRaw * (0.52 + fray * 0.68) * (1.0 - burn * 0.55), 0, 1);
 
-            let r = 0.28 + weave * 0.05 - dirt * 0.08;
-            let g = 0.038 + weave * 0.010 - dirt * 0.015;
-            let b = 0.045 + weave * 0.012 - dirt * 0.015;
-            r = lerp(r, 0.42, brocade * 0.36);
-            g = lerp(g, 0.10, brocade * 0.36);
-            b = lerp(b, 0.06, brocade * 0.36);
-            r = lerp(r, 0.62 - dirt * 0.16, edgeTrim);
-            g = lerp(g, 0.46 - dirt * 0.13, edgeTrim);
-            b = lerp(b, 0.18 - dirt * 0.05, edgeTrim);
-            r *= 1.0 - sootCenter * 0.38; g *= 1.0 - sootCenter * 0.42; b *= 1.0 - sootCenter * 0.42;
-            r = lerp(r, 0.12, stain * 0.52); g = lerp(g, 0.02, stain * 0.58); b = lerp(b, 0.02, stain * 0.58);
+            // Deep weathered dark-oxblood woven wool
+            const tex = 0.76 + weave * 0.30 + (yn - 0.5) * 0.18;
+            let r = (0.19 - dirt * 0.065) * tex;
+            let g = (0.024 - dirt * 0.009) * tex;
+            let b = (0.030 - dirt * 0.010) * tex;
 
-            const h = 0.36 + weave * 0.24 + brocade * 0.14 + edgeTrim * 0.22;
-            const ao = clamp(0.60 + weave * 0.25 + edgeTrim * 0.15 - sootCenter * 0.12, 0.42, 1.0);
-            const rough = clamp(0.84 + (1.0 - weave) * 0.10 - edgeTrim * 0.22, 0.55, 0.96);
+            // Subtle darker-burgundy / faint bronze woven damask
+            r = lerp(r, 0.28 * tex, brocade * 0.42);
+            g = lerp(g, 0.065 * tex, brocade * 0.42);
+            b = lerp(b, 0.045 * tex, brocade * 0.42);
+
+            // Tarnished antique gold-bronze trim heavily weathered by soot
+            r = lerp(r, (0.44 - dirt * 0.16) * (0.8 + weave * 0.25), edgeTrim);
+            g = lerp(g, (0.33 - dirt * 0.12) * (0.8 + weave * 0.25), edgeTrim);
+            b = lerp(b, (0.145 - dirt * 0.05) * (0.8 + weave * 0.25), edgeTrim);
+
+            // Foot traffic, ash burns & grimy edges blending into slate
+            r *= (1.0 - traffic * 0.46) * (1.0 - edgeGrime * 0.52);
+            g *= (1.0 - traffic * 0.48) * (1.0 - edgeGrime * 0.44);
+            b *= (1.0 - traffic * 0.46) * (1.0 - edgeGrime * 0.36);
+            r = lerp(r, 0.065, burn * 0.70);
+            g = lerp(g, 0.052, burn * 0.70);
+            b = lerp(b, 0.048, burn * 0.70);
+
+            const h = clamp(0.32 + weave * 0.28 + brocade * 0.14 + edgeTrim * 0.18 - burn * 0.10, 0.10, 0.96);
+            const ao = clamp(0.54 + weave * 0.26 + edgeTrim * 0.14 - traffic * 0.14 - edgeGrime * 0.16, 0.26, 1.0);
+            const rough = clamp(0.88 + (1.0 - weave) * 0.08 - edgeTrim * 0.20 + burn * 0.06, 0.60, 0.97);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, ao, rough, h, stain * 0.12);
+            setORM(buf, x, y, ao, rough, h, 0.0);
           }
         }
       }
     },
 
-    // 6. Cathedral dark cool limestone/slate wall
+    // 6. Cathedral dark eroded medieval limestone/slate wall (Pass 2: warped irregular stone, soot, damp streaks!)
     cathedral_wall: {
       size: ENV_SIZE,
-      normalStrength: 1.9,
-      roughness: 0.78,
-      metallic: 0.03,
+      normalStrength: 2.05,
+      roughness: 0.84,
+      metallic: 0.02,
       gen(buf) {
         const s = buf.size;
         const tbl = makeSlabTables(7, 4, 353);
-        const chip = buildFBMField(s, 14, 14, 3, 541);
-        const grit = buildFBMField(s, 24, 24, 4, 379);
-        const streak = buildFBMField(s, 14, 4, 3, 397);
+        const warpU = buildFBMField(s, 7, 7, 3, 367);
+        const warpV = buildFBMField(s, 7, 7, 3, 373);
+        const chip = buildFBMField(s, 18, 18, 4, 541);
+        const grit = buildFBMField(s, 26, 26, 4, 379);
+        const streak = buildFBMField(s, 14, 3, 3, 397);
+        const sootN = buildFBMField(s, 5, 5, 3, 401);
+        const erode = buildFBMField(s, 10, 10, 3, 409);
 
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
-          const baseGrime = smooth(clamp((v - 0.55) / 0.45, 0, 1)) * 0.35;
-          const bMask = clamp(
-            smooth(clamp((0.026 - Math.abs(v - 0.16)) / 0.018, 0, 1)) +
-            smooth(clamp((0.034 - Math.abs(v - 0.85)) / 0.022, 0, 1)), 0, 1
-          );
+          const bandRaw = smooth(clamp((0.024 - Math.abs(v - 0.16)) / 0.016, 0, 1))
+                        + smooth(clamp((0.030 - Math.abs(v - 0.85)) / 0.020, 0, 1));
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const sl = evalSlabFast(tbl, u, v, 0.013, chip[idx]);
+            const wu = (u + (warpU[idx] - 0.5) * 0.038 + 1) % 1;
+            const wv = (v + (warpV[idx] - 0.5) * 0.028 + 1) % 1;
+            const sl = evalSlabFast(tbl, wu, wv, 0.015, chip[idx]);
             const gr = grit[idx];
             const st = streak[idx];
-            const moss = smooth(clamp((v - 0.62) / 0.35, 0, 1)) * smooth(clamp((st - 0.44) / 0.26, 0, 1)) * 0.45;
+            const pocket = smooth(clamp((0.35 - erode[idx]) / 0.16, 0, 1)) * smooth(clamp((0.65 - sl.inside) / 0.45, 0, 1));
+            const inside = clamp(sl.inside * (1 - pocket * 0.88), 0, 1);
+            const bev = Math.pow(sl.bevel, 0.42);
+            const bMask = clamp(bandRaw * (0.55 + chip[idx] * 0.55) * (1 - pocket * 0.7), 0, 1);
+            const dampStreak = smooth(clamp((st - 0.46) / 0.28, 0, 1));
+            const sootPatch = smooth(clamp((sootN[idx] - 0.52) / 0.28, 0, 1)) * 0.48;
+            const moss = dampStreak * smooth(clamp((sootN[idx] - 0.42) / 0.24, 0, 1)) * (1.0 - inside * 0.5) * 0.65;
 
-            let r = 0.06 + gr * 0.025;
-            let g = 0.068 + gr * 0.028;
-            let b = 0.092 + gr * 0.034;
-            const tone = 0.19 + sl.id * 0.09 + gr * 0.065 - st * 0.065;
-            const bm = 0.70 + sl.bevel * 0.32;
-            r = lerp(r, tone * 0.86 * bm, sl.inside);
-            g = lerp(g, tone * 0.92 * bm, sl.inside);
-            b = lerp(b, tone * 1.10 * bm, sl.inside);
+            let r = 0.038 + gr * 0.022;
+            let g = 0.042 + gr * 0.024;
+            let b = 0.056 + gr * 0.028;
+            const tone = 0.15 + sl.id * 0.105 + (gr - 0.5) * 0.08 - dampStreak * 0.05;
+            const bm = 0.66 + bev * 0.36;
+            r = lerp(r, tone * 0.88 * bm, inside);
+            g = lerp(g, tone * 0.92 * bm, inside);
+            b = lerp(b, tone * 1.04 * bm, inside);
 
-            r = lerp(r, 0.28 + gr * 0.04, bMask * 0.68);
-            g = lerp(g, 0.30 + gr * 0.04, bMask * 0.68);
-            b = lerp(b, 0.36 + gr * 0.05, bMask * 0.68);
-            r = lerp(r, 0.075, moss); g = lerp(g, 0.135, moss); b = lerp(b, 0.090, moss);
-            r *= 1 - baseGrime; g *= 1 - baseGrime * 0.92; b *= 1 - baseGrime * 0.85;
+            r = lerp(r, 0.23 + gr * 0.04, bMask * 0.58);
+            g = lerp(g, 0.24 + gr * 0.04, bMask * 0.58);
+            b = lerp(b, 0.28 + gr * 0.05, bMask * 0.58);
+            r = lerp(r, 0.058, moss); g = lerp(g, 0.112, moss); b = lerp(b, 0.064, moss);
+            r *= (1 - sootPatch) * (1 - dampStreak * 0.26);
+            g *= (1 - sootPatch * 0.96) * (1 - dampStreak * 0.24);
+            b *= (1 - sootPatch * 0.90) * (1 - dampStreak * 0.20);
 
-            const h = clamp(lerp(0.06, 0.50 + sl.bevel * 0.30 + gr * 0.12, sl.inside) + bMask * 0.24, 0, 1);
-            const ao = clamp(lerp(0.20, 0.82 + sl.bevel * 0.18 - baseGrime * 0.28, sl.inside), 0.16, 1.0);
-            const rough = clamp(0.76 - baseGrime * 0.32 + (1 - sl.inside) * 0.12, 0.48, 0.94);
+            const h = clamp(lerp(0.04, 0.50 + bev * 0.24 + gr * 0.16, inside) + bMask * 0.18 - pocket * 0.16, 0.02, 1.0);
+            const ao = clamp(lerp(0.14, 0.78 + bev * 0.20 - sootPatch * 0.22, inside), 0.12, 1.0);
+            const rough = clamp(0.84 - dampStreak * 0.28 + (1 - inside) * 0.10, 0.50, 0.96);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, ao, rough, h, baseGrime * 0.55);
+            setORM(buf, x, y, ao, rough, h, dampStreak * 0.45);
           }
         }
       }
@@ -1152,23 +1262,23 @@
       }
     },
 
-    // 9. Fractured volcanic ash-slate causeway floor
+    // 9. CRITICAL Pass 2: Deep scorched charcoal-basalt volcanic floor (#1c181a-#2d2527) with subtle ember fissures!
     obsidian_floor: {
       size: ENV_SIZE,
-      normalStrength: 1.85,
-      roughness: 0.88,
-      metallic: 0.02,
+      normalStrength: 2.05,
+      roughness: 0.78,
+      metallic: 0.05,
       gen(buf) {
         const s = buf.size;
         const warpU = buildFBMField(s, 8, 8, 3, 541);
         const warpV = buildFBMField(s, 8, 8, 3, 563);
         const crackN = buildFBMField(s, 11, 11, 4, 607);
         const grit = buildFBMField(s, 36, 36, 4, 593);
-        const ashN = buildFBMField(s, 6, 6, 3, 601);
+        const sootN = buildFBMField(s, 5, 5, 3, 601);
+        const heatN = buildFBMField(s, 4, 4, 3, 613);
         const speck = buildNoise1Field(s, 140, 617);
-        // 512px Voronoi upsampled smoothly (4x faster, crisp cracks added at full 1024px)
         const vSize = 512;
-        const vor = buildVoronoiField(vSize, 6, 577, 0.78);
+        const vor = buildVoronoiField(vSize, 6, 577, 0.82);
 
         for (let y = 0; y < s; y++) {
           const v = y / s;
@@ -1176,27 +1286,49 @@
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const wu = (u + (warpU[idx] - 0.5) * 0.032 + 1) % 1;
-            const wv = (v + (warpV[idx] - 0.5) * 0.032 + 1) % 1;
+            const wu = (u + (warpU[idx] - 0.5) * 0.052 + 1) % 1;
+            const wv = (v + (warpV[idx] - 0.5) * 0.052 + 1) % 1;
             const ve = sampleField(vor.edge, vSize, wu, wv);
             const vi = vor.id[(((wv * vSize) | 0) & (vSize - 1)) * vSize + (((wu * vSize) | 0) & (vSize - 1))];
             const fbmCrack = Math.abs(crackN[idx] - 0.5);
             const crev = clamp(
-              smooth(clamp((0.034 - ve) / 0.026, 0, 1)) * 0.92 +
-              smooth(clamp((0.013 - fbmCrack) / 0.012, 0, 1)) * 0.78, 0, 1
+              smooth(clamp((0.044 - ve) / 0.032, 0, 1)) * 0.96 +
+              smooth(clamp((0.015 - fbmCrack) / 0.013, 0, 1)) * 0.84, 0, 1
             );
             const gr = grit[idx];
             const sp = speck[idx];
-            const ash = smooth(clamp((ashN[idx] - 0.42) / 0.32, 0, 1));
+            const soot = smooth(clamp((sootN[idx] - 0.48) / 0.30, 0, 1));
+            const emberBed = smooth(clamp((0.022 - ve) / 0.020, 0, 1)) * smooth(clamp((heatN[idx] - 0.36) / 0.36, 0, 1));
+            const emberHalo = smooth(clamp((0.058 - ve) / 0.050, 0, 1)) * smooth(clamp((heatN[idx] - 0.44) / 0.34, 0, 1)) * 0.45;
 
-            const base = 0.24 + vi * 0.075 + gr * 0.048 + (sp > 0.95 ? 0.035 : 0);
-            let r = base * 0.95, g = base * 0.96, b = base * 1.02;
-            r = lerp(r, 0.36, ash * 0.22); g = lerp(g, 0.36, ash * 0.22); b = lerp(b, 0.38, ash * 0.22);
-            r = lerp(r, 0.042, crev * 0.92); g = lerp(g, 0.040, crev * 0.92); b = lerp(b, 0.046, crev * 0.92);
+            // Deep scorched charcoal-basalt stone (#1c181a - #2d2527 sRGB => 0.11 - 0.18!)
+            const base = 0.112 + vi * 0.052 + (gr - 0.5) * 0.036 + (sp > 0.95 ? 0.022 : 0);
+            let r = base * 1.04;
+            let g = base * 0.91;
+            let b = base * 0.95;
 
-            const h = lerp(0.68 + gr * 0.14 + vi * 0.08, 0.08, crev);
-            const ao = clamp(lerp(0.90 + gr * 0.10, 0.14, crev), 0.14, 1.0);
-            const rough = clamp(0.82 + ash * 0.08 + crev * 0.06, 0.80, 0.94);
+            // Scorched soot burns across stone plates
+            r *= 1.0 - soot * 0.44;
+            g *= 1.0 - soot * 0.46;
+            b *= 1.0 - soot * 0.42;
+
+            // Deep jagged tectonic volcanic seams
+            r = lerp(r, 0.028, crev * 0.92);
+            g = lerp(g, 0.022, crev * 0.92);
+            b = lerp(b, 0.024, crev * 0.92);
+
+            // Subtle subterranean dark-crimson -> orange ember glow peeking inside deepest cracks
+            r = lerp(r, 0.48, emberHalo * 0.55);
+            g = lerp(g, 0.09, emberHalo * 0.40);
+            b = lerp(b, 0.02, emberHalo * 0.25);
+
+            r = lerp(r, 0.96, emberBed * 0.85);
+            g = lerp(g, 0.26, emberBed * 0.78);
+            b = lerp(b, 0.03, emberBed * 0.65);
+
+            const h = clamp(lerp(0.66 + (gr - 0.5) * 0.18 + vi * 0.10, 0.06, crev), 0.04, 0.96);
+            const ao = clamp(lerp(0.84 + gr * 0.14 - soot * 0.20, emberBed > 0.2 ? 0.72 : 0.14, crev), 0.12, 1.0);
+            const rough = clamp(lerp(0.76 - (1 - soot) * 0.10 + gr * 0.12, 0.34, emberBed), 0.30, 0.94);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -1561,20 +1693,23 @@
       }
     },
 
-    // 18. Weathered wet bridge flagstones with mossy cracks & specular puddles (100% seamless!)
+    // 18. Weathered wet bridge flagstones (Pass 2: flat mottled grit, lichen flecks, hairline cracks, puddles & mud!)
     stone_bridge_wet: {
       size: SIZE,
-      normalStrength: 2.0,
-      roughness: 0.46,
-      metallic: 0.03,
+      normalStrength: 1.75,
+      roughness: 0.62,
+      metallic: 0.02,
       gen(buf) {
         const s = buf.size;
         const tbl = makeSlabTables(6, 3, 1103);
-        const chip = buildFBMField(s, 16, 16, 3, 1117);
-        const grain = buildFBMField(s, 28, 28, 4, 1129);
+        const warpU = buildFBMField(s, 9, 9, 3, 1109);
+        const warpV = buildFBMField(s, 9, 9, 3, 1113);
+        const chip = buildFBMField(s, 18, 18, 4, 1117);
+        const grain = buildFBMField(s, 32, 32, 4, 1129);
         const poolN = buildFBMField(s, 4, 4, 3, 1151);
         const mossN = buildFBMField(s, 7, 7, 3, 1163);
-        const crackN = buildFBMField(s, 14, 14, 3, 1171);
+        const lichenN = buildFBMField(s, 14, 14, 3, 1169);
+        const crackN = buildFBMField(s, 16, 16, 4, 1171);
 
         for (let y = 0; y < s; y++) {
           const v = y / s;
@@ -1582,29 +1717,40 @@
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const sl = evalSlabFast(tbl, u, v, 0.013, chip[idx]);
+            const wu = (u + (warpU[idx] - 0.5) * 0.020 + 1) % 1;
+            const wv = (v + (warpV[idx] - 0.5) * 0.020 + 1) % 1;
+            const sl = evalSlabFast(tbl, wu, wv, 0.012, chip[idx]);
+            const crispBev = Math.pow(sl.bevel, 0.34); // Flat stone tops, zero chocolate-bar puff!
             const gr = grain[idx];
-            const crack = smooth(clamp((0.011 - Math.abs(crackN[idx] - 0.5)) / 0.011, 0, 1)) * sl.inside * 0.78;
-            const puddle = smooth(clamp((0.46 - poolN[idx]) / 0.16, 0, 1));
+            const crack = smooth(clamp((0.008 - Math.abs(crackN[idx] - 0.5)) / 0.008, 0, 1)) * sl.inside * 0.80;
+            const puddle = smooth(clamp((0.40 - poolN[idx]) / 0.14, 0, 1));
             const moss = clamp(
-              ((1 - sl.inside) * 0.95 + crack * 0.7) * smooth(clamp((mossN[idx] - 0.44) / 0.22, 0, 1))
-              + smooth(clamp((mossN[idx] - 0.66) / 0.20, 0, 1)) * 0.28, 0, 1
+              ((1 - sl.inside) * 0.90 + crack * 0.65) * smooth(clamp((mossN[idx] - 0.44) / 0.22, 0, 1))
+              + smooth(clamp((mossN[idx] - 0.68) / 0.18, 0, 1)) * 0.24, 0, 1
             );
+            const lichen = smooth(clamp((lichenN[idx] - 0.72) / 0.12, 0, 1)) * sl.inside * (1 - puddle * 0.8);
+            const mudGrit = (1 - sl.inside) * (0.45 + gr * 0.55) + smooth(clamp((chip[idx] - 0.68) / 0.22, 0, 1)) * 0.22;
 
-            let r = 0.052 + gr * 0.025, g = 0.058 + gr * 0.025, b = 0.056 + gr * 0.025;
-            const base = 0.20 + sl.id * 0.11 + (gr - 0.5) * 0.09;
-            const bm = 0.68 + sl.bevel * 0.34;
-            r = lerp(r, base * 0.96 * bm, sl.inside);
-            g = lerp(g, base * 0.98 * bm, sl.inside);
-            b = lerp(b, base * 1.04 * bm, sl.inside);
-            r *= 1 - crack * 0.52; g *= 1 - crack * 0.52; b *= 1 - crack * 0.48;
-            r = lerp(r, 0.072, moss * 0.82); g = lerp(g, 0.152, moss * 0.82); b = lerp(b, 0.058, moss * 0.82);
-            r *= 1 - puddle * 0.24; g *= 1 - puddle * 0.22; b *= 1 - puddle * 0.18;
+            // Muddy dark joint grit
+            let r = 0.072 + gr * 0.028, g = 0.066 + gr * 0.026, b = 0.056 + gr * 0.022;
+            const base = 0.175 + sl.id * 0.10 + (gr - 0.5) * 0.105;
+            const bm = 0.82 + crispBev * 0.18;
+            r = lerp(r, base * 0.97 * bm, sl.inside);
+            g = lerp(g, base * 0.97 * bm, sl.inside);
+            b = lerp(b, base * 0.99 * bm, sl.inside);
 
-            const h = clamp(lerp(0.06, 0.58 + sl.bevel * 0.26 + gr * 0.12 - crack * 0.22, sl.inside), 0.04, 1.0);
-            const ao = clamp(lerp(0.20, 0.82 + sl.bevel * 0.18 - crack * 0.38, sl.inside), 0.15, 1.0);
-            const rough = clamp(lerp(0.76 + gr * 0.12, 0.16 + gr * 0.06, puddle) + moss * 0.25, 0.14, 0.92);
-            const wet = clamp(puddle * 0.88 + 0.16 * sl.inside, 0, 0.95);
+            // Mud dusting & pale grey-sage lichen flecks
+            r = lerp(r, 0.135, mudGrit * 0.30); g = lerp(g, 0.112, mudGrit * 0.30); b = lerp(b, 0.084, mudGrit * 0.30);
+            r = lerp(r, 0.29, lichen * 0.52); g = lerp(g, 0.31, lichen * 0.52); b = lerp(b, 0.26, lichen * 0.52);
+
+            r *= 1 - crack * 0.54; g *= 1 - crack * 0.54; b *= 1 - crack * 0.50;
+            r = lerp(r, 0.065, moss * 0.80); g = lerp(g, 0.132, moss * 0.80); b = lerp(b, 0.052, moss * 0.80);
+            r *= 1 - puddle * 0.30; g *= 1 - puddle * 0.28; b *= 1 - puddle * 0.24;
+
+            const h = clamp(lerp(0.10, 0.62 + crispBev * 0.12 + (gr - 0.5) * 0.16 - crack * 0.22, sl.inside), 0.04, 1.0);
+            const ao = clamp(lerp(0.28, 0.82 + crispBev * 0.14 - crack * 0.40, sl.inside), 0.16, 1.0);
+            const rough = clamp(lerp(0.82 + gr * 0.12, 0.24 + gr * 0.08, puddle) + moss * 0.16, 0.20, 0.95);
+            const wet = clamp(puddle * 0.72 + (1 - rough) * 0.12, 0, 0.82);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, wet);
           }
@@ -1777,12 +1923,12 @@
       }
     },
 
-    // 23. Dark gunmetal-silver burnished knight steel (crisp brushed grain + beveled panels!)
+    // 23. Cool dark-silver burnished forged knight steel (Pass 2: crisp metallic bevels, zero warm/yellow tint!)
     steel_burnished: {
       size: SIZE,
-      normalStrength: 1.35,
-      roughness: 0.34,
-      metallic: 0.88,
+      normalStrength: 1.4,
+      roughness: 0.28,
+      metallic: 0.92,
       gen(buf) {
         const s = buf.size;
         const brushH = buildFBMField(s, 110, 6, 2, 1423);
@@ -1792,35 +1938,40 @@
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
-          const seamY = smooth(clamp((0.018 - Math.min(v, 1 - v, Math.abs(v - 0.5))) / 0.008, 0, 1));
-          const bevY = smooth(clamp(Math.min(v, 1 - v, Math.abs(v - 0.5)) / 0.055, 0, 1));
+          const dSeamY = Math.min(v, 1 - v, Math.abs(v - 0.5));
+          const seamY = smooth(clamp((0.016 - dSeamY) / 0.007, 0, 1));
+          const lipY = smooth(clamp((0.012 - Math.abs(dSeamY - 0.022)) / 0.006, 0, 1));
+          const bevY = smooth(clamp(dSeamY / 0.048, 0, 1));
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
             const br = brushH[idx] * 0.65 + brushFine[idx] * 0.35;
             const sh = sheen[idx];
-            const scr = scratchN[((y * 2 + (x >> 2)) & (s - 1)) * s + ((x + y) & (s - 1))] > 0.962 ? 0.85 : 0;
-            const seamX = smooth(clamp((0.018 - Math.min(u, 1 - u)) / 0.008, 0, 1));
-            const bevX = smooth(clamp(Math.min(u, 1 - u) / 0.055, 0, 1));
+            const scr = scratchN[((y * 2 + (x >> 2)) & (s - 1)) * s + ((x + y) & (s - 1))] > 0.960 ? 0.90 : 0;
+            const dSeamX = Math.min(u, 1 - u);
+            const seamX = smooth(clamp((0.016 - dSeamX) / 0.007, 0, 1));
+            const lipX = smooth(clamp((0.012 - Math.abs(dSeamX - 0.022)) / 0.006, 0, 1));
+            const bevX = smooth(clamp(dSeamX / 0.048, 0, 1));
             const seam = Math.max(seamX, seamY);
+            const lip = Math.max(lipX, lipY) * (1 - seam);
             const bev = Math.min(bevX, bevY);
 
-            // Rivets flanking the horizontal center seam
             const ru = ((u * 8) % 1) - 0.5;
             const rv = Math.min(Math.abs(v - 0.05), Math.abs(v - 0.95), Math.abs(v - 0.46), Math.abs(v - 0.54));
-            const rd = Math.hypot(ru / 8, rv);
+            const rd = Math.sqrt((ru / 8) * (ru / 8) + rv * rv);
             const rivet = smooth(clamp((0.013 - rd) / 0.005, 0, 1));
 
-            let tone = (0.44 + br * 0.09 + (sh - 0.5) * 0.11 + scr * 0.14) * (0.76 + bev * 0.24);
-            tone *= 1.0 - seam * 0.68;
-            tone = lerp(tone, 0.58 + (0.013 - rd) * 12, rivet);
+            let tone = (0.40 + br * 0.10 + (sh - 0.5) * 0.10 + scr * 0.16 + lip * 0.14) * (0.76 + bev * 0.24);
+            tone *= 1.0 - seam * 0.72;
+            tone = lerp(tone, 0.62 + (0.013 - rd) * 14, rivet);
 
-            const r = clamp(tone * 0.94, 0.08, 0.72);
-            const g = clamp(tone * 0.98, 0.08, 0.74);
-            const b = clamp(tone * 1.08, 0.10, 0.78);
-            const h = clamp(0.46 + bev * 0.18 + br * 0.05 - scr * 0.08 - seam * 0.36 + rivet * 0.26, 0.06, 0.98);
-            const ao = clamp(0.76 + bev * 0.22 - sh * 0.12 - seam * 0.56, 0.20, 1.0);
-            const rough = clamp(0.29 + (1 - br) * 0.07 + sh * 0.08 - scr * 0.08 + seam * 0.28 - rivet * 0.05, 0.24, 0.62);
+            // Crisp cool blue-silver gunmetal steel (strictly zero yellow/brown tint!)
+            const r = clamp(tone * 0.90, 0.06, 0.74);
+            const g = clamp(tone * 0.95, 0.07, 0.78);
+            const b = clamp(tone * 1.07, 0.09, 0.84);
+            const h = clamp(0.46 + bev * 0.18 + lip * 0.10 + br * 0.05 - scr * 0.08 - seam * 0.38 + rivet * 0.28, 0.06, 0.99);
+            const ao = clamp(0.76 + bev * 0.22 - sh * 0.12 - seam * 0.58, 0.18, 1.0);
+            const rough = clamp(0.26 + (1 - br) * 0.06 + sh * 0.07 - scr * 0.08 - lip * 0.08 + seam * 0.30 - rivet * 0.05, 0.18, 0.60);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -2011,49 +2162,52 @@
       }
     },
 
-    // 28. Sorceress deep emerald-jade woven silk with gold-threaded embroidery motif
+    // 28. Sorceress deep jewel forest-emerald woven silk with subtle antique-gold embroidery (Pass 2: zero bright teal!)
     cloth_emerald_silk: {
       size: SIZE,
       normalStrength: 1.3,
-      roughness: 0.46,
-      metallic: 0.16,
+      roughness: 0.48,
+      metallic: 0.14,
       gen(buf) {
         const s = buf.size;
         const drape = buildFBMField(s, 4, 4, 3, 1657);
         const ripple = buildFBMField(s, 10, 4, 2, 1669);
+        const wear = buildFBMField(s, 14, 14, 3, 1681);
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
           const tv = ((v * 4) % 1) - 0.5;
-          const trim = smooth(clamp((0.022 - Math.abs(v - 0.075)) / 0.010, 0, 1))
-                     + smooth(clamp((0.022 - Math.abs(v - 0.925)) / 0.010, 0, 1));
+          const trim = smooth(clamp((0.020 - Math.abs(v - 0.075)) / 0.009, 0, 1))
+                     + smooth(clamp((0.020 - Math.abs(v - 0.925)) / 0.009, 0, 1));
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
             const twill = Math.sin((u + v * 0.5) * Math.PI * 192) * 0.5 + 0.5;
             const dr = drape[idx] * 0.65 + ripple[idx] * 0.35;
+            const wr = wear[idx];
             const tu = ((u * 4) % 1) - 0.5;
-            const rad = Math.hypot(tu, tv);
+            const rad = Math.sqrt(tu * tu + tv * tv);
             const ang = Math.atan2(tv, tu);
             const lotus = Math.abs(rad - (0.24 + 0.07 * Math.cos(ang * 4)));
             const goldEmb = clamp(
-              smooth(clamp((0.026 - lotus) / 0.012, 0, 1)) +
-              smooth(clamp((0.055 - rad) / 0.020, 0, 1)) * 0.9 +
+              smooth(clamp((0.024 - lotus) / 0.011, 0, 1)) +
+              smooth(clamp((0.052 - rad) / 0.018, 0, 1)) * 0.85 +
               trim, 0, 1
-            );
+            ) * (0.72 + wr * 0.35);
 
-            // Sumptuous jewel-toned D2R Sorceress emerald-jade silk sheen
-            let r = 0.036 + dr * 0.055 + twill * 0.022;
-            let g = 0.22 + dr * 0.24 + twill * 0.072;
-            let b = 0.145 + dr * 0.16 + twill * 0.048;
+            // Deep jewel forest-emerald (much lower blue than teal, darker & richer!)
+            let r = 0.026 + dr * 0.036 + twill * 0.014;
+            let g = 0.145 + dr * 0.165 + twill * 0.048;
+            let b = 0.068 + dr * 0.072 + twill * 0.022;
 
-            r = lerp(r, 0.80 + (dr - 0.5) * 0.12, goldEmb * 0.92);
-            g = lerp(g, 0.60 + (dr - 0.5) * 0.10, goldEmb * 0.92);
-            b = lerp(b, 0.22 + (dr - 0.5) * 0.04, goldEmb * 0.92);
+            // Subtle antique gold embroidery (never neon yellow)
+            r = lerp(r, 0.58 + (dr - 0.5) * 0.12, goldEmb * 0.88);
+            g = lerp(g, 0.44 + (dr - 0.5) * 0.10, goldEmb * 0.88);
+            b = lerp(b, 0.155 + (dr - 0.5) * 0.04, goldEmb * 0.88);
 
-            const h = clamp(0.38 + twill * 0.14 + dr * 0.22 + goldEmb * 0.24, 0.16, 0.98);
-            const ao = clamp(0.62 + dr * 0.30 + goldEmb * 0.08, 0.42, 1.0);
-            const rough = clamp(lerp(0.50 - dr * 0.12 - twill * 0.06, 0.28, goldEmb), 0.24, 0.64);
+            const h = clamp(0.38 + twill * 0.14 + dr * 0.22 + goldEmb * 0.22, 0.16, 0.98);
+            const ao = clamp(0.60 + dr * 0.30 + goldEmb * 0.08, 0.40, 1.0);
+            const rough = clamp(lerp(0.52 - dr * 0.12 - twill * 0.06, 0.32, goldEmb), 0.26, 0.66);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -2061,16 +2215,17 @@
       }
     },
 
-    // 29. Rich dark dried-blood/crimson gothic woven wool/velvet
+    // 29. Deep weathered oxblood gothic wool/velvet (Pass 2: NOT bright red!)
     cloth_crimson_velvet: {
       size: SIZE,
-      normalStrength: 1.35,
-      roughness: 0.82,
-      metallic: 0.02,
+      normalStrength: 1.4,
+      roughness: 0.88,
+      metallic: 0.01,
       gen(buf) {
         const s = buf.size;
         const nap = buildFBMField(s, 36, 36, 3, 1693);
         const fold = buildFBMField(s, 4, 4, 3, 1709);
+        const soot = buildFBMField(s, 8, 8, 3, 1721);
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
@@ -2080,15 +2235,17 @@
             const idx = row + x;
             const tu = ((u * 5) % 1) - 0.5;
             const weave = (Math.sin(u * Math.PI * 160) * 0.5 + 0.5) * 0.4 + (Math.sin(v * Math.PI * 160) * 0.5 + 0.5) * 0.4 + nap[idx] * 0.2;
-            const motif = smooth(clamp((0.045 - Math.abs(Math.abs(tu) + Math.abs(tv) - 0.32)) / 0.025, 0, 1));
+            const motif = smooth(clamp((0.042 - Math.abs(Math.abs(tu) + Math.abs(tv) - 0.32)) / 0.022, 0, 1));
             const f = fold[idx];
+            const dirt = 1.0 - smooth(clamp((soot[idx] - 0.52) / 0.32, 0, 1)) * 0.32;
 
-            const r = 0.26 + f * 0.13 + weave * 0.05 + motif * 0.08;
-            const g = 0.036 + f * 0.024 + weave * 0.012 + motif * 0.018;
-            const b = 0.042 + f * 0.026 + weave * 0.014 + motif * 0.016;
-            const h = clamp(0.38 + weave * 0.24 + f * 0.20 + motif * 0.12, 0.16, 0.94);
-            const ao = clamp(0.58 + f * 0.26 + weave * 0.16, 0.40, 1.0);
-            const rough = clamp(0.76 + (1 - f) * 0.16 - motif * 0.08, 0.68, 0.95);
+            // Deep weathered oxblood wool/velvet
+            const r = (0.145 + f * 0.085 + weave * 0.032 + motif * 0.045) * dirt;
+            const g = (0.022 + f * 0.014 + weave * 0.008 + motif * 0.010) * dirt;
+            const b = (0.026 + f * 0.016 + weave * 0.009 + motif * 0.010) * dirt;
+            const h = clamp(0.36 + weave * 0.24 + f * 0.20 + motif * 0.12, 0.16, 0.94);
+            const ao = clamp(0.56 + f * 0.26 + weave * 0.16, 0.38, 1.0);
+            const rough = clamp(0.84 + (1 - f) * 0.10 - motif * 0.06, 0.76, 0.96);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -2249,16 +2406,16 @@
       }
     },
 
-    // 34. Dark gnarled polished twisted walnut hardwood grain (NO zebra stripes!)
+    // 34. Deep dark oiled yew/walnut hardwood grain (Pass 2: darker richer patina!)
     wood_twisted_staff: {
       size: SIZE,
-      normalStrength: 1.8,
-      roughness: 0.54,
+      normalStrength: 1.85,
+      roughness: 0.50,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
         const warp = buildFBMField(s, 7, 7, 4, 1901);
-        const fine = buildFBMField(s, 48, 8, 2, 1913);
+        const fine = buildFBMField(s, 52, 8, 2, 1913);
         const knotN = buildFBMField(s, 14, 14, 3, 1931);
         for (let y = 0; y < s; y++) {
           const v = y / s;
@@ -2268,16 +2425,16 @@
             const idx = row + x;
             const tw = (u * 3 + v * 2 + warp[idx] * 0.65);
             const flute = Math.sin(tw * Math.PI * 2) * 0.5 + 0.5;
-            const fiber = Math.sin((tw * 14 + fine[idx] * 3.2) * Math.PI * 2) * 0.5 + 0.5;
+            const fiber = Math.sin((tw * 16 + fine[idx] * 3.4) * Math.PI * 2) * 0.5 + 0.5;
             const groove = smooth(clamp((0.20 - flute) / 0.20, 0, 1));
             const burl = knotN[idx];
-            const tone = (0.76 + burl * 0.34 + (fiber - 0.5) * 0.22) * (1.0 - groove * 0.56);
-            const r = 0.28 * tone;
-            const g = 0.185 * tone;
-            const b = 0.115 * tone;
+            const tone = (0.74 + burl * 0.34 + (fiber - 0.5) * 0.24) * (1.0 - groove * 0.60);
+            const r = 0.20 * tone;
+            const g = 0.132 * tone;
+            const b = 0.082 * tone;
             const h = clamp(0.62 + fiber * 0.14 + burl * 0.12 - groove * 0.44, 0.08, 0.96);
-            const ao = clamp(0.84 + burl * 0.12 - groove * 0.56, 0.22, 1.0);
-            const rough = clamp(lerp(0.46, 0.84, groove) + (0.5 - fiber) * 0.08, 0.38, 0.88);
+            const ao = clamp(0.84 + burl * 0.12 - groove * 0.58, 0.20, 1.0);
+            const rough = clamp(lerp(0.42, 0.84, groove) + (0.5 - fiber) * 0.08, 0.36, 0.88);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -2625,7 +2782,7 @@
       }
     },
 
-    // 42. Coarse woven tan-brown hemp sackcloth with stitched seams
+    // 42. Dusty coarse grey-taupe woven hemp sackcloth (Pass 2: muted from yellow-brown!)
     burlap_sack: {
       size: SIZE,
       normalStrength: 1.8,
@@ -2656,11 +2813,12 @@
             const fz = fuzz[idx];
             const stitch = smooth(clamp((0.010 - Math.abs(seamDist - 0.018)) / 0.005, 0, 1)) * (Math.sin(u * Math.PI * 22) > 0.25 ? 1 : 0);
 
-            let r = (0.13 + fiber * 0.34 + fz * 0.04) * (0.86 + dt * 0.22);
-            let g = (0.105 + fiber * 0.27 + fz * 0.03) * (0.86 + dt * 0.20);
-            let b = (0.068 + fiber * 0.17 + fz * 0.02) * (0.86 + dt * 0.18);
-            r *= 1 - seam * 0.32; g *= 1 - seam * 0.32; b *= 1 - seam * 0.32;
-            r = lerp(r, 0.56, stitch * 0.85); g = lerp(g, 0.46, stitch * 0.85); b = lerp(b, 0.30, stitch * 0.85);
+            // Dusty desaturated grey-taupe hemp
+            let r = (0.115 + fiber * 0.255 + fz * 0.03) * (0.82 + dt * 0.24);
+            let g = (0.108 + fiber * 0.232 + fz * 0.03) * (0.82 + dt * 0.22);
+            let b = (0.092 + fiber * 0.195 + fz * 0.025) * (0.82 + dt * 0.20);
+            r *= 1 - seam * 0.34; g *= 1 - seam * 0.34; b *= 1 - seam * 0.34;
+            r = lerp(r, 0.42, stitch * 0.85); g = lerp(g, 0.38, stitch * 0.85); b = lerp(b, 0.32, stitch * 0.85);
 
             const h = clamp(0.14 + fiber * 0.62 + stitch * 0.20 - seam * 0.12, 0.06, 0.98);
             const ao = clamp(0.26 + fiber * 0.70 - seam * 0.20, 0.18, 1.0);
@@ -2671,34 +2829,38 @@
       }
     },
 
-    // 43. Weathered dark terracotta/stoneware pottery with kiln soot & dust
+    // 43. Muted dusty aged dark terracotta / stoneware earthenware (Pass 2: desaturated!)
     pottery_clay: {
       size: SIZE,
-      normalStrength: 1.45,
-      roughness: 0.74,
+      normalStrength: 1.5,
+      roughness: 0.80,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
         const mottle = buildFBMField(s, 9, 9, 4, 2309);
+        const ashN = buildFBMField(s, 6, 6, 3, 2321);
         const grit = buildNoise1Field(s, 112, 2333);
         for (let y = 0; y < s; y++) {
           const v = y / s;
           const row = y * s;
           const wheelRib = Math.sin(v * Math.PI * 56) * 0.5 + 0.5;
-          const kiln = Math.exp(-Math.pow((v - 0.18) / 0.16, 2)) * 0.45 + smooth(clamp((v - 0.74) / 0.26, 0, 1)) * 0.35;
+          const kiln = Math.exp(-Math.pow((v - 0.18) / 0.18, 2)) * 0.50 + smooth(clamp((v - 0.70) / 0.30, 0, 1)) * 0.42;
           for (let x = 0; x < s; x++) {
             const idx = row + x;
             const mt = mottle[idx];
             const gr = grit[idx];
-            let r = 0.40 + (mt - 0.5) * 0.14 + wheelRib * 0.04 + (gr - 0.5) * 0.04;
-            let g = 0.22 + (mt - 0.5) * 0.09 + wheelRib * 0.025 + (gr - 0.5) * 0.03;
-            let b = 0.14 + (mt - 0.5) * 0.06 + wheelRib * 0.015 + (gr - 0.5) * 0.02;
-            const scorch = clamp(kiln * (0.4 + mt * 0.8), 0, 0.82);
-            r *= 1 - scorch * 0.58; g *= 1 - scorch * 0.58; b *= 1 - scorch * 0.52;
+            const ashDust = smooth(clamp((ashN[idx] - 0.56) / 0.26, 0, 1)) * 0.38;
+            // Muted dark dusty earthenware (pulled back from bright orange-red)
+            let r = 0.28 + (mt - 0.5) * 0.10 + wheelRib * 0.03 + (gr - 0.5) * 0.04;
+            let g = 0.21 + (mt - 0.5) * 0.075 + wheelRib * 0.02 + (gr - 0.5) * 0.03;
+            let b = 0.165 + (mt - 0.5) * 0.055 + wheelRib * 0.015 + (gr - 0.5) * 0.02;
+            r = lerp(r, 0.25, ashDust); g = lerp(g, 0.23, ashDust); b = lerp(b, 0.20, ashDust);
+            const scorch = clamp(kiln * (0.45 + mt * 0.8), 0, 0.84);
+            r *= 1 - scorch * 0.56; g *= 1 - scorch * 0.56; b *= 1 - scorch * 0.52;
             const h = clamp(0.42 + wheelRib * 0.22 + (mt - 0.5) * 0.16 + (gr - 0.5) * 0.06, 0.16, 0.88);
-            const ao = clamp(0.76 + wheelRib * 0.14 - scorch * 0.16, 0.48, 1.0);
+            const ao = clamp(0.74 + wheelRib * 0.14 - scorch * 0.18, 0.42, 1.0);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, ao, clamp(0.70 + (gr - 0.5) * 0.14 + scorch * 0.14, 0.58, 0.90), h, 0.0);
+            setORM(buf, x, y, ao, clamp(0.76 + (gr - 0.5) * 0.14 + scorch * 0.12 + ashDust * 0.10, 0.64, 0.94), h, 0.0);
           }
         }
       }

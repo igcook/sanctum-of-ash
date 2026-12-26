@@ -337,59 +337,100 @@
       });
     }
 
-    // Shoreline storytelling along both dark riverbanks (mossy boulders, swaying reeds, ferns & damp mud)
+    // Shoreline storytelling along BOTH dark riverbanks (dense overlapping wet boulders, reeds, ferns & damp mud to mask grid edges!)
     for (let i = 0; i < riverBanks.length; i++) {
       const b = riverBanks[i];
-      const inBridgeDeck = b.tz >= 18 && b.tz <= 22;
-      // Place reeds & boulders right beside bridge abutments (tz 17-18 & 22-23) for classic D2R look
+      const inBridgeDeck = b.tz >= 19 && b.tz <= 21;
+
       if (inBridgeDeck) {
-        if (b.tz === 18 || b.tz === 22) {
-          const sideOff = b.tz === 18 ? -0.45 : 0.45;
-          for (const rx of [25.2, 27.8]) {
-            const rp = tileToWorld(rx, b.tz + sideOff);
-            addProp(map, 'reed_clump', rp.x, rp.z, { ry: rng() * Math.PI * 2, scale: 0.95 + rng() * 0.35, blocksMovement: false });
+        // Right beside the stone bridge abutments, scatter protruding wet rocks & reeds in the shallows
+        if (b.tz === 19 || b.tz === 21) {
+          const zEdge = b.tz === 19 ? 18.08 : 21.92;
+          for (const bx of [24.2, 25.4, 27.6, 28.8]) {
+            const p = tileToWorld(bx + M.randRange(-0.25, 0.25), zEdge + M.randRange(-0.18, 0.18));
+            addProp(map, 'moss_boulder', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.62 + rng() * 0.65, blocksMovement: false });
           }
-          const bpW = tileToWorld(24.8, b.tz + sideOff * 1.15);
-          const bpE = tileToWorld(28.3, b.tz + sideOff * 1.15);
-          addProp(map, 'moss_boulder', bpW.x, bpW.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.35, blocksMovement: false });
-          addProp(map, 'moss_boulder', bpE.x, bpE.z, { ry: rng() * Math.PI * 2, scale: 0.90 + rng() * 0.35, blocksMovement: false });
+          for (const rx of [24.7, 26.0, 27.1, 28.4]) {
+            const rp = tileToWorld(rx + M.randRange(-0.2, 0.2), zEdge + M.randRange(-0.22, 0.22));
+            addProp(map, 'reed_clump', rp.x, rp.z, { ry: rng() * Math.PI * 2, scale: 0.90 + rng() * 0.48, blocksMovement: false });
+          }
         }
         continue;
       }
 
-      // West bank reeds, mossy boulders & ferns
-      if (b.tz % 2 === 0 || rng() < 0.55) {
-        const wr = tileToWorld(b.waterMin - 0.15 + rng() * 0.35, b.tz + M.randRange(-0.35, 0.35));
-        addProp(map, 'reed_clump', wr.x, wr.z, { ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.48, blocksMovement: false });
-      }
-      if (b.tz % 3 === 0 && rng() < 0.78) {
-        const wb = tileToWorld(b.westX + M.randRange(-0.25, 0.35), b.tz + M.randRange(-0.3, 0.3));
-        if (getTile(map, Math.floor(wb.x / TS), Math.floor(wb.z / TS)) === T.GRASS) {
-          addProp(map, 'moss_boulder', wb.x, wb.z, { ry: rng() * Math.PI * 2, scale: 0.72 + rng() * 0.55, radius: 0.50, blocksMovement: rng() < 0.5 });
+      // Bridge wing-wall junctions (tz 17-18 & 22-23): rich overlapping boulder/reed/fern nests softening the stonework!
+      if (b.tz === 17 || b.tz === 18 || b.tz === 22 || b.tz === 23) {
+        const wingXs = [23.6, 24.4, 25.1, 28.1, 28.9, 29.5];
+        for (const wx of wingXs) {
+          if (rng() < 0.72) {
+            const wp = tileToWorld(wx + M.randRange(-0.28, 0.28), b.tz + M.randRange(-0.28, 0.28));
+            addProp(map, 'moss_boulder', wp.x, wp.z, { ry: rng() * Math.PI * 2, scale: 0.58 + rng() * 0.72, blocksMovement: false });
+          }
+          if (rng() < 0.78) {
+            const rp = tileToWorld(wx + M.randRange(-0.32, 0.32), b.tz + M.randRange(-0.32, 0.32));
+            addProp(map, rng() < 0.68 ? 'reed_clump' : 'fern_bush', rp.x, rp.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.48, blocksMovement: false });
+          }
         }
+        const dmW = tileToWorld(23.8, b.tz);
+        const dmE = tileToWorld(29.2, b.tz);
+        addDecal(map, 'dirt', dmW.x, dmW.z, 2.6, [0.09, 0.09, 0.07], 0.52, rng() * Math.PI * 2);
+        addDecal(map, 'dirt', dmE.x, dmE.z, 2.6, [0.09, 0.09, 0.07], 0.52, rng() * Math.PI * 2);
       }
-      if (rng() < 0.48) {
-        const wf = tileToWorld(b.westX - 0.55, b.tz + M.randRange(-0.3, 0.3));
+
+      // West bank: continuous overlapping boulders right on water-grass seam + tangled reeds + overhanging ferns
+      const wBoulderCount = rng() < 0.55 ? 2 : 1;
+      for (let k = 0; k < wBoulderCount; k++) {
+        const wb = tileToWorld(b.waterMin - 0.45 + rng() * 0.68, b.tz + M.randRange(-0.42, 0.42));
+        addProp(map, 'moss_boulder', wb.x, wb.z, {
+          ry: rng() * Math.PI * 2, scale: 0.55 + rng() * 0.80, blocksMovement: false
+        });
+      }
+      const wReedCount = rng() < 0.65 ? 2 : 1;
+      for (let k = 0; k < wReedCount; k++) {
+        const wr = tileToWorld(b.waterMin - 0.25 + rng() * 0.62, b.tz + M.randRange(-0.42, 0.42));
+        addProp(map, 'reed_clump', wr.x, wr.z, {
+          ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.62, blocksMovement: false
+        });
+      }
+      if (rng() < 0.78) {
+        const wf = tileToWorld(b.westX - 0.35 + M.randRange(-0.35, 0.35), b.tz + M.randRange(-0.38, 0.38));
         if (getTile(map, Math.floor(wf.x / TS), Math.floor(wf.z / TS)) === T.GRASS) {
-          addProp(map, 'fern_bush', wf.x, wf.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.45, blocksMovement: false });
+          addProp(map, rng() < 0.62 ? 'fern_bush' : 'grass_clump_tall', wf.x, wf.z, {
+            ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.52, blocksMovement: false
+          });
         }
       }
-      // East bank reeds, mossy boulders & ferns
-      if (b.tz % 2 === 1 || rng() < 0.55) {
-        const er = tileToWorld(b.waterMax + 0.15 - rng() * 0.35, b.tz + M.randRange(-0.35, 0.35));
-        addProp(map, 'reed_clump', er.x, er.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.45, blocksMovement: false });
+
+      // East bank: continuous overlapping boulders right on water-grass seam + tangled reeds + overhanging ferns
+      const eBoulderCount = rng() < 0.55 ? 2 : 1;
+      for (let k = 0; k < eBoulderCount; k++) {
+        const eb = tileToWorld(b.waterMax + 0.45 - rng() * 0.68, b.tz + M.randRange(-0.42, 0.42));
+        addProp(map, 'moss_boulder', eb.x, eb.z, {
+          ry: rng() * Math.PI * 2, scale: 0.55 + rng() * 0.80, blocksMovement: false
+        });
       }
-      if (b.tz % 3 === 1 && rng() < 0.78) {
-        const eb = tileToWorld(b.eastX + M.randRange(-0.35, 0.25), b.tz + M.randRange(-0.3, 0.3));
-        if (getTile(map, Math.floor(eb.x / TS), Math.floor(eb.z / TS)) === T.GRASS) {
-          addProp(map, 'moss_boulder', eb.x, eb.z, { ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.52, radius: 0.50, blocksMovement: rng() < 0.5 });
+      const eReedCount = rng() < 0.65 ? 2 : 1;
+      for (let k = 0; k < eReedCount; k++) {
+        const er = tileToWorld(b.waterMax + 0.25 - rng() * 0.62, b.tz + M.randRange(-0.42, 0.42));
+        addProp(map, 'reed_clump', er.x, er.z, {
+          ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.62, blocksMovement: false
+        });
+      }
+      if (rng() < 0.78) {
+        const ef = tileToWorld(b.eastX + 0.35 + M.randRange(-0.35, 0.35), b.tz + M.randRange(-0.38, 0.38));
+        if (getTile(map, Math.floor(ef.x / TS), Math.floor(ef.z / TS)) === T.GRASS) {
+          addProp(map, rng() < 0.62 ? 'fern_bush' : 'grass_clump_tall', ef.x, ef.z, {
+            ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.52, blocksMovement: false
+          });
         }
       }
-      if (b.tz % 4 === 0) {
-        const dmW = tileToWorld(b.westX + 0.3, b.tz);
-        const dmE = tileToWorld(b.eastX - 0.3, b.tz);
-        addDecal(map, 'dirt', dmW.x, dmW.z, 2.2, [0.12, 0.11, 0.08], 0.42, rng() * Math.PI * 2);
-        addDecal(map, 'dirt', dmE.x, dmE.z, 2.2, [0.12, 0.11, 0.08], 0.42, rng() * Math.PI * 2);
+
+      // Continuous damp dark mud & mossy shoreline decals dissolving every bank step
+      if (b.tz % 2 === 0) {
+        const dmW = tileToWorld(b.westX + 0.38, b.tz + M.randRange(-0.25, 0.25));
+        const dmE = tileToWorld(b.eastX - 0.38, b.tz + M.randRange(-0.25, 0.25));
+        addDecal(map, 'dirt', dmW.x, dmW.z, 2.2 + rng() * 0.7, [0.09, 0.10, 0.07], 0.48, rng() * Math.PI * 2);
+        addDecal(map, 'dirt', dmE.x, dmE.z, 2.2 + rng() * 0.7, [0.09, 0.10, 0.07], 0.48, rng() * Math.PI * 2);
       }
     }
 
@@ -403,14 +444,19 @@
       color: [0.42, 0.78, 1.0], intensity: 2.5, radius: 10.5, flicker: 0.12, phase: 0
     });
 
-    // Stone Well (D2R Camp Square Landmark) surrounded by clay pottery & burlap sacks
+    // Stone Well (D2R Camp Square Landmark) with organic pottery nest tucked tightly against stonework + barrels, sacks, woodpile & crate
     const wellPos = tileToWorld(12.2, 18.8);
     addProp(map, 'stone_well', wellPos.x, wellPos.z, { ry: 0.22, scale: 1.08, radius: 0.95 });
-    addProp(map, 'urn', tileToWorld(11.1, 19.5).x, tileToWorld(11.1, 19.5).z, { destructible: true, radius: 0.32, scale: 0.92 });
-    addProp(map, 'urn', tileToWorld(11.5, 20.1).x, tileToWorld(11.5, 20.1).z, { destructible: true, radius: 0.30, scale: 0.84 });
-    addProp(map, 'urn', tileToWorld(10.8, 18.7).x, tileToWorld(10.8, 18.7).z, { destructible: true, radius: 0.32, scale: 0.98 });
-    addProp(map, 'sack_pile', tileToWorld(13.2, 19.8).x, tileToWorld(13.2, 19.8).z, { ry: 0.6, scale: 0.96, radius: 0.44 });
-    addProp(map, 'barrel', tileToWorld(11.4, 17.7).x, tileToWorld(11.4, 17.7).z, { destructible: true, radius: 0.38 });
+    // Tightly clustered varied clay pottery hugging SE stone apron (zero straight line!)
+    addProp(map, 'urn', tileToWorld(12.92, 19.32).x, tileToWorld(12.92, 19.32).z, { destructible: true, ry: 0.45, radius: 0.26, scale: 0.66 });
+    addProp(map, 'urn', tileToWorld(12.56, 19.70).x, tileToWorld(12.56, 19.70).z, { destructible: true, ry: 2.15, radius: 0.32, scale: 1.02 });
+    addProp(map, 'urn', tileToWorld(13.24, 19.64).x, tileToWorld(13.24, 19.64).z, { destructible: true, ry: 4.30, radius: 0.28, scale: 0.78 });
+    // Paired burlap sacks, barrel, crate & chopped firewood wrapping west/north rim of well
+    addProp(map, 'sack_pile', tileToWorld(11.24, 19.18).x, tileToWorld(11.24, 19.18).z, { ry: 0.62, scale: 0.98, radius: 0.44 });
+    addProp(map, 'sack_pile', tileToWorld(11.62, 19.78).x, tileToWorld(11.62, 19.78).z, { ry: 2.40, scale: 0.78, radius: 0.38 });
+    addProp(map, 'barrel', tileToWorld(11.32, 18.02).x, tileToWorld(11.32, 18.02).z, { destructible: true, ry: 0.3, radius: 0.38, scale: 0.96 });
+    addProp(map, 'crate', tileToWorld(11.88, 17.52).x, tileToWorld(11.88, 17.52).z, { destructible: true, ry: 0.28, radius: 0.40, scale: 0.86 });
+    addProp(map, 'woodpile', tileToWorld(10.78, 18.62).x, tileToWorld(10.78, 18.62).z, { ry: 0.72, scale: 0.88, radius: 0.48 });
     addProp(map, 'tripod_brazier', tileToWorld(13.6, 17.4).x, tileToWorld(13.6, 17.4).z, {
       radius: 0.34,
       light: { y: 1.9, color: [1.0, 0.50, 0.14], intensity: 2.8, radius: 11.0, flicker: 0.24 }
@@ -541,10 +587,11 @@
     addProp(map, 'cart', tileToWorld(14.2, 13.2).x, tileToWorld(14.2, 13.2).z, { ry: -0.45, scale: 1.02, radius: 0.82 });
     addProp(map, 'barrel', tileToWorld(13.1, 13.5).x, tileToWorld(13.1, 13.5).z, { destructible: true, radius: 0.38 });
     addProp(map, 'barrel', tileToWorld(13.7, 14.0).x, tileToWorld(13.7, 14.0).z, { destructible: true, radius: 0.38 });
-    addProp(map, 'urn', tileToWorld(13.4, 12.5).x, tileToWorld(13.4, 12.5).z, { destructible: true, radius: 0.32, scale: 0.90 });
-    addProp(map, 'urn', tileToWorld(15.0, 12.6).x, tileToWorld(15.0, 12.6).z, { destructible: true, radius: 0.32, scale: 0.84 });
-    addProp(map, 'sack_pile', tileToWorld(14.8, 13.8).x, tileToWorld(14.8, 13.8).z, { ry: 0.7, scale: 0.98, radius: 0.44 });
-    addProp(map, 'sack_pile', tileToWorld(14.3, 14.1).x, tileToWorld(14.3, 14.1).z, { ry: 2.1, scale: 0.85, radius: 0.40 });
+    addProp(map, 'urn', tileToWorld(13.38, 12.62).x, tileToWorld(13.38, 12.62).z, { destructible: true, ry: 0.9, radius: 0.28, scale: 0.72 });
+    addProp(map, 'urn', tileToWorld(15.22, 14.28).x, tileToWorld(15.22, 14.28).z, { destructible: true, ry: 2.6, radius: 0.32, scale: 0.98 });
+    addProp(map, 'urn', tileToWorld(15.32, 13.78).x, tileToWorld(15.32, 13.78).z, { destructible: true, ry: 4.1, radius: 0.26, scale: 0.64 });
+    addProp(map, 'sack_pile', tileToWorld(14.78, 13.86).x, tileToWorld(14.78, 13.86).z, { ry: 0.7, scale: 0.98, radius: 0.44 });
+    addProp(map, 'sack_pile', tileToWorld(14.28, 14.18).x, tileToWorld(14.28, 14.18).z, { ry: 2.1, scale: 0.85, radius: 0.40 });
     addProp(map, 'woodpile', tileToWorld(14.9, 12.1).x, tileToWorld(14.9, 12.1).z, { ry: 1.1, scale: 0.92, radius: 0.50 });
     addProp(map, 'tripod_brazier', tileToWorld(16.2, 14.9).x, tileToWorld(16.2, 14.9).z, {
       radius: 0.32,
@@ -552,23 +599,28 @@
     });
 
     // 8. NE APOTHECARY, QUEST MASTER & MERCHANT WAGON SQUARE
-    // Detailed wooden merchant wagon flanked by crates, barrels, burlap sacks & clay pottery clusters
+    // Detailed wooden merchant wagon flanked by tight wheel-side pottery clusters, crates, barrels, sacks & firewood
     const wagonPos = tileToWorld(21.2, 7.6);
     addProp(map, 'wooden_wagon', wagonPos.x, wagonPos.z, { ry: 0.38, scale: 1.12, radius: 1.25 });
-    addProp(map, 'crate', tileToWorld(22.6, 9.2).x, tileToWorld(22.6, 9.2).z, { destructible: true, radius: 0.44 });
-    addProp(map, 'crate', tileToWorld(22.9, 8.2).x, tileToWorld(22.9, 8.2).z, { destructible: true, radius: 0.42, scale: 0.88 });
-    addProp(map, 'barrel', tileToWorld(21.8, 9.6).x, tileToWorld(21.8, 9.6).z, { destructible: true, radius: 0.38 });
-    addProp(map, 'barrel', tileToWorld(20.4, 6.2).x, tileToWorld(20.4, 6.2).z, { destructible: true, radius: 0.38 });
-    addProp(map, 'sack_pile', tileToWorld(20.8, 9.9).x, tileToWorld(20.8, 9.9).z, { ry: -0.45, scale: 1.0, radius: 0.46 });
-    addProp(map, 'sack_pile', tileToWorld(22.2, 10.2).x, tileToWorld(22.2, 10.2).z, { ry: 1.2, scale: 0.86, radius: 0.42 });
-    addProp(map, 'urn', tileToWorld(19.8, 7.6).x, tileToWorld(19.8, 7.6).z, { destructible: true, radius: 0.32, scale: 0.94 });
-    addProp(map, 'urn', tileToWorld(20.2, 8.1).x, tileToWorld(20.2, 8.1).z, { destructible: true, radius: 0.30, scale: 0.82 });
+    addProp(map, 'crate', tileToWorld(22.6, 9.2).x, tileToWorld(22.6, 9.2).z, { destructible: true, ry: 0.22, radius: 0.44 });
+    addProp(map, 'crate', tileToWorld(22.9, 8.2).x, tileToWorld(22.9, 8.2).z, { destructible: true, ry: -0.35, radius: 0.42, scale: 0.86 });
+    addProp(map, 'barrel', tileToWorld(21.8, 9.6).x, tileToWorld(21.8, 9.6).z, { destructible: true, ry: 0.4, radius: 0.38 });
+    addProp(map, 'barrel', tileToWorld(20.4, 6.2).x, tileToWorld(20.4, 6.2).z, { destructible: true, ry: 1.1, radius: 0.38 });
+    addProp(map, 'woodpile', tileToWorld(22.55, 6.75).x, tileToWorld(22.55, 6.75).z, { ry: 0.85, scale: 0.92, radius: 0.50 });
+    addProp(map, 'sack_pile', tileToWorld(20.85, 9.85).x, tileToWorld(20.85, 9.85).z, { ry: -0.45, scale: 1.0, radius: 0.46 });
+    addProp(map, 'sack_pile', tileToWorld(22.2, 10.2).x, tileToWorld(22.2, 10.2).z, { ry: 1.2, scale: 0.84, radius: 0.42 });
+    // Organic pottery trio tucked tightly against front wagon wheel & tongue
+    addProp(map, 'urn', tileToWorld(20.12, 8.28).x, tileToWorld(20.12, 8.28).z, { destructible: true, ry: 0.5, radius: 0.26, scale: 0.64 });
+    addProp(map, 'urn', tileToWorld(20.45, 8.58).x, tileToWorld(20.45, 8.58).z, { destructible: true, ry: 2.3, radius: 0.32, scale: 1.02 });
+    addProp(map, 'urn', tileToWorld(19.86, 8.62).x, tileToWorld(19.86, 8.62).z, { destructible: true, ry: 3.9, radius: 0.28, scale: 0.78 });
 
-    // Apothecary thatched lean-to shelter & herbalist workbench
+    // Apothecary thatched lean-to shelter & herbalist workbench with rubble-wall corner pottery nest
     addProp(map, 'lean_to', tileToWorld(17.4, 6.4).x, tileToWorld(17.4, 6.4).z, { ry: -0.22, scale: 1.06, radius: 1.05 });
     addProp(map, 'bench_work', tileToWorld(17.5, 7.7).x, tileToWorld(17.5, 7.7).z, { ry: -0.20, scale: 1.0, radius: 0.60 });
-    addProp(map, 'urn', tileToWorld(16.2, 7.5).x, tileToWorld(16.2, 7.5).z, { destructible: true, radius: 0.32 });
-    addProp(map, 'urn', tileToWorld(16.5, 8.1).x, tileToWorld(16.5, 8.1).z, { destructible: true, radius: 0.30, scale: 0.86 });
+    addProp(map, 'urn', tileToWorld(16.18, 5.45).x, tileToWorld(16.18, 5.45).z, { destructible: true, ry: 1.2, radius: 0.32, scale: 0.96 });
+    addProp(map, 'urn', tileToWorld(16.52, 5.38).x, tileToWorld(16.52, 5.38).z, { destructible: true, ry: 3.4, radius: 0.26, scale: 0.66 });
+    addProp(map, 'barrel', tileToWorld(16.15, 7.55).x, tileToWorld(16.15, 7.55).z, { destructible: true, ry: 0.6, radius: 0.36, scale: 0.92 });
+    addProp(map, 'sack_pile', tileToWorld(16.52, 8.05).x, tileToWorld(16.52, 8.05).z, { ry: 0.85, scale: 0.84, radius: 0.40 });
     for (const wx of [16.2, 17.25, 18.3, 19.35, 20.4, 21.45]) {
       const wp = tileToWorld(wx, 4.65);
       addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: 0.0, scale: 1.0, radius: 0.64 });
@@ -634,19 +686,21 @@
     addProp(map, 'woodpile', tileToWorld(7.0, 24.4).x, tileToWorld(7.0, 24.4).z, { ry: 0.45, scale: 1.0, radius: 0.54 });
     addProp(map, 'sack_pile', tileToWorld(8.4, 24.6).x, tileToWorld(8.4, 24.6).z, { ry: 1.4, scale: 0.92, radius: 0.44 });
 
-    // 10. CAMP PERIMETER: SHARPENED PALISADE STAKES (1.0 tile pitch), LIVING OAKS & DEAD TREES
+    // 10. CAMP PERIMETER: SHARPENED PALISADE STAKES (1.0 tile pitch), LIVING OAKS, DEAD TREES & WILDERNESS BOULDERS
     const palisadeSegments = [
-      // Continuous western defensive stockade (visible left of forge & camp!)
+      // Continuous NW & western defensive stockade (visible left of forge & upper-left meadow!)
+      [4.0, 5.6, Math.PI * 0.5], [4.0, 6.6, Math.PI * 0.5],
       [4.0, 7.6, Math.PI * 0.5], [4.0, 8.6, Math.PI * 0.5], [4.0, 9.6, Math.PI * 0.5],
       [4.0, 10.6, Math.PI * 0.5], [4.0, 11.6, Math.PI * 0.5], [4.0, 12.6, Math.PI * 0.5],
       [4.0, 16.2, Math.PI * 0.5], [4.0, 17.2, Math.PI * 0.5], [4.0, 18.2, Math.PI * 0.5],
-      [4.0, 19.2, Math.PI * 0.5], [4.0, 20.2, Math.PI * 0.5],
+      [4.0, 19.2, Math.PI * 0.5], [4.0, 20.2, Math.PI * 0.5], [4.0, 21.2, Math.PI * 0.5],
       [4.2, 26.2, Math.PI * 0.45], [4.6, 27.2, Math.PI * 0.40], [5.1, 28.2, Math.PI * 0.35],
+      [5.8, 29.4, Math.PI * 0.28], [6.6, 30.6, Math.PI * 0.22],
       // Continuous southern camp palisade stockade
       [8.0, 32.9, 0.02], [9.0, 32.95, 0.0], [10.0, 33.0, 0.0], [11.0, 33.0, -0.02], [12.0, 32.95, -0.02],
       [15.4, 32.95, 0.02], [16.4, 32.95, 0.0], [17.4, 32.9, -0.03], [18.4, 32.85, -0.04],
       // Northern clearing edge stakes
-      [13.2, 4.3, 0.02], [14.2, 4.3, 0.0], [22.8, 4.4, 0.06], [23.8, 4.5, 0.08]
+      [4.9, 4.0, 0.06], [13.2, 4.3, 0.02], [14.2, 4.3, 0.0], [22.8, 4.4, 0.06], [23.8, 4.5, 0.08]
     ];
     for (const [px, pz, pry] of palisadeSegments) {
       const pp = tileToWorld(px, pz);
@@ -656,7 +710,8 @@
     // Towering living oak trees framing the dark wilderness clearing & east bank sanctuary
     const livingOaks = [
       [3.4, 4.0], [5.8, 3.4], [12.4, 3.4], [22.8, 3.4], [30.4, 4.0], [35.4, 4.8],
-      [3.4, 14.4], [3.5, 23.6], [4.4, 31.8], [7.6, 34.4], [14.2, 34.6], [19.8, 34.2],
+      [3.2, 9.2], [3.4, 14.4], [3.2, 20.4], [3.5, 23.8], [4.4, 31.8], [6.6, 33.8],
+      [7.8, 34.6], [14.2, 34.6], [17.0, 34.4], [19.8, 34.2],
       [31.8, 9.6], [36.2, 12.4], [36.4, 26.6], [31.6, 29.8], [28.6, 33.6], [35.6, 33.4]
     ];
     for (const [tx, tz] of livingOaks) {
@@ -673,17 +728,40 @@
       addProp(map, 'tree_dead', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.92 + rng() * 0.40, radius: 0.56 });
     }
 
-    // Mossy fieldstone boulders tucked along meadow pockets & perimeter clearings
+    // Mossy fieldstone boulders tucked across NW, W, S & east meadow clearings (with natural scrub halos!)
     const meadowBoulders = [
-      [5.4, 14.6], [5.6, 21.6], [9.6, 29.6], [15.4, 29.2], [20.4, 30.8],
-      [22.4, 14.2], [31.0, 16.6], [31.2, 24.4], [34.8, 27.6], [14.2, 6.2]
+      // NW & West meadow expanse (breaks up upper-left emptiness!)
+      [5.4, 14.6], [6.8, 15.8], [8.2, 17.4], [5.8, 19.6], [7.8, 20.8], [5.6, 22.6],
+      [8.4, 14.2], [6.2, 13.4], [14.2, 6.2], [13.8, 7.6],
+      // Southern & SW meadow expanse
+      [9.6, 29.6], [12.4, 28.6], [15.4, 29.2], [17.2, 30.4], [20.4, 30.8], [13.8, 25.4], [16.6, 26.8],
+      // Eastern & riverbank outer pockets
+      [22.4, 14.2], [21.8, 16.6], [31.0, 16.6], [31.2, 24.4], [34.8, 27.6], [33.4, 12.2]
     ];
     for (const [rx, rz] of meadowBoulders) {
       const p = tileToWorld(rx, rz);
-      addProp(map, 'moss_boulder', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.52, radius: 0.58 });
+      addProp(map, 'moss_boulder', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.65 + rng() * 0.62, radius: 0.54 });
     }
 
-    // 11. RICH MULTI-SCALE ORGANIC FOLIAGE CARPET (Zero-Tiling Living Meadow!)
+    // Fallen timber / weathered wilderness woodpiles & mossy rock outcrops across outer meadows (well clear of walkways!)
+    const wildernessDebris = [
+      ['woodpile', 5.6, 17.4, 0.65, 0.95],
+      ['rock', 6.4, 17.9, 1.4, 0.85],
+      ['woodpile', 7.4, 28.6, 1.15, 0.98],
+      ['rock', 8.3, 29.2, 2.3, 0.82],
+      ['woodpile', 13.4, 27.6, -0.45, 0.92],
+      ['rock', 14.6, 28.1, 0.9, 0.78],
+      ['woodpile', 21.4, 13.6, 0.52, 0.90],
+      ['rock', 22.1, 14.8, 1.8, 0.76],
+      ['woodpile', 32.0, 12.2, 0.75, 0.94],
+      ['rock', 6.2, 26.8, 2.7, 0.84]
+    ];
+    for (const [dType, dx, dz, dry, dScale] of wildernessDebris) {
+      const p = tileToWorld(dx, dz);
+      addProp(map, dType, p.x, p.z, { ry: dry, scale: dScale, radius: 0.46, blocksMovement: false });
+    }
+
+    // 11. DENSE MULTI-SCALE ORGANIC FOLIAGE CARPET (Zero-Tiling Lush D2R Wilderness Meadow!)
     const foliageAnchors = [];
     for (const [tx, tz] of livingOaks) foliageAnchors.push(tileToWorld(tx, tz));
     for (const [tx, tz] of deadTrees) foliageAnchors.push(tileToWorld(tx, tz));
@@ -694,42 +772,46 @@
       }
     }
 
-    // Dense organic clusters hugging trees, stone walls, palisades, rocks & road borders
-    for (let i = 0; i < 165 && foliageAnchors.length > 0; i++) {
+    // 235 dense organic scrub & fern clusters hugging trees, stone walls, palisades, boulders & road seams
+    for (let i = 0; i < 235 && foliageAnchors.length > 0; i++) {
       const a = foliageAnchors[Math.floor(rng() * foliageAnchors.length)];
-      const gx = a.x + M.randRange(-2.8, 2.8);
-      const gz = a.z + M.randRange(-2.8, 2.8);
+      const gx = a.x + M.randRange(-2.9, 2.9);
+      const gz = a.z + M.randRange(-2.9, 2.9);
       const t = getTile(map, Math.floor(gx / TS), Math.floor(gz / TS));
       if (t !== T.GRASS && t !== T.COBBLE) continue;
-      if (t === T.COBBLE && rng() > 0.16) continue;
+      if (t === T.COBBLE && rng() > 0.14) continue;
       const roll = rng();
-      const fType = roll < 0.44 ? 'grass_tuft_lush' : roll < 0.74 ? 'grass_clump_tall' : 'fern_bush';
+      const fType = roll < 0.42 ? 'grass_tuft_lush' : roll < 0.72 ? 'grass_clump_tall' : 'fern_bush';
       addProp(map, fType, gx, gz, {
         ry: rng() * Math.PI * 2,
-        scale: 0.68 + rng() * 0.78,
+        scale: 0.65 + rng() * 0.88,
         blocksMovement: false
       });
     }
 
-    // Lush meadow grass tufts & occasional ferns feathering organically across ALL grass tiles
-    let placedGrass = 0;
-    for (let tries = 0; tries < 680 && placedGrass < 195; tries++) {
-      const tx = 2.5 + rng() * (w - 5.0);
-      const tz = 2.5 + rng() * (h - 5.0);
-      const curT = getTile(map, Math.floor(tx), Math.floor(tz));
-      if (curT !== T.GRASS) continue;
-      const p = tileToWorld(tx, tz);
-      const roll = rng();
-      const fType = roll < 0.58 ? 'grass_tuft_lush' : roll < 0.85 ? 'grass_clump_tall' : 'fern_bush';
-      addProp(map, fType, p.x + M.randRange(-0.52, 0.52), p.z + M.randRange(-0.52, 0.52), {
-        ry: rng() * Math.PI * 2,
-        scale: 0.66 + rng() * 0.82,
-        blocksMovement: false
-      });
-      placedGrass++;
+    // Systematic per-tile lush meadow grass & wild fern carpet across ALL GRASS tiles (especially rich in NW, W & S meadows!)
+    for (let tz = 2; tz <= h - 3; tz++) {
+      for (let tx = 2; tx <= w - 3; tx++) {
+        if (getTile(map, tx, tz) !== T.GRASS) continue;
+        // Boost density in NW, West & South grassy meadows so zero bare lawns remain!
+        const inWildMeadow = (tx <= 13 && tz >= 12) || (tx <= 10 && tz <= 14) || (tz >= 22 && tx <= 24);
+        const densityChance = inWildMeadow ? 0.72 : 0.46;
+        if (rng() > densityChance) continue;
+        const p = tileToWorld(tx, tz);
+        const count = (inWildMeadow && rng() < 0.28) ? 2 : 1;
+        for (let c = 0; c < count; c++) {
+          const roll = rng();
+          const fType = roll < 0.54 ? 'grass_tuft_lush' : roll < 0.83 ? 'grass_clump_tall' : 'fern_bush';
+          addProp(map, fType, p.x + M.randRange(-0.78, 0.78), p.z + M.randRange(-0.78, 0.78), {
+            ry: rng() * Math.PI * 2,
+            scale: 0.64 + rng() * 0.86,
+            blocksMovement: false
+          });
+        }
+      }
     }
 
-    // Soft mud/moss ground decals dissolving road-to-grass transitions across Oakhaven
+    // Soft mud/moss ground decals dissolving road-to-grass transitions & breaking up meadow grass uniformity
     addDecal(map, 'dirt', tileToWorld(15.8, 18.0).x, tileToWorld(15.8, 18.0).z, 3.4, [0.20, 0.16, 0.10], 0.28, 0.4);
     addDecal(map, 'dirt', tileToWorld(9.6, 9.4).x, tileToWorld(9.6, 9.4).z, 3.2, [0.18, 0.13, 0.08], 0.34, 0.2);
     const mudBorders = [
@@ -1230,32 +1312,77 @@
     // 7. Add enclosing walls around every carved tile
     addWallsAroundFloor(map);
 
-    // 7b. Molten Sanctum: densely dress ALL basalt curbs adjacent to LAVA pits with rocks, rubble, bones & fallen weapons!
+    // 7b. Molten Sanctum: break up ALL rectangular LAVA pit borders with jagged rim slag clusters & scorched ash decals!
     if (biomeId === 'molten') {
       let rimCount = 0;
+      const cardinalDirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
       for (let tz = 2; tz < height - 2; tz++) {
         for (let tx = 2; tx < width - 2; tx++) {
           const cur = getTile(map, tx, tz);
           if (cur !== T.FLOOR && cur !== T.COBBLE) continue;
-          let touchesLava = false;
-          for (let dz = -1; dz <= 1 && !touchesLava; dz++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              if (getTile(map, tx + dx, tz + dz) === T.LAVA) { touchesLava = true; break; }
+          // Compute exact seam vector toward adjacent LAVA tiles to break up straight rectangular edges!
+          let vx = 0, vz = 0, lavaNeighbors = 0;
+          for (const [dx, dz] of cardinalDirs) {
+            if (getTile(map, tx + dx, tz + dz) === T.LAVA) {
+              vx += dx;
+              vz += dz;
+              lavaNeighbors++;
             }
           }
-          if (!touchesLava || rng() > 0.62) continue;
+          if (lavaNeighbors === 0) continue;
+          const vLen = Math.hypot(vx, vz) || 1;
+          vx /= vLen;
+          vz /= vLen;
+          const px = -vz, pz = vx; // tangent along the lava curb
           const p = tileToWorld(tx, tz);
-          const offX = M.randRange(-0.62, 0.62);
-          const offZ = M.randRange(-0.62, 0.62);
-          const roll = rng();
-          const mType = roll < 0.36 ? 'rock' : roll < 0.68 ? 'rubble_pile' : roll < 0.86 ? 'bones_pile' : 'weapons_debris';
-          addProp(map, mType, p.x + offX, p.z + offZ, {
-            ry: rng() * Math.PI * 2, scale: 0.72 + rng() * 0.42, blocksMovement: false
-          });
-          rimCount++;
+
+          // Place 1-2 jagged slag/rock/rubble props right ON the lava rim seam (blocksMovement: false -> zero combat shrinkage!)
+          const clusterCount = lavaNeighbors >= 2 || rng() < 0.58 ? 2 : 1;
+          for (let k = 0; k < clusterCount; k++) {
+            const seamPush = 0.72 + rng() * 0.34;
+            const tangOff = M.randRange(-0.72, 0.72);
+            const sx = p.x + vx * seamPush + px * tangOff;
+            const sz = p.z + vz * seamPush + pz * tangOff;
+            const roll = rng();
+            const mType = roll < 0.34 ? 'rock' : roll < 0.64 ? 'moss_boulder' : roll < 0.88 ? 'rubble_pile' : 'bones_pile';
+            addProp(map, mType, sx, sz, {
+              ry: rng() * Math.PI * 2,
+              scale: 0.58 + rng() * 0.68,
+              blocksMovement: false
+            });
+            rimCount++;
+          }
+          // Scorched ash & melted basalt edge decals softening the rectangular pit rim
+          if (rng() < 0.62) {
+            addDecal(map, 'scorch', p.x + vx * 0.55, p.z + vz * 0.55, 1.45 + rng() * 0.85, [0.09, 0.03, 0.02], 0.58, rng() * Math.PI * 2);
+          }
         }
       }
-      // Guarantee extra dramatic scatter near lava if sparse
+      // Extra dramatic collapsed volcanic slag clusters along Azrael's Boss Arena & Hub magma moats
+      if (map.rooms) {
+        for (const r of map.rooms) {
+          if (r.type !== 'boss' && r.type !== 'hub') continue;
+          const bossCorners = r.type === 'boss' ? [
+            [r.x + 2.8, r.y + 2.8], [r.x + r.w - 3.8, r.y + 2.8],
+            [r.x + 2.8, r.y + r.h - 3.8], [r.x + r.w - 3.8, r.y + r.h - 3.8],
+            [r.x + 2.8, r.cy - 1.8], [r.x + 2.8, r.cy + 1.8],
+            [r.x + r.w - 3.8, r.cy - 1.8], [r.x + r.w - 3.8, r.cy + 1.8]
+          ] : [
+            [r.cx - 1.6, r.cy - 1.8], [r.cx + 0.6, r.cy - 1.8],
+            [r.cx - 1.6, r.cy + 1.8], [r.cx + 0.6, r.cy + 1.8]
+          ];
+          for (const [cx, cz] of bossCorners) {
+            const cp = tileToWorld(cx, cz);
+            addProp(map, rng() < 0.5 ? 'rock' : 'moss_boulder', cp.x + M.randRange(-0.4, 0.4), cp.z + M.randRange(-0.4, 0.4), {
+              ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.55, blocksMovement: false
+            });
+            addProp(map, 'rubble_pile', cp.x + M.randRange(-0.55, 0.55), cp.z + M.randRange(-0.55, 0.55), {
+              ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.42, blocksMovement: false
+            });
+            addDecal(map, 'scorch', cp.x, cp.z, 2.1, [0.08, 0.025, 0.015], 0.64, rng() * Math.PI * 2);
+          }
+        }
+      }
       if (rimCount < 40 && map.rooms) {
         for (const r of map.rooms) {
           if (r.type !== 'boss' && r.type !== 'hub') continue;
