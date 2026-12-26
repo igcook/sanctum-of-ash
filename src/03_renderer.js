@@ -777,19 +777,24 @@
       return;
     }
     if (u_style == 1) {
-      // Wet dark crimson coagulated blood splatter pool honoring u_color!
-      vec2 sp = p * 2.5 + vec2(u_color.r * 19.3, u_color.b * 31.7);
+      // Glossy coagulated oxblood splatter (#4a0b09 core -> #2b0705 feathery dried edges + droplet scatter)
+      vec2 sp = p * 2.6 + vec2(u_color.r * 19.3, u_color.b * 31.7);
       float w = fbm3(sp);
-      float n = fbm3(sp * 1.7 + vec2(w, -w) * 1.5);
+      float n = fbm3(sp * 1.8 + vec2(w, -w) * 1.6);
       float radial = clamp(1.0 - r, 0.0, 1.0);
-      float pool = radial * 0.78 + (n - 0.34) * 0.66;
-      float drops = smoothstep(0.76, 0.86, n2(sp * 3.6)) * smoothstep(0.98, 0.48, r) * 0.72;
-      float mask = max(smoothstep(0.32, 0.44, pool) * smoothstep(1.0, 0.68, r), drops);
-      float core = smoothstep(0.42, 0.80, pool);
-      vec3 baseBlood = mix(u_color * 0.90, u_color * 0.38, core);
-      float glint = smoothstep(0.66, 0.88, n) * core * 0.28;
-      baseBlood += vec3(0.32, 0.04, 0.03) * glint;
-      fragColor = vec4(baseBlood, mask * u_alpha);
+      float pool = radial * 0.76 + (n - 0.36) * 0.68;
+      float drops = smoothstep(0.73, 0.85, n2(sp * 4.2)) * smoothstep(0.99, 0.42, r) * 0.82;
+      float fineDrops = smoothstep(0.80, 0.90, n2(sp * 7.8 + 4.3)) * smoothstep(0.98, 0.50, r) * 0.60;
+      float poolMask = smoothstep(0.30, 0.50, pool) * smoothstep(1.0, 0.62, r);
+      float mask = max(poolMask, max(drops, fineDrops));
+      float core = smoothstep(0.44, 0.82, pool);
+      // Linear-space coagulated oxblood so post-ACES sRGB lands in #4a0b09 core -> #2b0705 dried rim
+      vec3 driedRim = u_color * 0.12;
+      vec3 wetCore = u_color * 0.28;
+      vec3 baseBlood = mix(driedRim, wetCore, core) * mix(0.68, 1.06, n);
+      float glint = pow(smoothstep(0.64, 0.90, n), 1.6) * core * 0.36;
+      baseBlood += vec3(0.14, 0.022, 0.018) * glint;
+      fragColor = vec4(baseBlood, mask * u_alpha * mix(0.78, 1.0, core));
       return;
     }
     if (u_style == 11) {

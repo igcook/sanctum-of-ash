@@ -102,7 +102,7 @@
       fogStart: 18,
       fogEnd: 48,
       floorTex: 'obsidian_floor',
-      altFloorTex: 'dirt_cobble',
+      altFloorTex: 'stone_bridge_wet',
       wallTex: 'obsidian_wall',
       accentLight: [1.0, 0.42, 0.08],
       isSafe: false,
