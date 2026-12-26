@@ -342,6 +342,44 @@
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
+
+    // 7. Crisp top-left cathedral stone directional rim sheen: cool pale granite
+    // specular catchlight along top-left ridges, warm-charcoal falloff to bottom-right.
+    const diagLight = ctx.createLinearGradient(0, 0, W, H);
+    diagLight.addColorStop(0.0, 'rgba(205, 208, 214, 0.17)');
+    diagLight.addColorStop(0.32, 'rgba(170, 166, 162, 0.05)');
+    diagLight.addColorStop(0.58, 'rgba(0, 0, 0, 0)');
+    diagLight.addColorStop(0.82, 'rgba(18, 13, 10, 0.16)');
+    diagLight.addColorStop(1.0, 'rgba(8, 5, 7, 0.30)');
+    ctx.fillStyle = diagLight;
+    ctx.fillRect(0, 0, W, H);
+
+    // 8. Subtle weathered dark cathedral moss & soot patina concentrated in
+    // lower pedestal crevices and deep shadow folds.
+    const mossGrad = ctx.createLinearGradient(0, H * 0.52, 0, H);
+    mossGrad.addColorStop(0.0, 'rgba(26, 36, 24, 0)');
+    mossGrad.addColorStop(0.55, 'rgba(26, 36, 24, 0.08)');
+    mossGrad.addColorStop(0.82, 'rgba(26, 36, 24, 0.16)');
+    mossGrad.addColorStop(1.0, 'rgba(12, 20, 12, 0.16)');
+    ctx.fillStyle = mossGrad;
+    ctx.fillRect(0, H * 0.52, W, H * 0.48);
+    const sootGrad = ctx.createLinearGradient(0, H * 0.60, 0, H);
+    sootGrad.addColorStop(0.0, 'rgba(6, 5, 8, 0)');
+    sootGrad.addColorStop(0.70, 'rgba(6, 5, 8, 0.12)');
+    sootGrad.addColorStop(1.0, 'rgba(6, 5, 8, 0.22)');
+    ctx.fillStyle = sootGrad;
+    ctx.fillRect(0, H * 0.60, W, H * 0.40);
+    for (let m = 0; m < 30; m++) {
+      const mx = rng() * W;
+      const my = H * 0.66 + rng() * H * 0.34;
+      const mr = 8 + rng() * 22;
+      const isMoss = rng() < 0.52;
+      paintSoftDab(
+        ctx, mx, my, mr, mr * (0.5 + rng() * 0.5), rng() * Math.PI,
+        isMoss ? 'rgba(26, 36, 24, 0.16)' : 'rgba(6, 5, 8, 0.22)',
+        null, 'rgba(0,0,0,0)'
+      );
+    }
     ctx.restore();
   }
 
@@ -656,6 +694,71 @@
       c.moveTo(54, 386); c.lineTo(322, 386); c.lineTo(328, 404); c.lineTo(46, 404); c.closePath();
     }, 54, 386, 54, 404, [[0, '#343035'], [0.55, '#1a181d'], [1, '#09080c']], 'rgba(120,114,108,0.14)');
 
+    // 7b. Museum-grade bas-relief refinement: clavicle/sternum/neck anatomy,
+    // wing-tier ambient occlusion, organic arms/fingers and drapery ridges.
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.lineCap = 'round';
+    // Collarbone / clavicle highlights and sternum valley (top-left light, deep shadow)
+    ctx.strokeStyle = 'rgba(196, 188, 178, 0.34)';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(178, 150); ctx.quadraticCurveTo(194, 143, 210, 148);
+    ctx.moveTo(210, 148); ctx.quadraticCurveTo(222, 152, 230, 162);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(166, 158, 150, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(207, 156); ctx.quadraticCurveTo(208, 176, 205, 196); ctx.stroke();
+    ctx.strokeStyle = 'rgba(6, 5, 9, 0.58)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(202, 158); ctx.quadraticCurveTo(200, 178, 199, 198); ctx.stroke();
+    // Sternocleidomastoid neck shading: lit ridge + shadow trough pair
+    ctx.strokeStyle = 'rgba(188, 180, 170, 0.26)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(190, 124); ctx.quadraticCurveTo(186, 138, 188, 152); ctx.stroke();
+    ctx.strokeStyle = 'rgba(6, 5, 9, 0.55)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(214, 126); ctx.quadraticCurveTo(218, 140, 216, 154); ctx.stroke();
+    paintSoftDab(ctx, 196, 166, 26, 13, 0.08, 'rgba(178, 170, 162, 0.22)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 205, 188, 9, 24, 0.0, 'rgba(6, 5, 9, 0.42)', null, 'rgba(0,0,0,0)');
+    // Deep chiseled AO between the three feathered wing tiers + top-left bevel highlights
+    const tierSeams = [
+      [166, 136, 118, 126, 84, 162],
+      [170, 168, 122, 176, 96, 212],
+      [172, 196, 128, 214, 112, 252]
+    ];
+    tierSeams.forEach((s) => {
+      ctx.strokeStyle = 'rgba(4, 3, 7, 0.62)';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.quadraticCurveTo(s[2], s[3], s[4], s[5]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(205, 198, 188, 0.30)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(s[0] - 1, s[1] - 3); ctx.quadraticCurveTo(s[2] - 1, s[3] - 3, s[4] - 1, s[5] - 3); ctx.stroke();
+    });
+    paintSoftDab(ctx, 128, 118, 36, 12, -0.38, 'rgba(210, 202, 192, 0.28)', null, 'rgba(0,0,0,0)');
+    // Softer organic shoulder/elbow/forearm/wrist volumes + tapered finger accents on orb bezel
+    paintSoftDab(ctx, 202, 160, 24, 12, -0.32, 'rgba(182, 174, 164, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 150, 210, 13, 30, -0.10, 'rgba(190, 182, 172, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 160, 278, 17, 12, 0.30, 'rgba(6, 5, 9, 0.44)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 228, 338, 22, 10, 0.48, 'rgba(186, 178, 168, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 292, 120, 26, 9, -0.36, 'rgba(196, 188, 178, 0.22)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 272, 366, 24, 9, 0.24, 'rgba(186, 178, 168, 0.18)', null, 'rgba(0,0,0,0)');
+    // Richer drapery: crisp highlight ridges offset above deep recessed shadow valleys
+    const drapeRidges = [
+      [158, 200, 148, 280, 140, 360],
+      [184, 206, 178, 284, 176, 362],
+      [206, 210, 206, 282, 212, 358]
+    ];
+    drapeRidges.forEach((r) => {
+      ctx.strokeStyle = 'rgba(5, 4, 8, 0.52)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(r[0], r[1]); ctx.quadraticCurveTo(r[2], r[3], r[4], r[5]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(188, 180, 170, 0.24)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(r[0] - 2, r[1] - 2); ctx.quadraticCurveTo(r[2] - 2, r[3] - 2, r[4] - 2, r[5] - 2); ctx.stroke();
+    });
+    ctx.restore();
+
     // 8. WEATHERED BASALT PATINA & WARM CRIMSON RIM BOUNCE-LIGHT
     applyBasaltFinish(
       ctx, W, H, 1337,
@@ -806,8 +909,11 @@
       [1.0, '#110f15']
     ], 'rgba(182, 174, 166, 0.24)', { blur: 10, ox: -2, oy: 4 }, (c) => {
       // Deeply recessed hollow orbital eye sockets tucked strictly under the heavy brow overhang
-      paintSoftDab(c, 136, 107, 15, 8.5, 0.18, 'rgba(4, 3, 7, 0.94)', 'rgba(8, 7, 12, 0.72)', 'rgba(0,0,0,0)');
-      paintSoftDab(c, 122, 106, 8, 6.5, -0.15, 'rgba(4, 3, 7, 0.88)', 'rgba(8, 7, 12, 0.56)', 'rgba(0,0,0,0)');
+      // ZERO bright white dot/fleck: carved dark-granite cavities only, no catchlight.
+      paintSoftDab(c, 136, 107, 16, 9, 0.18, 'rgba(3, 2, 6, 0.97)', 'rgba(6, 5, 10, 0.82)', 'rgba(0,0,0,0)');
+      paintSoftDab(c, 122, 106, 9, 7, -0.15, 'rgba(3, 2, 6, 0.96)', 'rgba(6, 5, 10, 0.74)', 'rgba(0,0,0,0)');
+      paintSoftDab(c, 135, 107, 13, 7, 0.18, 'rgba(2, 2, 4, 0.92)', null, 'rgba(0,0,0,0)');
+      paintSoftDab(c, 122, 106, 7, 5.5, -0.15, 'rgba(2, 2, 4, 0.90)', null, 'rgba(0,0,0,0)');
 
       // Heavy sculpted furrowed supraorbital brow ridge catching cool moonlight
       paintSoftDab(c, 140, 97, 20, 6, -0.18, 'rgba(196, 188, 180, 0.38)', 'rgba(130, 124, 120, 0.14)', 'rgba(0,0,0,0)');
@@ -833,7 +939,7 @@
       c.moveTo(118, 132);
       c.quadraticCurveTo(131, 135, 146, 130);
       c.stroke();
-      c.fillStyle = '#847e78';
+      c.fillStyle = '#4d484b';
       c.beginPath(); c.moveTo(122, 132.5); c.lineTo(124.2, 138.2); c.lineTo(126.5, 133); c.closePath(); c.fill();
       c.beginPath(); c.moveTo(134, 132.2); c.lineTo(136.2, 137.4); c.lineTo(138.6, 131.8); c.closePath(); c.fill();
 
@@ -957,6 +1063,68 @@
       c.moveTo(30, 386); c.lineTo(298, 386); c.lineTo(306, 404); c.lineTo(24, 404); c.closePath();
     }, 30, 386, 30, 404, [[0, '#312e33'], [0.55, '#19171c'], [1, '#09080c']], 'rgba(116,110,104,0.12)');
 
+    // 9b. Museum-grade bas-relief refinement: anatomical torso, organic taloned
+    // arms, hollowed bat-wing membrane bays, phalangeal joints & horn sheen.
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.lineCap = 'round';
+    // Trapezius / clavicles / pectoral striations
+    paintSoftDab(ctx, 182, 150, 38, 13, 0.12, 'rgba(180, 172, 164, 0.24)', null, 'rgba(0,0,0,0)');
+    ctx.strokeStyle = 'rgba(196, 188, 180, 0.30)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(142, 162); ctx.quadraticCurveTo(158, 154, 176, 156);
+    ctx.moveTo(176, 156); ctx.quadraticCurveTo(192, 158, 206, 166);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(5, 4, 8, 0.54)';
+    ctx.lineWidth = 1.3;
+    [188, 200, 212].forEach((py) => {
+      ctx.beginPath();
+      ctx.moveTo(132, py); ctx.quadraticCurveTo(146, py + 5, 158, py);
+      ctx.moveTo(168, py); ctx.quadraticCurveTo(180, py + 5, 192, py);
+      ctx.stroke();
+    });
+    // Serratus & ribcage arcs with sunken abdominal hollows
+    [224, 244, 264, 284].forEach((ry, idx) => {
+      const rw = 30 - idx * 2;
+      ctx.strokeStyle = 'rgba(5, 4, 8, 0.58)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(162 - rw, ry); ctx.quadraticCurveTo(162, ry + 9, 162 + rw, ry);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(174, 166, 158, 0.20)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(162 - rw + 1, ry - 2.5); ctx.quadraticCurveTo(162, ry + 6.5, 162 + rw - 1, ry - 2.5);
+      ctx.stroke();
+    });
+    paintSoftDab(ctx, 150, 314, 20, 15, 0.1, 'rgba(5, 4, 8, 0.58)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 178, 316, 20, 15, -0.1, 'rgba(5, 4, 8, 0.54)', null, 'rgba(0,0,0,0)');
+    // Softer organic deltoid / forearm / knuckle / talon volumes gripping sapphire bezel
+    paintSoftDab(ctx, 92, 130, 34, 10, 0.34, 'rgba(196, 188, 180, 0.24)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 206, 190, 15, 26, 0.14, 'rgba(188, 180, 172, 0.22)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 154, 322, 40, 10, -0.46, 'rgba(178, 170, 162, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 44, 118, 24, 9, 0.30, 'rgba(186, 178, 170, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 70, 364, 26, 9, -0.30, 'rgba(186, 178, 170, 0.18)', null, 'rgba(0,0,0,0)');
+    // Hollowed leathery bat-wing membrane bays between bony phalanges
+    paintSoftDab(ctx, 282, 168, 26, 30, -0.30, 'rgba(5, 4, 8, 0.52)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 262, 232, 26, 32, -0.18, 'rgba(5, 4, 8, 0.50)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 238, 292, 22, 30, 0.14, 'rgba(5, 4, 8, 0.46)', null, 'rgba(0,0,0,0)');
+    // Articulated bony phalangeal joint nodes (dark crevice + top-left stone catchlight)
+    [[288, 104], [316, 226], [288, 286], [260, 352], [236, 108]].forEach(([jx, jy]) => {
+      paintSoftDab(ctx, jx, jy, 8, 6, 0.2, 'rgba(4, 3, 7, 0.72)', null, 'rgba(0,0,0,0)');
+      paintSoftDab(ctx, jx - 2, jy - 2, 5, 3.4, 0.2, 'rgba(198, 190, 182, 0.30)', null, 'rgba(0,0,0,0)');
+    });
+    // Crisp top-left stone specular ridges along swept segmented horns & brow crest
+    ctx.strokeStyle = 'rgba(210, 202, 194, 0.34)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(162, 88); ctx.bezierCurveTo(182, 48, 218, 26, 256, 24);
+    ctx.moveTo(158, 84); ctx.bezierCurveTo(166, 46, 188, 22, 212, 14);
+    ctx.moveTo(122, 94); ctx.quadraticCurveTo(138, 88, 156, 94);
+    ctx.stroke();
+    ctx.restore();
+
     // 10. WEATHERED BASALT PATINA & COOL SAPPHIRE RIM BOUNCE-LIGHT
     applyBasaltFinish(
       ctx, W, H, 4242,
@@ -965,6 +1133,18 @@
       'rgba(96, 166, 255, 0.34)',
       -6, 246, 142, -1
     );
+
+    // CRITICAL Demon eye fix: AFTER applyBasaltFinish, repaint soft dark-granite
+    // recessed shadow strictly inside the stone silhouette (source-atop) so no
+    // pale basalt mineral speckle can ever land inside the eye sockets or bleed
+    // outside the face contour.
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    paintSoftDab(ctx, 136, 107, 15, 8.2, 0.18, 'rgba(3, 2, 6, 0.96)', 'rgba(6, 5, 10, 0.78)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 123, 106, 8.5, 6.4, -0.15, 'rgba(3, 2, 6, 0.95)', 'rgba(6, 5, 10, 0.74)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 136, 107, 9.5, 4.8, 0.18, 'rgba(2, 2, 5, 0.94)', 'rgba(4, 3, 7, 0.55)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 123, 106, 5.2, 3.6, -0.15, 'rgba(2, 2, 5, 0.92)', 'rgba(4, 3, 7, 0.50)', 'rgba(0,0,0,0)');
+    ctx.restore();
   }
 
   // --------------------------------------------------------------------------
@@ -1131,28 +1311,98 @@
     paintDemonStatue(document.getElementById('demon-statue-canvas'));
   }
 
+  // Etched gothic parchment/iron heroic silhouettes inside a pointed arch.
+  // Slot anchors: Helm (120,42), Amulet (188,46), Weapon (46,124), Chest (120,122),
+  // Offhand (194,124), Gloves (52,202), Ring (188,206), Boots (120,248).
+  const PAPERDOLL_CONNECTORS = `
+      <g fill="none" stroke="#9e8860" stroke-width="1" stroke-dasharray="3 3" opacity="0.75">
+        <path d="M138,50 C158,48 172,47 183,46"/>
+        <path d="M66,132 C58,128 52,126 51,124"/>
+        <path d="M174,132 C184,128 190,126 191,124"/>
+        <path d="M64,196 C58,198 54,200 53,202"/>
+        <path d="M176,200 C182,202 186,204 187,206"/>
+        <path d="M120,214 L120,242"/>
+        <path d="M120,122 L120,86"/>
+      </g>
+      <g fill="#c6b084" stroke="#6e5e48" stroke-width="1">
+        <polygon points="120,36 126,42 120,48 114,42"/>
+        <polygon points="188,41 193,46 188,51 183,46"/>
+        <polygon points="46,119 51,124 46,129 41,124"/>
+        <polygon points="120,117 125,122 120,127 115,122"/>
+        <polygon points="194,119 199,124 194,129 189,124"/>
+        <polygon points="52,197 57,202 52,207 47,202"/>
+        <polygon points="188,201 193,206 188,211 183,206"/>
+        <polygon points="120,243 125,248 120,253 115,248"/>
+      </g>`;
+  const PAPERDOLL_BODY = `
+      <g fill="rgba(185, 155, 102, 0.05)" stroke="#9e8860" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M94,82 C104,72 136,72 146,82 L142,150 C136,164 104,164 98,150 Z"/>
+        <path d="M92,82 C74,94 60,118 52,146 C50,170 50,188 54,202 L67,198 C64,172 68,148 79,127 C85,112 93,98 101,88 Z"/>
+        <path d="M148,82 C166,94 180,118 188,146 C190,170 190,188 186,202 L173,198 C176,172 172,148 161,127 C155,112 147,98 139,88 Z"/>
+        <path d="M104,160 L100,210 L106,248 L118,248 L120,206 L122,248 L134,248 L140,210 L136,160 C126,166 114,166 104,160 Z"/>
+        <path d="M112,60 L112,74 C116,78 124,78 128,74 L128,60"/>
+        <path d="M96,166 L144,166 L142,178 L98,178 Z"/>
+      </g>
+      <g fill="none" stroke="#6e5e48" stroke-width="1.1" stroke-linecap="round">
+        <path d="M98,92 C112,86 128,86 142,92"/>
+        <path d="M100,108 C112,103 128,103 140,108"/>
+        <path d="M102,124 C113,120 127,120 138,124"/>
+        <path d="M104,140 C114,136 126,136 136,140"/>
+        <path d="M120,84 L120,162"/>
+        <path d="M104,210 L118,212 M122,212 L136,210 M108,228 L118,230 M122,230 L132,228"/>
+      </g>`;
   const PAPERDOLL_EMBLEMS = {
-    warrior: `<svg class="paperdoll-emblem" viewBox="0 0 120 175" xmlns="http://www.w3.org/2000/svg">
-      <path d="M16,168 L16,74 C16,36 38,12 60,4 C82,12 104,36 104,74 L104,168 Z" fill="none" stroke="#8a744d" stroke-width="2" opacity="0.55"/>
-      <path d="M26,162 L26,76 C26,44 44,24 60,18 C76,24 94,44 94,76 L94,162" fill="rgba(185,147,76,0.06)" stroke="#5c4d3a" stroke-width="1"/>
-      <path d="M60,34 L84,48 L80,92 C76,112 68,126 60,134 C52,126 44,112 40,92 L36,48 Z" fill="#2e211b" stroke="#c8a256" stroke-width="1.8"/>
-      <path d="M60,44 L63,104 L60,118 L57,104 Z" fill="#c8a256"/>
-      <rect x="46" y="64" width="28" height="4" rx="1.5" fill="#e4c475"/>
+    warrior: `<svg class="paperdoll-emblem paperdoll-figure" viewBox="0 0 240 280" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20,268 L20,98 C20,46 62,16 120,6 C178,16 220,46 220,98 L220,268 Z" fill="rgba(185, 155, 102, 0.05)" stroke="#c6b084" stroke-width="1.6"/>
+      <path d="M30,260 L30,100 C30,56 68,26 120,17 C172,26 210,56 210,100 L210,260" fill="none" stroke="#6e5e48" stroke-width="1"/>
+      ${PAPERDOLL_CONNECTORS}
+      ${PAPERDOLL_BODY}
+      <g fill="rgba(185, 155, 102, 0.05)" stroke="#9e8860" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M106,44 C106,28 114,18 120,16 C126,18 134,28 134,44 L130,58 L110,58 Z"/>
+        <path d="M120,16 C118,8 122,4 128,6 C124,10 124,14 126,18"/>
+        <ellipse cx="98" cy="82" rx="17" ry="10" transform="rotate(-24 98 82)"/>
+        <ellipse cx="142" cy="82" rx="17" ry="10" transform="rotate(24 142 82)"/>
+        <path d="M106,82 L134,82 M120,58 L120,82" stroke="#c6b084" stroke-width="1.2" fill="none"/>
+      </g>
+      <g fill="none" stroke="#c6b084" stroke-width="1.2" stroke-linecap="round">
+        <path d="M54,112 L42,138 M48,118 L36,142 M54,112 L66,108"/>
+        <path d="M176,118 C186,132 188,146 184,162 L168,162 C172,146 172,132 176,118 Z"/>
+        <path d="M176,128 L184,128 M176,140 L184,140"/>
+      </g>
     </svg>`,
-    archer: `<svg class="paperdoll-emblem" viewBox="0 0 120 175" xmlns="http://www.w3.org/2000/svg">
-      <path d="M16,168 L16,74 C16,36 38,12 60,4 C82,12 104,36 104,74 L104,168 Z" fill="none" stroke="#5f9c7e" stroke-width="2" opacity="0.55"/>
-      <path d="M26,162 L26,76 C26,44 44,24 60,18 C76,24 94,44 94,76 L94,162" fill="rgba(63,212,138,0.05)" stroke="#3e594c" stroke-width="1"/>
-      <path d="M38,44 C78,60 78,112 38,128" fill="none" stroke="#46c889" stroke-width="3.2"/>
-      <line x1="38" y1="44" x2="38" y2="128" stroke="#d9d0bd" stroke-width="1.2"/>
-      <line x1="24" y1="86" x2="94" y2="86" stroke="#e4c475" stroke-width="2.5"/>
-      <polygon points="97,86 84,80 84,92" fill="#e4c475"/>
+    archer: `<svg class="paperdoll-emblem paperdoll-figure" viewBox="0 0 240 280" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20,268 L20,98 C20,46 62,16 120,6 C178,16 220,46 220,98 L220,268 Z" fill="rgba(185, 155, 102, 0.05)" stroke="#c6b084" stroke-width="1.6"/>
+      <path d="M30,260 L30,100 C30,56 68,26 120,17 C172,26 210,56 210,100 L210,260" fill="none" stroke="#6e5e48" stroke-width="1"/>
+      ${PAPERDOLL_CONNECTORS}
+      ${PAPERDOLL_BODY}
+      <g fill="rgba(185, 155, 102, 0.05)" stroke="#9e8860" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M104,58 C100,30 112,14 120,12 C128,14 140,30 136,58 C130,50 110,50 104,58 Z"/>
+        <ellipse cx="120" cy="44" rx="11" ry="14"/>
+        <path d="M98,84 L142,128 M142,84 L98,128" stroke="#6e5e48" stroke-width="1.1" fill="none"/>
+      </g>
+      <g fill="none" stroke="#c6b084" stroke-width="1.3" stroke-linecap="round">
+        <path d="M104,86 L140,128"/>
+        <path d="M190,96 C206,124 206,162 190,196"/>
+        <path d="M190,96 L190,196" stroke-width="1"/>
+        <path d="M196,112 L188,116 M198,144 L188,148 M196,176 L188,180" stroke-width="1"/>
+      </g>
     </svg>`,
-    mage: `<svg class="paperdoll-emblem" viewBox="0 0 120 175" xmlns="http://www.w3.org/2000/svg">
-      <path d="M16,168 L16,74 C16,36 38,12 60,4 C82,12 104,36 104,74 L104,168 Z" fill="none" stroke="#6289c4" stroke-width="2" opacity="0.55"/>
-      <path d="M26,162 L26,76 C26,44 44,24 60,18 C76,24 94,44 94,76 L94,162" fill="rgba(86,156,255,0.06)" stroke="#3f4e6d" stroke-width="1"/>
-      <circle cx="60" cy="86" r="28" fill="none" stroke="#569cff" stroke-width="1.8"/>
-      <polygon points="60,48 70,76 98,86 70,96 60,124 50,96 22,86 50,76" fill="rgba(86,156,255,0.18)" stroke="#e4c475" stroke-width="1.6"/>
-      <circle cx="60" cy="86" r="8" fill="#7ab6ff"/>
+    mage: `<svg class="paperdoll-emblem paperdoll-figure" viewBox="0 0 240 280" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20,268 L20,98 C20,46 62,16 120,6 C178,16 220,46 220,98 L220,268 Z" fill="rgba(185, 155, 102, 0.05)" stroke="#c6b084" stroke-width="1.6"/>
+      <path d="M30,260 L30,100 C30,56 68,26 120,17 C172,26 210,56 210,100 L210,260" fill="none" stroke="#6e5e48" stroke-width="1"/>
+      ${PAPERDOLL_CONNECTORS}
+      ${PAPERDOLL_BODY}
+      <circle cx="120" cy="42" r="27" fill="none" stroke="#9e8860" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <g fill="rgba(185, 155, 102, 0.05)" stroke="#9e8860" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M98,78 C100,56 110,44 120,42 C130,44 140,56 142,78 C134,68 106,68 98,78 Z"/>
+        <ellipse cx="120" cy="44" rx="11" ry="14"/>
+        <path d="M104,70 C110,58 130,58 136,70 L142,84 C130,76 110,76 98,84 Z"/>
+      </g>
+      <g fill="none" stroke="#c6b084" stroke-width="1.3" stroke-linecap="round">
+        <path d="M186,196 L186,92"/>
+        <polygon points="186,74 194,88 186,102 178,88" fill="rgba(185, 155, 102, 0.05)"/>
+        <circle cx="186" cy="88" r="3"/>
+      </g>
     </svg>`
   };
 
@@ -1375,6 +1625,7 @@
         autoPickupGold: true,
         smartCast: true,
         foliageDensity: 'high',
+        graphicsQuality: 'high',
         showControlHints: true,
         masterVolume: 0.78,
         musicVolume: 0.55
@@ -1410,6 +1661,21 @@
     const st = getSettings();
     const m = st.controlMode || 'hybrid';
     return (m === 'wasd' || m === 'classic') ? m : 'hybrid';
+  }
+
+  function getGraphicsQuality() {
+    const q = getSettings().graphicsQuality;
+    return (q === 'medium' || q === 'low') ? q : 'high';
+  }
+
+  function applyGraphicsQualitySetting(q) {
+    if (q !== 'medium' && q !== 'low') q = 'high';
+    getSettings().graphicsQuality = q;
+    if (SOA.Game && typeof SOA.Game.setGraphicsQuality === 'function') {
+      try { SOA.Game.setGraphicsQuality(q); } catch (_) {}
+    } else if (SOA.Renderer && typeof SOA.Renderer.applyGraphicsQuality === 'function') {
+      try { SOA.Renderer.applyGraphicsQuality(q); } catch (_) {}
+    }
   }
 
   function getSkillKeyLabel(idx, fallbackSkill) {
@@ -2900,11 +3166,29 @@
         </button>
       </div>`;
 
+    const quality = getGraphicsQuality();
+    const qualityDesc = quality === 'medium'
+      ? 'Balanced shadows, effects & crisp textures'
+      : quality === 'low'
+        ? 'Performance mode — lighter shadows & VFX'
+        : 'Full shadows, POM relief & atmospheric bloom';
+
     return `
       ${modalHeader('Controls & Settings', 'Sanctum of Ash • Customize Your Playstyle')}
       <div class="modal-body controls-modal-body">
         <div class="section-heading"><span>Control Scheme</span><span style="font-size:10px;color:#9c907b">Updates HUD Keycaps Instantly</span></div>
         <div class="scheme-cards-grid">${schemeCardsHtml}</div>
+        <div class="quality-setting-bar">
+          <div class="quality-setting-info">
+            <strong>Graphics Quality</strong>
+            <span class="quality-setting-desc">${qualityDesc}</span>
+          </div>
+          <div class="quality-seg-group" role="group" aria-label="Graphics Quality">
+            <button type="button" class="quality-seg-btn ${quality === 'high' ? 'active' : ''}" data-action="set-graphics-quality" data-quality="high">High</button>
+            <button type="button" class="quality-seg-btn ${quality === 'medium' ? 'active' : ''}" data-action="set-graphics-quality" data-quality="medium">Medium</button>
+            <button type="button" class="quality-seg-btn ${quality === 'low' ? 'active' : ''}" data-action="set-graphics-quality" data-quality="low">Low</button>
+          </div>
+        </div>
 
         <div class="modal-cols-equal controls-mid-cols">
           <div>
@@ -3007,6 +3291,16 @@
         persistSettings();
         rebuildSkillBar();
         updateControlHintStrip();
+        if (SOA.Events && SOA.Events.emit) SOA.Events.emit('settings_changed', getSettings());
+        return refreshModal();
+      }
+      return;
+    }
+    if (act === 'set-graphics-quality') {
+      const q = target.getAttribute('data-quality');
+      if (q === 'high' || q === 'medium' || q === 'low') {
+        applyGraphicsQualitySetting(q);
+        persistSettings();
         if (SOA.Events && SOA.Events.emit) SOA.Events.emit('settings_changed', getSettings());
         return refreshModal();
       }
@@ -3334,6 +3628,24 @@
       }
     }
 
+    // Item stat requirement indicators (informative only — never blocks equipping)
+    let reqHtml = '';
+    if (item.statReq && typeof item.statReq === 'object') {
+      const heroComp = (p && p.computed) || {};
+      const heroBase = (p && p.baseAttrs) || (p && SOA.CLASSES[p.classId] && SOA.CLASSES[p.classId].baseStats) || {};
+      const reqChips = [];
+      for (const [rk, rv] of Object.entries(item.statReq)) {
+        if (!(Number(rv) > 0)) continue;
+        const curVal = Number(heroComp[rk] != null ? heroComp[rk] : (heroBase[rk] || 0));
+        const met = curVal >= Number(rv);
+        const statCode = ({ str: 'STR', dex: 'DEX', int: 'INT', vit: 'VIT' })[rk.toLowerCase()] || rk.toUpperCase();
+        reqChips.push(`<span class="tt-req-item ${met ? 'tt-req-met' : 'tt-req-unmet'}">${Math.round(Number(rv))} ${escapeHtml(statCode)}</span>`);
+      }
+      if (reqChips.length > 0) {
+        reqHtml = `<div class="tt-stat-req"><span class="tt-req-label">Requires:</span> ${reqChips.join('')}</div>`;
+      }
+    }
+
     let compareHtml = '';
     if (doCompare) {
       const diff = getItemPowerScore(item) - getItemPowerScore(eqItem);
@@ -3374,6 +3686,7 @@
       <div class="tt-body">
         ${primaryHtml}
         ${statsHtml}
+        ${reqHtml}
         ${item.uniqueDesc ? `<div class="${item.rarity === 'legendary' ? 'tt-legendary' : 'tt-flavor'}">${escapeHtml(item.uniqueDesc)}</div>` : ''}
         ${item.enchantElement ? `<div class="tt-stat" style="color:#ffd08a">Element: ${escapeHtml(item.enchantElement.toUpperCase())}</div>` : ''}
         ${compareHtml}
@@ -4455,6 +4768,7 @@
     if (initialized) return;
     initialized = true;
     loadPersistedSettings();
+    try { applyGraphicsQualitySetting(getGraphicsQuality()); } catch (_) {}
     applyAudioVolumes();
     paintUITextures();
     buildDOM();

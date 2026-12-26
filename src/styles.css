@@ -3330,13 +3330,14 @@ html, body {
 
 .class-card-lore {
   display: block;
-  font-size: 10.2px;
-  line-height: 1.24;
+  font-size: 10.6px;
+  line-height: 1.28;
   min-height: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
   -webkit-line-clamp: unset;
+  color: #b6aa94;
 }
 
 .class-stats-row {
@@ -3652,9 +3653,10 @@ html, body {
     height: 248px;
     margin-bottom: 8px;
   }
-  .paperdoll-emblem {
-    width: 140px;
-    height: 196px;
+  .paperdoll-emblem,
+  .paperdoll-figure {
+    width: 196px;
+    height: 236px;
   }
   .equip-slot {
     width: 48px;
@@ -3727,4 +3729,280 @@ html, body {
   color: #fff6dc;
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
   pointer-events: none;
+}
+
+/* ============================================================================
+   PASS 3 ART DIRECTION POLISH:
+   Zero-Ellipsis Title Class Cards, Translucent Gothic Target Header Pill,
+   Etched Paperdoll Figure Layer, Graphics Quality Segmented Control,
+   Zero-Clip Controls Modal Spacing & Item Requirement Tooltip Line
+   ============================================================================ */
+
+/* 1. Title Screen Class Cards — Complete Lore, Zero Ellipsis / Zero Clipping
+      (compact 3-line layout keeps the hero diorama's boots & campfire visible) */
+.title-bottom {
+  max-width: min(1040px, 94vw);
+  gap: 7px;
+}
+
+.class-cards {
+  gap: 10px;
+}
+
+.class-card {
+  padding: 7px 11px 7px;
+  gap: 4px;
+}
+
+.class-card-lore {
+  display: block;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  -webkit-line-clamp: unset;
+  font-size: 10.6px;
+  line-height: 1.28;
+  min-height: 0;
+  color: #b6aa94;
+}
+
+.class-stats-row {
+  padding: 2px 6px;
+  gap: 4px;
+}
+
+.class-skill-previews {
+  margin-top: 1px;
+  gap: 4px;
+}
+
+.class-skill-mini {
+  width: 24px;
+  height: 24px;
+}
+
+/* 2. Boss / Target Header — Translucent Gothic Backdrop Pill + Engraved Lv. Badge
+      (keeps name, level & subtitle legible over bright spells / Chain Lightning) */
+.target-header {
+  padding: 3px 14px 4px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(12, 9, 14, 0.84) 0%, rgba(7, 5, 9, 0.88) 100%);
+  border: 1px solid rgba(162, 132, 80, 0.34);
+  box-shadow:
+    0 3px 14px rgba(0, 0, 0, 0.90),
+    inset 0 1px 0 rgba(255, 224, 160, 0.12);
+  backdrop-filter: blur(3px);
+  align-items: center;
+}
+
+#target-bar-wrap.is-boss .target-header {
+  padding: 4px 18px 5px;
+  background: linear-gradient(180deg, rgba(20, 11, 13, 0.90) 0%, rgba(9, 6, 10, 0.92) 100%);
+  border-color: rgba(206, 156, 76, 0.52);
+  box-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.96),
+    0 0 20px rgba(155, 34, 18, 0.34),
+    inset 0 1px 0 rgba(255, 226, 168, 0.18);
+}
+
+.target-lvl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e6d6b5;
+  background: rgba(10, 8, 12, 0.92);
+  border: 1px solid rgba(178, 144, 84, 0.50);
+  border-radius: 2px;
+  padding: 1px 6px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px #000;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+#target-bar-wrap.is-boss .target-lvl {
+  color: #ffe2a4;
+  border-color: rgba(224, 174, 86, 0.65);
+  background: rgba(26, 12, 12, 0.94);
+}
+
+.target-subtitle {
+  margin-top: 0;
+  padding: 1px 12px 2px;
+  border-radius: 2px;
+  background: rgba(10, 6, 9, 0.78);
+  border: 1px solid rgba(168, 104, 64, 0.28);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.84);
+}
+
+/* 3. Inventory Paperdoll — Etched Figure Backplate Under Forged-Obsidian Slots */
+.paperdoll-emblem,
+.paperdoll-figure {
+  width: 232px;
+  height: 278px;
+  opacity: 0.66;
+  z-index: 0;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88));
+}
+
+.equip-slot {
+  z-index: 2;
+}
+
+.paperdoll-stage .equip-slot {
+  background-color: rgba(11, 9, 13, 0.84);
+  background-image:
+    linear-gradient(180deg, rgba(28, 23, 30, 0.74) 0%, rgba(8, 7, 11, 0.90) 100%),
+    var(--tex-soot-leather);
+  background-size: 100% 100%, 256px 256px;
+  backdrop-filter: blur(1px);
+}
+
+@media (max-width: 980px) {
+  .paperdoll-emblem,
+  .paperdoll-figure {
+    width: 196px;
+    height: 236px;
+  }
+}
+
+/* 4. Graphics Quality Segmented Control (High / Medium / Low) & Zero-Clip Controls Modal */
+.modal-window.modal-controls {
+  max-height: 92vh;
+}
+
+.controls-modal-body {
+  padding: 8px 14px 9px;
+}
+
+.controls-mid-cols {
+  margin-top: 6px;
+}
+
+.controls-ref-heading {
+  margin-top: 6px;
+}
+
+.controls-modal-body .ctrl-row {
+  padding: 3px 7px;
+}
+
+.quality-setting-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 5px 10px;
+  background-color: #0e0c10;
+  background-image:
+    linear-gradient(180deg, rgba(28, 23, 27, 0.72), rgba(10, 8, 12, 0.94)),
+    var(--tex-soot-leather);
+  border: 1px solid #3f342c;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.88);
+}
+
+.quality-setting-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.quality-setting-info strong {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #e5d5b4;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.quality-setting-desc {
+  font-size: 10px;
+  color: #998c76;
+  line-height: 1.25;
+}
+
+.quality-seg-group {
+  display: inline-flex;
+  background: #09080c;
+  border: 1px solid #4e4032;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.quality-seg-btn {
+  padding: 3px 12px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #a89b84;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    color 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.quality-seg-btn:hover {
+  color: #e9d7b4;
+  background: rgba(185, 147, 76, 0.10);
+}
+
+.quality-seg-btn.active {
+  color: #fff0c8;
+  background: linear-gradient(180deg, #5e4422 0%, #372512 100%);
+  border-color: #d6b162;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 175, 0.30),
+    0 0 10px rgba(185, 147, 76, 0.25);
+  text-shadow: 0 1px 2px #000;
+}
+
+/* 5. Item Tooltip — Stat Requirement Line (Met / Unmet States) */
+.tt-stat-req {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 3px 7px;
+  background: rgba(8, 6, 10, 0.62);
+  border-left: 2px solid rgba(168, 138, 82, 0.45);
+  font-size: 10.8px;
+  line-height: 1.3;
+}
+
+.tt-req-label {
+  color: #9c8f79;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.tt-req-item {
+  font-family: var(--font-num);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tt-req-met {
+  color: #cbb074;
+}
+
+.tt-req-unmet {
+  color: #e06a62;
+  background: rgba(126, 24, 18, 0.30);
+  border: 1px solid rgba(204, 78, 68, 0.42);
+  border-radius: 2px;
+  padding: 0 5px;
 }

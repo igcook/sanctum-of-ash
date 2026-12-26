@@ -1262,23 +1262,28 @@
       }
     },
 
-    // 9. CRITICAL Pass 2: Deep scorched charcoal-basalt volcanic floor (#1c181a-#2d2527) with subtle ember fissures!
+    // 9. CRITICAL Pass 3: True cracked charcoal-basalt volcanic floor (#1a1718-#282325) — pitted basalt, beveled fracture lips, vitrified facets & hairline ember veins!
     obsidian_floor: {
       size: ENV_SIZE,
-      normalStrength: 2.05,
-      roughness: 0.78,
-      metallic: 0.05,
+      normalStrength: 2.35,
+      roughness: 0.80,
+      metallic: 0.04,
       gen(buf) {
         const s = buf.size;
         const warpU = buildFBMField(s, 8, 8, 3, 541);
         const warpV = buildFBMField(s, 8, 8, 3, 563);
         const crackN = buildFBMField(s, 11, 11, 4, 607);
+        const crackFine = buildFBMField(s, 27, 27, 3, 641);
         const grit = buildFBMField(s, 36, 36, 4, 593);
         const sootN = buildFBMField(s, 5, 5, 3, 601);
+        const vitN = buildFBMField(s, 12, 12, 3, 643);
         const heatN = buildFBMField(s, 4, 4, 3, 613);
         const speck = buildNoise1Field(s, 140, 617);
+        const vesicleBig = buildNoise1Field(s, 84, 627);
+        const vesicleFine = buildNoise1Field(s, 190, 631);
         const vSize = 512;
-        const vor = buildVoronoiField(vSize, 6, 577, 0.82);
+        const vorA = buildVoronoiField(vSize, 6, 577, 0.82);   // primary fractured basalt plates
+        const vorB = buildVoronoiField(vSize, 13, 587, 0.86);  // secondary angular fracture network
 
         for (let y = 0; y < s; y++) {
           const v = y / s;
@@ -1288,47 +1293,86 @@
             const idx = row + x;
             const wu = (u + (warpU[idx] - 0.5) * 0.052 + 1) % 1;
             const wv = (v + (warpV[idx] - 0.5) * 0.052 + 1) % 1;
-            const ve = sampleField(vor.edge, vSize, wu, wv);
-            const vi = vor.id[(((wv * vSize) | 0) & (vSize - 1)) * vSize + (((wu * vSize) | 0) & (vSize - 1))];
-            const fbmCrack = Math.abs(crackN[idx] - 0.5);
-            const crev = clamp(
-              smooth(clamp((0.044 - ve) / 0.032, 0, 1)) * 0.96 +
-              smooth(clamp((0.015 - fbmCrack) / 0.013, 0, 1)) * 0.84, 0, 1
-            );
+            const vIdx = (((wv * vSize) | 0) & (vSize - 1)) * vSize + (((wu * vSize) | 0) & (vSize - 1));
+            const ve = vorA.edge[vIdx];
+            const vi = vorA.id[vIdx];
+            const ve2 = vorB.edge[vIdx];
+
+            // Dual-scale fracture network: big tectonic seams + secondary angular cracks + FBM hairline fractures
+            const crevA = smooth(clamp((0.050 - ve) / 0.036, 0, 1)) * 0.96;
+            const crevB = smooth(clamp((0.026 - ve2) / 0.020, 0, 1)) * 0.80;
+            const crevC = smooth(clamp((0.015 - Math.abs(crackN[idx] - 0.5)) / 0.013, 0, 1)) * 0.86;
+            const crevD = smooth(clamp((0.011 - Math.abs(crackFine[idx] - 0.5)) / 0.009, 0, 1)) * 0.62;
+            const crev = clamp(Math.max(crevA, crevB, Math.max(crevC, crevD)), 0, 1);
+            // Crisp raised fracture lips flanking the rifts (fresh angular bevels)
+            const lipA = smooth(clamp((0.092 - ve) / 0.042, 0, 1)) * (1 - crevA);
+            const lipB = smooth(clamp((0.058 - ve2) / 0.032, 0, 1)) * (1 - crevB);
+            const lip = clamp(Math.max(lipA, lipB * 0.72), 0, 1);
+
             const gr = grit[idx];
             const sp = speck[idx];
+            const spGlint = smooth(clamp((sp - 0.90) / 0.075, 0, 1));
             const soot = smooth(clamp((sootN[idx] - 0.48) / 0.30, 0, 1));
-            const emberBed = smooth(clamp((0.022 - ve) / 0.020, 0, 1)) * smooth(clamp((heatN[idx] - 0.36) / 0.36, 0, 1));
-            const emberHalo = smooth(clamp((0.058 - ve) / 0.050, 0, 1)) * smooth(clamp((heatN[idx] - 0.44) / 0.34, 0, 1)) * 0.45;
+            const heat = smooth(clamp((heatN[idx] - 0.38) / 0.34, 0, 1));
+            const vit = smooth(clamp((vitN[idx] - 0.54) / 0.15, 0, 1)) * smooth(clamp((sp - 0.34) / 0.34, 0, 1)) * (1 - crev);
 
-            // Deep scorched charcoal-basalt stone (#1c181a - #2d2527 sRGB => 0.11 - 0.18!)
-            const base = 0.112 + vi * 0.052 + (gr - 0.5) * 0.036 + (sp > 0.95 ? 0.022 : 0);
-            let r = base * 1.04;
-            let g = base * 0.91;
-            let b = base * 0.95;
+            // Volcanic basalt vesicles & micro-pitting (tiny dark porous pits in albedo + height)
+            const pitB = smooth(clamp((vesicleBig[idx] - 0.855) / 0.085, 0, 1));
+            const pitF = smooth(clamp((vesicleFine[idx] - 0.84) / 0.095, 0, 1));
+            const pit = clamp(pitB * 0.74 + pitF * 0.46, 0, 1) * (1 - crev * 0.8);
 
-            // Scorched soot burns across stone plates
-            r *= 1.0 - soot * 0.44;
-            g *= 1.0 - soot * 0.46;
-            b *= 1.0 - soot * 0.42;
+            // Hairline ember veins strictly confined to the deepest narrowest tectonic seam centerline
+            const emberBed = smooth(clamp((0.0115 - ve) / 0.0110, 0, 1)) * heat * (1 - pitB * 0.7);
+            const emberCore = smooth(clamp((0.0050 - ve) / 0.0050, 0, 1)) * smooth(clamp((heat - 0.42) / 0.30, 0, 1));
 
-            // Deep jagged tectonic volcanic seams
-            r = lerp(r, 0.028, crev * 0.92);
-            g = lerp(g, 0.022, crev * 0.92);
-            b = lerp(b, 0.024, crev * 0.92);
+            // True neutral-cool charcoal-basalt base (#1a1718 - #282325): r=base*0.96, g=base*0.91, b=base*0.96
+            let base = 0.100 + vi * 0.040 + (gr - 0.5) * 0.026 + spGlint * 0.016 + lip * 0.012;
+            base *= 1 - soot * 0.46;
+            base *= 1 - pit * 0.56;
+            // Vitrified obsidian facets: deeper, cooler glassy charcoal
+            const vitShade = vit * 0.45;
+            let r = base * 0.96 * (1 - vitShade * 0.10);
+            let g = base * 0.91 * (1 - vitShade * 0.04);
+            let b = base * 0.96 * (1 + vitShade * 0.06);
 
-            // Subtle subterranean dark-crimson -> orange ember glow peeking inside deepest cracks
-            r = lerp(r, 0.48, emberHalo * 0.55);
-            g = lerp(g, 0.09, emberHalo * 0.40);
-            b = lerp(b, 0.02, emberHalo * 0.25);
+            // Deep jagged volcanic seams (scorched dark floor)
+            r = lerp(r, 0.020, crev * 0.94);
+            g = lerp(g, 0.017, crev * 0.94);
+            b = lerp(b, 0.018, crev * 0.94);
 
-            r = lerp(r, 0.96, emberBed * 0.85);
-            g = lerp(g, 0.26, emberBed * 0.78);
-            b = lerp(b, 0.03, emberBed * 0.65);
+            // Very restrained narrow dark-crimson thermal rim hugging the heated hairline (plates stay cold charcoal)
+            const rimW = smooth(clamp((0.030 - ve) / 0.022, 0, 1)) * heat * (1 - emberBed) * 0.32;
+            r = lerp(r, 0.21, rimW);
+            g = lerp(g, 0.036, rimW);
+            b = lerp(b, 0.012, rimW);
 
-            const h = clamp(lerp(0.66 + (gr - 0.5) * 0.18 + vi * 0.10, 0.06, crev), 0.04, 0.96);
-            const ao = clamp(lerp(0.84 + gr * 0.14 - soot * 0.20, emberBed > 0.2 ? 0.72 : 0.14, crev), 0.12, 1.0);
-            const rough = clamp(lerp(0.76 - (1 - soot) * 0.10 + gr * 0.12, 0.34, emberBed), 0.30, 0.94);
+            // Hairline ember vein: deep crimson #8a1404 -> white-hot magma core #f54408
+            r = lerp(r, 0.541, emberBed * 0.94);
+            g = lerp(g, 0.078, emberBed * 0.88);
+            b = lerp(b, 0.016, emberBed * 0.82);
+            r = lerp(r, 0.961, emberCore);
+            g = lerp(g, 0.267, emberCore);
+            b = lerp(b, 0.031, emberCore * 0.92);
+
+            // High-contrast basalt relief: plate tilt + raised lips + vitrified lift - pitting - deep cracks
+            let h = 0.60 + vi * 0.09 + (gr - 0.5) * 0.15 + lip * 0.18 + spGlint * 0.03 + vit * 0.03 - pit * 0.23 - soot * 0.02;
+            h = clamp(lerp(h, 0.05, crev), 0.04, 0.98);
+
+            // AO: matte stone tops, crisp bright lips, dark pitted pores & deep crevices
+            let ao = 0.84 + (gr - 0.5) * 0.14 + lip * 0.11 - soot * 0.18 - pit * 0.30;
+            ao = lerp(ao, 0.14, crev * 0.94);
+            ao = lerp(ao, 0.74, Math.max(emberBed, emberCore) * 0.72);
+            ao = clamp(ao, 0.12, 1.0);
+
+            // Roughness: matte pitted basalt 0.74-0.92, glassy vitrified facets ~0.40, ember crevices 0.34-0.50
+            let rough = 0.82 + (gr - 0.5) * 0.08 + soot * 0.05 + pit * 0.09 - lip * 0.02;
+            rough = clamp(rough, 0.74, 0.92);
+            rough = lerp(rough, 0.40 + (gr - 0.5) * 0.10, vit * 0.85);
+            rough = lerp(rough, 0.88, crev * 0.85);
+            rough = lerp(rough, 0.45 + (heat - 0.5) * 0.10, emberBed);
+            rough = lerp(rough, 0.36, emberCore);
+            rough = clamp(rough, 0.34, 0.94);
+
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -2374,31 +2418,54 @@
       }
     },
 
-    // 33. Natural weathered human skin tone with subtle pores (rough 0.62, metal 0)
+    // 33. Pass 3: Painterly dark-fantasy weathered human skin — rosy capillary mottle, earthy shadow pockets & micro-pores (rough 0.72, metal 0)
     skin_hero: {
       size: SIZE,
-      normalStrength: 0.85,
-      roughness: 0.62,
+      normalStrength: 1.05,
+      roughness: 0.72,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
-        const toneN = buildFBMField(s, 5, 5, 3, 1861);
-        const mottle = buildFBMField(s, 14, 14, 3, 1871);
-        const pore = buildNoise1Field(s, 160, 1879);
+        const toneN = buildFBMField(s, 3, 3, 4, 1861);     // low-freq tonal chiaroscuro
+        const mottle = buildFBMField(s, 9, 9, 3, 1871);    // mid-freq painterly mottle
+        const flush = buildFBMField(s, 5, 5, 3, 1877);     // rosy capillary pockets vs muted earthy shadow pockets
+        const grain = buildFBMField(s, 24, 24, 3, 1889);   // natural skin micro-grain relief
+        const weave = buildFBMField(s, 56, 28, 2, 1895);   // fine directional skin lines
+        const pore = buildNoise1Field(s, 160, 1879);       // tiny organic pores
         for (let y = 0; y < s; y++) {
           const row = y * s;
           for (let x = 0; x < s; x++) {
             const idx = row + x;
-            const tn = toneN[idx];
-            const mt = mottle[idx];
-            const pr = pore[idx] > 0.78 ? (pore[idx] - 0.78) * 1.4 : 0;
-            // Warm weathered olive-fair D2R hero complexion
-            const r = 0.62 + (tn - 0.5) * 0.09 + (mt - 0.5) * 0.04 - pr * 0.03;
-            const g = 0.46 + (tn - 0.5) * 0.07 + (mt - 0.5) * 0.035 - pr * 0.025;
-            const b = 0.35 + (tn - 0.5) * 0.055 + (mt - 0.5) * 0.025 - pr * 0.02;
-            const h = clamp(0.52 + (mt - 0.5) * 0.06 - pr * 0.10, 0.30, 0.72);
-            const ao = clamp(0.88 - pr * 0.14 + (mt - 0.5) * 0.06, 0.68, 1.0);
-            const rough = clamp(0.59 + (mt - 0.5) * 0.08 + pr * 0.10, 0.52, 0.72);
+            const tn = toneN[idx] - 0.5;
+            const mt = mottle[idx] - 0.5;
+            const fl = flush[idx];
+            const gn = grain[idx] - 0.5;
+            const wv = weave[idx] - 0.5;
+            const pv = pore[idx];
+            // Warm rosy subsurface flush pockets vs muted earthy shadow variation (zero painted features)
+            const rosy = smooth(clamp((fl - 0.46) / 0.26, 0, 1));
+            const shadePocket = smooth(clamp((0.47 - fl) / 0.24, 0, 1));
+            // Soft micro-pore pits (no hard pinpoint dots)
+            const pit = smooth(clamp((pv - 0.805) / 0.17, 0, 1));
+            const poreGrain = (pv - 0.5) * 0.016;
+
+            // Warm weathered olive-fair base ~ (0.59, 0.44, 0.34) with painterly chiaroscuro
+            let r = 0.59 + tn * 0.085 + mt * 0.050 + gn * 0.024 + wv * 0.012;
+            let g = 0.44 + tn * 0.064 + mt * 0.036 + gn * 0.018 + wv * 0.009;
+            let b = 0.34 + tn * 0.048 + mt * 0.028 + gn * 0.013 + wv * 0.007;
+            // Warm rosy capillary flush & muted earthy shadow variation
+            r += rosy * 0.042; g += rosy * 0.004; b += rosy * 0.010;
+            r -= shadePocket * 0.026; g -= shadePocket * 0.030; b -= shadePocket * 0.024;
+            // Fine pores gently pitted in both albedo & height
+            r -= pit * 0.030 + poreGrain;
+            g -= pit * 0.026 + poreGrain * 0.9;
+            b -= pit * 0.021 + poreGrain * 0.8;
+
+            // Soft multi-scale skin relief: broad undulation + grain + fine lines + pores
+            const h = clamp(0.50 + tn * 0.10 + mt * 0.09 + gn * 0.15 + wv * 0.07 - pit * 0.15, 0.12, 0.88);
+            const ao = clamp(0.88 + mt * 0.08 + tn * 0.05 + gn * 0.04 - pit * 0.11, 0.72, 0.96);
+            // Matte-soft skin roughness kept strictly inside 0.66-0.79 (kills plastic sheen)
+            const rough = clamp(0.72 - rosy * 0.030 + shadePocket * 0.022 + pit * 0.050 + (0.5 - gn) * 0.020 + mt * 0.030, 0.66, 0.79);
             setPixel(buf, x, y, r, g, b, h);
             setORM(buf, x, y, ao, rough, h, 0.0);
           }
@@ -2866,39 +2933,88 @@
       }
     },
 
-    // 44. Rich natural dark-chestnut brown & warm-cream dappled cow hide
+    // 44. Pass 3: Soft matte weathered umber/taupe & muted oatmeal-patch cow hide with ~9,000 curved brindled fur strokes (rough 0.90, metal 0)
     hide_cow: {
       size: SIZE,
-      normalStrength: 1.4,
-      roughness: 0.86,
+      normalStrength: 1.25,
+      roughness: 0.90,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
         const mask = s - 1;
         const patch = buildFBMField(s, 4, 4, 3, 2357);
+        const patchEdge = buildFBMField(s, 9, 9, 3, 2363);
         const hair = buildFBMField(s, 48, 12, 2, 2371);
+        const mottle = buildFBMField(s, 12, 12, 3, 2381);
         for (let y = 0; y < s; y++) {
           const row = y * s;
           for (let x = 0; x < s; x++) {
             const idx = row + x;
-            const cream = smooth(clamp((patch[idx] - 0.60) / 0.12, 0, 1));
+            const pv = patch[idx] * 0.72 + patchEdge[idx] * 0.28;
+            const cream = smooth(clamp((pv - 0.555) / 0.095, 0, 1));
             const hr = hair[idx];
-            const r = lerp(0.28 + hr * 0.10, 0.64 + hr * 0.12, cream);
-            const g = lerp(0.15 + hr * 0.06, 0.55 + hr * 0.10, cream);
-            const b = lerp(0.088 + hr * 0.04, 0.42 + hr * 0.08, cream);
-            const h = clamp(0.42 + hr * 0.22, 0.20, 0.80);
+            const mt = mottle[idx];
+            const br = smooth(clamp((hr - 0.56) / 0.18, 0, 1));
+            const dk = smooth(clamp((0.44 - hr) / 0.16, 0, 1));
+            const mott = smooth(clamp((mt - 0.54) / 0.20, 0, 1));
+
+            // Desaturated weathered umber/taupe base (r 0.21-0.28, g 0.15-0.21, b 0.105-0.145)
+            const rU = clamp(0.246 + (hr - 0.5) * 0.034 - mott * 0.022 + br * 0.012 - dk * 0.012, 0.212, 0.278);
+            const gU = clamp(0.180 + (hr - 0.5) * 0.028 - mott * 0.017 + br * 0.009 - dk * 0.010, 0.152, 0.208);
+            const bU = clamp(0.126 + (hr - 0.5) * 0.019 - mott * 0.012 + br * 0.007 - dk * 0.007, 0.107, 0.143);
+            // Muted warm-cream/oatmeal patches (r 0.48-0.56, g 0.43-0.50, b 0.34-0.40)
+            const rC = clamp(0.518 + (hr - 0.5) * 0.036 - mott * 0.022 + br * 0.018 - dk * 0.014, 0.482, 0.558);
+            const gC = clamp(0.463 + (hr - 0.5) * 0.032 - mott * 0.018 + br * 0.015 - dk * 0.012, 0.432, 0.498);
+            const bC = clamp(0.368 + (hr - 0.5) * 0.026 - mott * 0.014 + br * 0.012 - dk * 0.009, 0.342, 0.398);
+
+            const r = lerp(rU, rC, cream);
+            const g = lerp(gU, gC, cream);
+            const b = lerp(bU, bC, cream);
+            const h = clamp(0.42 + (hr - 0.5) * 0.16 + (mt - 0.5) * 0.10 + cream * 0.02, 0.16, 0.72);
+            const ao = clamp(0.82 + (hr - 0.5) * 0.10 - mott * 0.09 + cream * 0.03, 0.62, 0.94);
+            const rough = clamp(0.89 + (0.5 - hr) * 0.045 + (mt - 0.5) * 0.025, 0.85, 0.93);
             setPixel(buf, x, y, r, g, b, h);
-            setORM(buf, x, y, 0.78 + hr * 0.16, 0.86 + (0.5 - hr) * 0.08, h, 0.0);
+            setORM(buf, x, y, ao, rough, h, 0.0);
           }
         }
+        // ~9,000 overlapping short curved directional fur brush strokes (matte brushed coat, rough 0.85-0.92, wet 0.0)
         const rng = makeRng(23819);
-        for (let i = 0; i < 4200; i++) {
+        for (let i = 0; i < 9000; i++) {
           const cx = rng() * s;
           const cy = rng() * s;
-          const cream = smooth(clamp((patch[((cy | 0) & mask) * s + ((cx | 0) & mask)] - 0.60) / 0.12, 0, 1));
-          const r = lerp(0.26, 0.68, cream), g = lerp(0.14, 0.58, cream), b = lerp(0.08, 0.44, cream);
-          stampBlade(buf, mask, cx, cy, 0.15 + (rng() - 0.5) * 0.35, 5 + rng() * 5, 0.55, (rng() - 0.5) * 1.4,
-            r * 0.85, g * 0.85, b * 0.85, r * 1.08, g * 1.08, b * 1.08, 0.46, 0.62, 0.88, 0.82, 0.76, 0.94, 0.0, 0.0);
+          const ix = (cx | 0) & mask;
+          const iy = (cy | 0) & mask;
+          const idx = iy * s + ix;
+          const pv = patch[idx] * 0.72 + patchEdge[idx] * 0.28;
+          const cream = smooth(clamp((pv - 0.555) / 0.095, 0, 1));
+          const hr = hair[idx];
+          const mt = mottle[idx];
+          const mott = smooth(clamp((mt - 0.54) / 0.20, 0, 1));
+          const br = smooth(clamp((hr - 0.56) / 0.18, 0, 1));
+          const dk = smooth(clamp((0.44 - hr) / 0.16, 0, 1));
+
+          // Palette envelopes per patch type so brindle strokes never drift orange, saturated or plastic
+          const loR = lerp(0.212, 0.482, cream), hiR = lerp(0.278, 0.558, cream);
+          const loG = lerp(0.152, 0.432, cream), hiG = lerp(0.208, 0.498, cream);
+          const loB = lerp(0.107, 0.342, cream), hiB = lerp(0.143, 0.398, cream);
+          const baseR = lerp(0.246, 0.518, cream) + (hr - 0.5) * 0.030 - mott * 0.020 + br * 0.014 - dk * 0.012;
+          const baseG = lerp(0.180, 0.463, cream) + (hr - 0.5) * 0.026 - mott * 0.016 + br * 0.011 - dk * 0.010;
+          const baseB = lerp(0.126, 0.368, cream) + (hr - 0.5) * 0.020 - mott * 0.012 + br * 0.009 - dk * 0.008;
+
+          // Subtle brindle hue variation (warm oat highlights vs deeper taupe-umber strands)
+          const brindle = (rng() - 0.5) * 0.05;
+          const warm = (rng() - 0.5) * 0.022;
+          const ang = Math.PI * 0.5 + Math.sin(cy * 0.03 + cx * 0.025) * 0.28 + (rng() - 0.5) * 0.36;
+          const len = 6 + rng() * 8;
+          const r0 = clamp((baseR + brindle + warm) * 0.92, loR, hiR);
+          const g0 = clamp((baseG + brindle * 0.82 + warm * 0.25) * 0.92, loG, hiG);
+          const b0 = clamp((baseB + brindle * 0.56 - warm * 0.35) * 0.92, loB, hiB);
+          const r1 = clamp((baseR + brindle * 0.9 + warm) * 1.06, loR, hiR);
+          const g1 = clamp((baseG + brindle * 0.74 + warm * 0.25) * 1.06, loG, hiG);
+          const b1 = clamp((baseB + brindle * 0.50 - warm * 0.35) * 1.06, loB, hiB);
+          stampBlade(buf, mask, cx, cy, ang, len, 0.45 + rng() * 0.55, (rng() - 0.5) * 2.4,
+            r0, g0, b0, r1, g1, b1,
+            0.38, 0.62, 0.92, 0.85, 0.78, 0.96, 0.0, 0.0);
         }
       }
     },
@@ -2980,26 +3096,60 @@
       }
     },
 
-    // 47. Glossy dark crimson wet blood stain with irregular organic edges (fast bbox math!)
+    // 47. Pass 3: Glossy coagulated oxblood splatter — pooled #4a0b09 core, dark venous clots & feathery dried #2b0705 crust (fast bbox-culled organic blobs, 32 total)
     blood_splatter: {
       size: SIZE,
-      normalStrength: 1.55,
+      normalStrength: 1.75,
       roughness: 0.18,
       metallic: 0.0,
       gen(buf) {
         const s = buf.size;
-        const warp = buildFBMField(s, 7, 7, 4, 2521);
-        const clot = buildFBMField(s, 14, 14, 3, 2539);
+        const warpU = buildFBMField(s, 7, 7, 4, 2521);
+        const warpV = buildFBMField(s, 7, 7, 4, 2527);
+        const clot = buildFBMField(s, 14, 14, 4, 2539);
+        const fray = buildFBMField(s, 20, 20, 3, 2551);
+        const fine = buildFBMField(s, 56, 56, 3, 2557);
         const rng = makeRng(25571);
+        const TAU = Math.PI * 2;
         const blobs = [];
-        for (let i = 0; i < 18; i++) {
-          const ang = rng() * Math.PI * 2;
-          const dist = i === 0 ? 0 : (i < 6 ? 0.05 + rng() * 0.14 : 0.16 + rng() * 0.24);
-          const rad = i === 0 ? 0.20 : (i < 6 ? 0.08 + rng() * 0.08 : 0.014 + rng() * 0.032);
+        const addBlob = (x, y, rx, ry, angle, mass, fadeW, frayAmt) => {
+          const maxR = Math.max(rx, ry);
+          const pad = maxR * 1.2 + 0.095; // covers fractal fray + FBM domain warp
+          blobs.push({
+            x, y, rx, ry, mass,
+            ca: Math.cos(angle), sa: Math.sin(angle),
+            invFade: 1 / fadeW, fray: frayAmt,
+            minX: x - pad, maxX: x + pad, minY: y - pad, maxY: y + pad
+          });
+        };
+        // 1. Central irregular pooled core (slightly elliptical, never a stamped disc)
+        addBlob(0.5 + (rng() - 0.5) * 0.025, 0.5 + (rng() - 0.5) * 0.025,
+          0.195 + rng() * 0.020, 0.165 + rng() * 0.025, rng() * Math.PI, 1.0, 0.30, 0.26);
+        // 7 mid splatters: radial flung blobs & elongated directional streaks
+        for (let i = 0; i < 7; i++) {
+          const ang = (i / 7) * TAU + (rng() - 0.5) * 0.55;
+          const dist = 0.235 + rng() * 0.085;
           const bx = 0.5 + Math.cos(ang) * dist;
           const by = 0.5 + Math.sin(ang) * dist;
-          const pad = rad + (rad > 0.06 ? 0.06 : 0.02);
-          blobs.push({ x: bx, y: by, r: rad, invFade: 1 / Math.max(0.008, rad * 0.28), wScale: rad > 0.06 ? 1.0 : 0.3, minX: bx - pad, maxX: bx + pad, minY: by - pad, maxY: by + pad });
+          const baseRad = 0.035 + rng() * 0.033;
+          const isStreak = (i & 1) === 0;
+          const rx = Math.min(isStreak ? baseRad * (1.35 + rng() * 0.55) : baseRad * (0.92 + rng() * 0.22), 0.125);
+          const ry = isStreak ? baseRad * (0.52 + rng() * 0.20) : baseRad * (0.82 + rng() * 0.30);
+          const rot = isStreak ? ang + (rng() - 0.5) * 0.30 : rng() * Math.PI;
+          addBlob(bx, by, rx, ry, rot, 0.70 + rng() * 0.18, 0.42, 0.34);
+        }
+        // 24 fine flung micro-droplets scattered around the perimeter (some elongated satellite streaks)
+        for (let i = 0; i < 24; i++) {
+          const cluster = ((i % 7) / 7) * TAU + (rng() - 0.5) * 1.15;
+          const dist = 0.245 + rng() * rng() * 0.155;
+          const bx = 0.5 + Math.cos(cluster) * dist;
+          const by = 0.5 + Math.sin(cluster) * dist;
+          const rad = 0.008 + rng() * rng() * 0.018;
+          const streak = rng() < 0.38;
+          const rx = Math.min(streak ? rad * (1.5 + rng() * 1.0) : rad * (0.9 + rng() * 0.25), 0.05);
+          const ry = streak ? rad * (0.55 + rng() * 0.20) : rad * (0.85 + rng() * 0.3);
+          const rot = streak ? cluster + (rng() - 0.5) * 0.4 : rng() * Math.PI;
+          addBlob(bx, by, rx, ry, rot, 0.26 + rng() * 0.18, 0.60, 0.30);
         }
         const nBlobs = blobs.length;
         for (let y = 0; y < s; y++) {
@@ -3008,27 +3158,67 @@
           for (let x = 0; x < s; x++) {
             const u = x / s;
             const idx = row + x;
-            const w = (warp[idx] - 0.5) * 0.10;
-            let best = 0;
+            // 2D FBM domain warp for authentic flung splash silhouettes
+            const wu = u + (warpU[idx] - 0.5) * 0.105;
+            const wv = v + (warpV[idx] - 0.5) * 0.105;
+            const fr = fray[idx];
+            let cov = 0;
+            let mass = 0;
             for (let b = 0; b < nBlobs; b++) {
               const bl = blobs[b];
-              if (u < bl.minX || u > bl.maxX || v < bl.minY || v > bl.maxY) continue;
-              const dx = u - bl.x;
-              const dy = v - bl.y;
-              const d = Math.sqrt(dx * dx + dy * dy) + w * bl.wScale;
-              const t = clamp((bl.r - d) * bl.invFade, 0, 1);
+              if (wu < bl.minX || wu > bl.maxX || wv < bl.minY || wv > bl.maxY) continue;
+              const dx = wu - bl.x;
+              const dy = wv - bl.y;
+              const lx = (dx * bl.ca + dy * bl.sa) / bl.rx;
+              const ly = (-dx * bl.sa + dy * bl.ca) / bl.ry;
+              const d = Math.sqrt(lx * lx + ly * ly) + (fr - 0.5) * bl.fray;
+              const t = clamp((1 - d) * bl.invFade, 0, 1);
               const m = t * t * (3 - 2 * t);
-              if (m > best) best = m;
+              if (m > cov) { cov = m; mass = bl.mass; }
             }
             const cl = clot[idx];
-            const arterial = clamp(best * (0.55 + cl * 0.55), 0, 1);
-            const r = lerp(0.14, 0.36 - cl * 0.14, arterial);
-            const g = lerp(0.012, 0.022 - cl * 0.008, arterial);
-            const bCol = lerp(0.014, 0.020 - cl * 0.008, arterial);
-            const h = clamp(0.18 + best * 0.56 + cl * 0.14, 0.10, 0.94);
-            const rough = clamp(lerp(0.58, 0.14 + cl * 0.08, best), 0.12, 0.65);
-            setPixel(buf, x, y, r, g, bCol, h, best);
-            setORM(buf, x, y, 0.88 - best * 0.14, rough, h, best * 0.92);
+            const fn = fine[idx];
+            // Thickness: 1 = wet coagulated pooled interior, 0 = feathery dried rim (micro-droplets stay mostly matte)
+            const T = smooth(clamp((cov - 0.32) / 0.52, 0, 1)) * mass;
+            // Dark venous clotted swirls, lighter pooled swirls & irregular dried crust flecks
+            const clotDeep = smooth(clamp((0.43 - cl) / 0.15, 0, 1)) * T;
+            const clotLift = smooth(clamp((cl - 0.57) / 0.18, 0, 1)) * T;
+            const crustFlake = smooth(clamp((fn - 0.48) / 0.24, 0, 1)) * (1 - T);
+
+            // Feathery dried outer rim ~ #2b0705 (r 0.14-0.17, g 0.024-0.030, b 0.018-0.024)
+            const rimR = 0.156 + (fn - 0.5) * 0.036 + (cl - 0.5) * 0.018;
+            const rimG = 0.027 + (fn - 0.5) * 0.008 + (cl - 0.5) * 0.004;
+            const rimB = 0.021 + (fn - 0.5) * 0.006 + (cl - 0.5) * 0.003;
+            // Dense coagulated core ~ #4a0b09-#360706 (r 0.20-0.29, g 0.022-0.044, b 0.018-0.036)
+            const coreR = 0.247 + (cl - 0.5) * 0.070 + (fn - 0.5) * 0.022 + clotLift * 0.020;
+            const coreG = 0.031 + (cl - 0.5) * 0.017 + (fn - 0.5) * 0.008;
+            const coreB = 0.026 + (cl - 0.5) * 0.012 + (fn - 0.5) * 0.006;
+
+            let r = lerp(rimR, coreR, T);
+            let g = lerp(rimG, coreG, T);
+            let b = lerp(rimB, coreB, T);
+            // Deep venous clots darken toward #240504
+            r = lerp(r, 0.143, clotDeep * 0.88);
+            g = lerp(g, 0.020, clotDeep * 0.88);
+            b = lerp(b, 0.016, clotDeep * 0.88);
+            // Irregular dried crust flecks darken the feathery rim
+            r = lerp(r, 0.122, crustFlake * 0.55);
+            g = lerp(g, 0.022, crustFlake * 0.50);
+            b = lerp(b, 0.017, crustFlake * 0.50);
+
+            // Surface-tension meniscus dome raised inside thick clots, matte crust micro-relief at rim
+            const dome = cov * (0.20 + 0.24 * T) + T * 0.20 + (cl - 0.5) * 0.14 * T;
+            const h = clamp(0.11 + dome + (fn - 0.5) * (0.11 - 0.05 * T), 0.05, 0.96);
+            // Wet glossy core (rough 0.12-0.22, wetness 0.88-0.96) -> matte dried crust rim (rough 0.74-0.88, wetness 0.04-0.16)
+            const roughRim = clamp(0.81 + (fn - 0.5) * 0.11 + crustFlake * 0.05 + (cl - 0.5) * 0.04, 0.74, 0.88);
+            const roughCore = clamp(0.16 + (cl - 0.5) * 0.09 + (fn - 0.5) * 0.05 - clotDeep * 0.02, 0.12, 0.22);
+            const wetRim = clamp(0.10 + (fn - 0.5) * 0.09 + (cl - 0.5) * 0.04, 0.04, 0.16);
+            const wetCore = clamp(0.92 + (cl - 0.5) * 0.05, 0.88, 0.96);
+            const rough = lerp(roughRim, roughCore, T);
+            const wet = lerp(wetRim, wetCore, T);
+            const ao = clamp(lerp(0.80 + (fn - 0.5) * 0.10, 0.91 - (cl - 0.5) * 0.10, T), 0.70, 0.98);
+            setPixel(buf, x, y, r, g, b, h, cov);
+            setORM(buf, x, y, ao, rough, h, wet);
           }
         }
       }
