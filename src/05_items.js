@@ -78,7 +78,8 @@
     { name: 'Stormforged', el: 'lightning', tint: [0.58, 0.82, 1.0], apply: (s, lv) => { s.dmgMax += 2 + lv * 2; s.atkSpeed += 6; } },
     { name: 'Venomous',    el: 'poison',    tint: [0.32, 0.94, 0.46], apply: (s, lv) => { s.dmgMin += 2 + lv; s.dex += 2 + Math.floor(lv / 2); } },
     { name: 'Runic',       el: 'arcane',    tint: [0.72, 0.44, 1.0], apply: (s, lv) => { s.int += 3 + Math.floor(lv / 2); s.maxMp += 12 + lv * 3; } },
-    { name: 'Vampiric',    el: null,        tint: [0.85, 0.18, 0.28], apply: (s, lv) => { s.lifesteal += 3 + Math.floor(lv / 3); s.maxHp += 10 + lv * 4; } },
+    { name: 'Vampiric',    el: 'shadow',    tint: [0.85, 0.18, 0.28], apply: (s, lv) => { s.lifesteal += 3 + Math.floor(lv / 3); s.maxHp += 10 + lv * 4; } },
+    { name: 'Umbral',      el: 'shadow',    tint: [0.48, 0.22, 0.72], apply: (s, lv) => { s.dmgMax += 2 + lv; s.critChance += 2 + Math.floor(lv / 4); s.lifesteal += 2 + Math.floor(lv / 4); } },
     { name: 'Obsidian',    el: null,        tint: [0.24, 0.24, 0.28], apply: (s, lv) => { s.armor += 6 + lv * 3; s.vit += 2 + Math.floor(lv / 2); } },
     { name: 'Brutal',      el: null,        tint: [0.82, 0.32, 0.24], apply: (s, lv) => { s.str += 3 + Math.floor(lv / 2); s.dmgMax += 2 + lv; } },
     { name: 'Keen',        el: null,        tint: [0.74, 0.86, 0.72], apply: (s, lv) => { s.critChance += 4 + Math.floor(lv / 3); s.dex += 2 + Math.floor(lv / 2); } },
@@ -130,7 +131,7 @@
     },
     vampiric_fang: {
       uniqueId: 'vampiric_fang', name: 'Sanguine Fang', slot: 'weapon', subtype: 'sword',
-      enchantElement: null, colorTint: [0.92, 0.14, 0.24],
+      enchantElement: 'shadow', colorTint: [0.92, 0.14, 0.24],
       uniqueDesc: '+10% Lifesteal, and critical strikes restore 5% of your Max Health.',
       base: { dmgMin: 18, dmgMax: 30, str: 10, dex: 10, lifesteal: 10, critChance: 12, atkSpeed: 10 }
     },
@@ -166,25 +167,25 @@
     },
     crown_fallen: {
       uniqueId: 'crown_fallen', name: 'Crown of the Fallen King', slot: 'helmet', subtype: 'helm_crown',
-      enchantElement: 'arcane', colorTint: [0.95, 0.80, 0.28],
+      enchantElement: 'arcane', colorTint: [0.95, 0.80, 0.28], visualVariant: 'crown',
       uniqueDesc: '+15 to all Attributes and +25% Magic Find.',
       base: { armor: 18, str: 15, dex: 15, int: 15, vit: 15, magicFind: 25, maxHp: 45 }
     },
     helm_diablo: {
       uniqueId: 'helm_diablo', name: 'Visage of the Horned Lord', slot: 'helmet', subtype: 'helm_horned',
-      enchantElement: 'fire', colorTint: [0.98, 0.26, 0.10],
+      enchantElement: 'fire', colorTint: [0.98, 0.26, 0.10], visualVariant: 'horned',
       uniqueDesc: '+25% Crit Damage and a radiating fire aura that burns nearby foes.',
       base: { armor: 24, str: 12, vit: 12, critDmg: 25, critChance: 6, maxHp: 50 }
     },
     shadow_cowl: {
       uniqueId: 'shadow_cowl', name: "Nightstalker's Cowl", slot: 'helmet', subtype: 'helm_hood',
-      enchantElement: 'poison', colorTint: [0.22, 0.88, 0.48],
+      enchantElement: 'poison', colorTint: [0.22, 0.88, 0.48], visualVariant: 'hood',
       uniqueDesc: '+12% Crit Chance and +20% Dodge speed & distance.',
       base: { armor: 12, dex: 14, critChance: 12, moveSpeed: 10, atkSpeed: 8 }
     },
     heart_magma: {
       uniqueId: 'heart_magma', name: 'Carapace of the Caldera', slot: 'armor', subtype: 'plate',
-      enchantElement: 'fire', colorTint: [0.96, 0.34, 0.08],
+      enchantElement: 'fire', colorTint: [0.96, 0.34, 0.08], visualVariant: 'plate',
       uniqueDesc: 'Massive Armor & Vitality; scorching magma thorns burn attackers.',
       base: { armor: 46, vit: 20, str: 12, maxHp: 110 }
     },
@@ -264,6 +265,119 @@
     return order[Math.max(idx, minIdx)];
   }
 
+  // --------------------------------------------------------------------------
+  // Visual Variant, Thematic Element & Soft Stat Requirement Metadata
+  // --------------------------------------------------------------------------
+  const WEAPON_THEMATIC_ELEMENTS = {
+    staff:      ['arcane', 'lightning', 'frost'],
+    wand:       ['arcane', 'lightning', 'shadow'],
+    bow:        ['frost', 'lightning', 'shadow'],
+    crossbow:   ['shadow', 'frost', 'lightning'],
+    sword:      ['fire', 'shadow', 'lightning'],
+    greatsword: ['fire', 'lightning', 'shadow'],
+    axe:        ['fire', 'shadow', 'lightning'],
+    hammer:     ['fire', 'lightning', 'shadow']
+  };
+
+  function pickThematicWeaponElement(subtype, level, classId) {
+    const table = WEAPON_THEMATIC_ELEMENTS[subtype] || ['fire', 'frost', 'lightning', 'shadow', 'arcane'];
+    const seed = (level || 1) + (classId ? classId.length : 0) + (subtype ? subtype.length : 0);
+    return table[Math.abs(seed) % table.length];
+  }
+
+  // Deterministic visual variant resolver for helmet & chest armor meshes:
+  //   helmet: 'greathelm' | 'horned' | 'hood' | 'circlet' | 'crown' | 'wizard'
+  //   armor:  'plate' | 'chainmail' | 'leather' | 'robe'
+  //   all other slots: null
+  function resolveVisualVariant(slot, subtype, opts) {
+    opts = opts || {};
+    if (slot === 'helmet') {
+      if (opts.visualVariant) return opts.visualVariant;
+      const rarity = opts.rarity || 'common';
+      const level = opts.level || 1;
+      const classId = opts.classId || '';
+      switch (subtype) {
+        case 'helm_knight': return 'greathelm';
+        case 'helm_horned': return 'horned';
+        case 'helm_hood':   return 'hood';
+        case 'helm_wizard':
+          // Higher-tier mage wizard hats lean into an arcane circlet look
+          if (classId === 'mage' && (rarity === 'rare' || rarity === 'epic') && level >= 4) {
+            return 'circlet';
+          }
+          return 'wizard';
+        case 'helm_crown':
+          if (opts.uniqueId === 'crown_fallen' || rarity === 'legendary' || rarity === 'epic') {
+            return 'crown';
+          }
+          if (classId === 'mage') return 'circlet';
+          if (classId === 'warrior' || classId === 'archer') return 'crown';
+          // Low/mid-tier unclassed crowns lean circlet; higher tiers lean crown
+          if (level <= 5 || rarity === 'magic') return 'circlet';
+          return 'crown';
+        default:
+          return 'greathelm';
+      }
+    }
+    if (slot === 'armor') {
+      if (opts.visualVariant) return opts.visualVariant;
+      switch (subtype) {
+        case 'plate': {
+          if (opts.uniqueId === 'heart_magma') return 'plate';
+          const rarity = opts.rarity || 'common';
+          const level = opts.level || 1;
+          const classId = opts.classId || '';
+          if (rarity === 'rare' || rarity === 'epic' || rarity === 'legendary' || level > 5) {
+            return 'plate';
+          }
+          if (rarity === 'common' || (rarity === 'magic' && level <= 5) || classId === 'archer') {
+            return 'chainmail';
+          }
+          return 'plate';
+        }
+        case 'leather': return 'leather';
+        case 'robe':    return 'robe';
+        default:        return 'plate';
+      }
+    }
+    return null;
+  }
+
+  const STAT_REQ_RARITY_OFFSET = { common: 0, magic: 2, rare: 4, epic: 7, legendary: 10 };
+  const STAT_REQ_AFFINITY = {
+    sword: 'str', greatsword: 'str', axe: 'str', hammer: 'str',
+    shield: 'str', tower_shield: 'str', helm_knight: 'str', helm_horned: 'str', plate: 'str',
+    bow: 'dex', crossbow: 'dex', quiver: 'dex', helm_hood: 'dex', leather: 'dex',
+    staff: 'int', wand: 'int', focus: 'int', helm_wizard: 'int', helm_crown: 'int', robe: 'int'
+  };
+
+  // Soft, purely informative affinity stat requirement (never blocks equipping).
+  function computeStatReq(slot, subtype, level, rarity, stats) {
+    if (!slot || slot === 'consumable') return null;
+    const lv = Math.max(1, Math.round(level || 1));
+    const rar = rarity || 'common';
+    if (lv <= 1 && rar === 'common') return null;
+    const rOff = STAT_REQ_RARITY_OFFSET[rar] || 0;
+    const value = Math.max(8, Math.round(6 + lv * 2.2 + rOff));
+    let attr = STAT_REQ_AFFINITY[subtype] || null;
+    if (!attr && (slot === 'gloves' || slot === 'boots' || slot === 'ring' || slot === 'amulet')) {
+      const s = stats || {};
+      const strV = s.str || 0;
+      const dexV = s.dex || 0;
+      const intV = s.int || 0;
+      const maxV = Math.max(strV, dexV, intV);
+      if (maxV > 0) {
+        if (strV === maxV) attr = 'str';
+        else if (dexV === maxV) attr = 'dex';
+        else attr = 'int';
+      }
+    }
+    if (!attr) return null;
+    const req = {};
+    req[attr] = value;
+    return req;
+  }
+
   function calcValue(item) {
     const rMult = { common: 1, magic: 2.0, rare: 3.8, epic: 6.5, legendary: 12.0 }[item.rarity] || 1;
     const s = item.stats;
@@ -276,6 +390,7 @@
     const def = UNIQUES[uniqueId];
     if (!def) return null;
     const lv = Math.max(1, level || 1);
+    const stats = scaleUniqueStats(def.base, lv);
     const item = {
       id: makeItemId(),
       name: def.name,
@@ -284,9 +399,16 @@
       rarity: 'legendary',
       level: lv,
       temper: 0,
-      stats: scaleUniqueStats(def.base, lv),
+      stats,
       colorTint: def.colorTint.slice(),
       enchantElement: def.enchantElement,
+      visualVariant: resolveVisualVariant(def.slot, def.subtype, {
+        rarity: 'legendary',
+        level: lv,
+        uniqueId: def.uniqueId,
+        visualVariant: def.visualVariant
+      }),
+      statReq: computeStatReq(def.slot, def.subtype, lv, 'legendary', stats),
       uniqueId: def.uniqueId,
       uniqueDesc: def.uniqueDesc,
       value: 0,
@@ -403,6 +525,19 @@
       extraS.apply(stats, lv);
     }
 
+    // Epic & Legendary weapons always carry a thematic elemental trail
+    if (slot === 'weapon' && !enchantElement && (rarity === 'epic' || rarity === 'legendary')) {
+      enchantElement = pickThematicWeaponElement(subtype, lv, classId);
+    }
+
+    const visualVariant = resolveVisualVariant(slot, subtype, {
+      rarity,
+      level: lv,
+      classId,
+      visualVariant: opts.visualVariant
+    });
+    const statReq = computeStatReq(slot, subtype, lv, rarity, stats);
+
     const item = {
       id: makeItemId(),
       name: finalName,
@@ -414,6 +549,8 @@
       stats,
       colorTint,
       enchantElement,
+      visualVariant,
+      statReq,
       uniqueId: null,
       uniqueDesc: null,
       value: 0,
@@ -436,6 +573,8 @@
       stats: emptyStats(),
       colorTint: def.colorTint.slice(),
       enchantElement: null,
+      visualVariant: null,
+      statReq: null,
       uniqueId: null,
       uniqueDesc: def.desc,
       value: def.value,
@@ -716,14 +855,22 @@
     const lv = item.level || 1;
     const prevTemper = item.temper || 0;
     if (item.uniqueId && UNIQUES[item.uniqueId]) {
+      const def = UNIQUES[item.uniqueId];
       // Reroll slightly higher / fresh stats on unique while keeping identity
-      const fresh = scaleUniqueStats(UNIQUES[item.uniqueId].base, lv + 1);
+      const fresh = scaleUniqueStats(def.base, lv + 1);
       for (const k of Object.keys(fresh)) {
         if (fresh[k] > 0) fresh[k] = Math.round(fresh[k] * M.randRange(0.95, 1.18));
       }
       item.stats = fresh;
       item.temper = 0;
       for (let i = 0; i < prevTemper; i++) temperItem(item);
+      item.visualVariant = resolveVisualVariant(item.slot, item.subtype, {
+        rarity: item.rarity || 'legendary',
+        level: lv,
+        uniqueId: item.uniqueId,
+        visualVariant: def.visualVariant
+      });
+      item.statReq = computeStatReq(item.slot, item.subtype, lv, item.rarity || 'legendary', item.stats);
       item.value = calcValue(item);
       return item;
     }
@@ -733,6 +880,8 @@
     item.stats = rerolled.stats;
     item.colorTint = rerolled.colorTint;
     item.enchantElement = rerolled.enchantElement;
+    item.visualVariant = rerolled.visualVariant;
+    item.statReq = rerolled.statReq;
     item.temper = 0;
     for (let i = 0; i < prevTemper; i++) temperItem(item);
     item.value = calcValue(item);
@@ -814,6 +963,8 @@
   SOA.Items = {
     UNIQUES,
     CONSUMABLES,
+    resolveVisualVariant,
+    computeStatReq,
     generateItem,
     createUnique,
     createStarterGear,
