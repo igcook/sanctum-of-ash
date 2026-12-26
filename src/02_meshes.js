@@ -1169,25 +1169,32 @@
       return buildForgeHearth(false);
     },
 
-    // Mounded glowing coal/ember bed for inside forge firebox (ground/hearth floor y = 0)
+    // Mounded glowing coal/ember bed for inside forge firebox (strictly y >= 0.0, compact firebox footprint)
     forge_coals() {
       const g = new GeomBuilder();
+      // Compact low mound fitting cleanly inside forge_dome firebox above the front stone shelf (|x|<=0.46, |z|<=0.30, y=0..0.23)
       g.addLoft([
-        { y: 0.00, rx: 0.56, rz: 0.36, mod: (a) => 1.0 + Math.sin(a * 7) * 0.08 },
-        { y: 0.10, rx: 0.48, rz: 0.31, mod: (a) => 1.0 + Math.cos(a * 6 + 0.4) * 0.10 },
-        { y: 0.21, rx: 0.28, rz: 0.18, mod: (a) => 1.0 + Math.sin(a * 5) * 0.12 },
-        { y: 0.28, rx: 0.08, rz: 0.05 }
+        { y: 0.00, rx: 0.42, rz: 0.27, mod: (a) => 1.0 + Math.sin(a * 7) * 0.06 },
+        { y: 0.08, rx: 0.37, rz: 0.24, mod: (a) => 1.0 + Math.cos(a * 6 + 0.4) * 0.07 },
+        { y: 0.16, rx: 0.23, rz: 0.15, mod: (a) => 1.0 + Math.sin(a * 5) * 0.08 },
+        { y: 0.22, rx: 0.07, rz: 0.045 }
       ], 14, 1.0, { capBot: true, capTop: true });
-      // Jagged coal chunks piled across mound
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + 0.3;
-        const r = 0.12 + (i % 3) * 0.12;
+      // Jagged flat-bottomed coal chunks piled strictly inside mound footprint (all cy >= 0.085, flatBottom = true)
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.3;
+        const tier = i % 3;
+        const r = 0.09 + tier * 0.095;
+        const cy = 0.090 + (2 - tier) * 0.052;
         g.addFacetedRock(
           Math.cos(a) * r,
-          0.08 + (2 - (i % 3)) * 0.07,
-          Math.sin(a) * r * 0.65,
-          0.075 + (i % 2) * 0.025, 0.055, 0.065, 5, 4, 80 + i * 3.1
+          cy,
+          Math.sin(a) * r * 0.62,
+          0.058 + (i % 2) * 0.018, 0.042, 0.050, 5, 4, 80 + i * 3.1, true
         );
+      }
+      // Guarantee zero vertices dip below y = 0.0 (no drooping skirt onto dirt floor)
+      for (let k = 1; k < g.pos.length; k += 3) {
+        if (g.pos[k] < 0.0) g.pos[k] = 0.0;
       }
       return g.build();
     },
@@ -2156,62 +2163,85 @@
       return g.build();
     },
 
-    // D2R grazing brown cow (ground y = 0, facing +Z, lowered grazing head, Screenshot 2)
+    // D2R grazing brown cow (ground y = 0, facing +Z, sturdy anatomically jointed legs, fuller pastoral chest & dewlap)
     grazing_cow() {
       const g = new GeomBuilder();
-      // Deep barrel torso with subtle withers & rump along Z
+      // Fuller pastoral barrel chest with defined withers, deep brisket & rounded hindquarters along Z
       const body = g.vertCount();
       g.addLoft([
-        { y: -0.92, rx: 0.30, rz: 0.26, ox: 0, oz: 0.06 },
-        { y: -0.58, rx: 0.39, rz: 0.37, ox: 0, oz: 0.04 },
-        { y: -0.10, rx: 0.42, rz: 0.40, ox: 0, oz: -0.02 },
-        { y: 0.42,  rx: 0.38, rz: 0.38, ox: 0, oz: 0.02 },
-        { y: 0.82,  rx: 0.30, rz: 0.30, ox: 0, oz: 0.04 }
-      ], 14, 1.0, { capBot: true, capTop: true });
-      g.transformSince(body, 0, 1.08, 0.02, Math.PI * 0.5, 0, 0, 0.95, 1.0, 1.06);
+        { y: -0.94, rx: 0.33, rz: 0.30, ox: 0, oz: 0.05 }, // rounded rump
+        { y: -0.58, rx: 0.44, rz: 0.42, ox: 0, oz: 0.03, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 2) * 0.06 }, // full haunches
+        { y: -0.08, rx: 0.47, rz: 0.44, ox: 0, oz: -0.02 }, // deep pastoral barrel ribcage
+        { y: 0.44,  rx: 0.43, rz: 0.43, ox: 0, oz: 0.01, mod: (a) => 1.0 + Math.pow(Math.max(0, -Math.sin(a)), 2) * 0.07 }, // broad brisket & withers
+        { y: 0.84,  rx: 0.34, rz: 0.34, ox: 0, oz: 0.03 }  // muscular chest front
+      ], 16, 1.0, { capBot: true, capTop: true });
+      g.transformSince(body, 0, 1.06, 0.02, Math.PI * 0.5, 0, 0, 0.98, 1.0, 1.06);
+
+      // Hanging pastoral dewlap fold sweeping from brisket forward beneath lowered throat
+      g.addCurvedShell(6, 5, (u, v) => {
+        const s = (u - 0.5) * 2.0;
+        const w = (0.068 - v * 0.028) * (1.0 - Math.pow(Math.abs(s), 2.0) * 0.45);
+        const z = 0.54 + v * 0.54;
+        const y = 0.80 - v * 0.24 - Math.sin(v * Math.PI) * 0.13 + Math.abs(s) * 0.05;
+        return [s * w, y, z];
+      }, 0.048, 1.0, false);
 
       // Udder under hind belly
-      g.addSphere(0, 0.72, -0.44, 0.15, 0.11, 0.17, 8, 6);
+      g.addSphere(0, 0.69, -0.44, 0.16, 0.12, 0.18, 9, 6);
 
       // Lowered grazing neck & broad bovine head dipping gently toward grass (+Z)
       g.addTube([
-        [0, 1.12, 0.74, 0.24],
-        [0, 0.88, 1.04, 0.18],
-        [0, 0.62, 1.28, 0.145]
+        [0, 1.10, 0.72, 0.27],
+        [0, 0.88, 1.04, 0.20],
+        [0, 0.62, 1.28, 0.155]
       ], 10, true, true);
       const hd = g.vertCount();
       g.addLoft([
-        { y: -0.24, rx: 0.11, rz: 0.095 },
-        { y: -0.06, rx: 0.15, rz: 0.14 },
-        { y: 0.14,  rx: 0.17, rz: 0.145 },
-        { y: 0.24,  rx: 0.12, rz: 0.10 }
-      ], 10, 1, { capBot: true, capTop: true });
+        { y: -0.24, rx: 0.12, rz: 0.10 },
+        { y: -0.06, rx: 0.16, rz: 0.145 },
+        { y: 0.14,  rx: 0.18, rz: 0.155 },
+        { y: 0.24,  rx: 0.13, rz: 0.11 }
+      ], 12, 1, { capBot: true, capTop: true });
       g.transformSince(hd, 0, 0.50, 1.38, 2.28, 0, 0, 1, 1, 1);
       // Small outward-swept cow horns & drooping ears
       for (const s of [-1, 1]) {
-        g.addTube([[s * 0.12, 0.68, 1.28, 0.032], [s * 0.24, 0.74, 1.30, 0.022], [s * 0.28, 0.82, 1.34, 0.008]], 6, true, true);
-        g.addRotBox(s * 0.20, 0.62, 1.26, 0.14, 0.04, 0.08, 0.2, 0, -s * 0.45, 1);
+        g.addTube([[s * 0.12, 0.68, 1.28, 0.034], [s * 0.24, 0.74, 1.30, 0.024], [s * 0.28, 0.82, 1.34, 0.009]], 6, true, true);
+        g.addRotBox(s * 0.21, 0.62, 1.26, 0.15, 0.042, 0.085, 0.2, 0, -s * 0.45, 1);
       }
 
-      // 4 anatomically jointed slender legs with dark hooves firmly grounded at y = 0
-      const legCoords = [[-0.24, 0.58], [0.24, 0.58], [-0.23, -0.62], [0.23, -0.62]];
+      // 4 sturdy anatomically jointed bovine legs (upper shoulder/haunch, distinct knee/hock, cannon, fetlock & broad hooves at y=0)
+      const legCoords = [[-0.25, 0.56], [0.25, 0.56], [-0.24, -0.60], [0.24, -0.60]];
       for (const [lx, lz] of legCoords) {
         const isRear = lz < 0;
+        const kneeY = isRear ? 0.54 : 0.48;
+        const kneeZ = lz + (isRear ? -0.10 : 0.03);
+        const fetY = 0.13;
+        const fetZ = lz + (isRear ? -0.01 : 0.02);
+        const hoofZ = lz + (isRear ? 0.03 : 0.05);
         g.addTube([
-          [lx, 0.94, lz, isRear ? 0.125 : 0.105],
-          [lx, 0.52, lz + (isRear ? -0.05 : 0.02), 0.065],
-          [lx, 0.12, lz + (isRear ? 0.02 : 0.02), 0.048],
-          [lx, 0.00, lz + (isRear ? 0.03 : 0.03), 0.056]
-        ], 7, true, true);
+          [lx, 0.98, lz, isRear ? 0.172 : 0.148],                      // muscular upper haunch / shoulder
+          [lx, 0.74, lz + (isRear ? -0.04 : 0.01), isRear ? 0.132 : 0.115], // gaskin / forearm taper
+          [lx, kneeY, kneeZ, isRear ? 0.102 : 0.095],                  // sculpted hock / knee joint swell
+          [lx, 0.32, (kneeZ + fetZ) * 0.5, 0.076],                     // sturdy lower cannon bone
+          [lx, fetY, fetZ, 0.082],                                     // fetlock / pastern joint
+          [lx, 0.00, hoofZ, 0.094]                                     // broad grounded hoof
+        ], 9, true, true);
+        // Sculpted knee / hock joint cap & grounded beveled cloven hoof pad seated cleanly at y=0
+        g.addSphere(lx, kneeY, kneeZ + (isRear ? -0.02 : 0.02), 0.086, 0.072, 0.092, 8, 6);
+        g.addCylinder(lx, 0.045, hoofZ + 0.01, 0.096, 0.082, 0.090, 9, true);
       }
       // Curved tail with tuft
       g.addTube([
-        [0, 1.18, -0.84, 0.036],
-        [0.02, 0.90, -0.98, 0.026],
-        [0.04, 0.54, -0.98, 0.020],
-        [0.04, 0.42, -0.96, 0.044],
-        [0.04, 0.34, -0.95, 0.015]
+        [0, 1.18, -0.86, 0.040],
+        [0.02, 0.90, -1.00, 0.028],
+        [0.04, 0.54, -1.00, 0.022],
+        [0.04, 0.42, -0.98, 0.048],
+        [0.04, 0.34, -0.97, 0.016]
       ], 6, true, true);
+      // Ensure hooves sit strictly at y >= 0.0
+      for (let k = 1; k < g.pos.length; k += 3) {
+        if (g.pos[k] < 0.0) g.pos[k] = 0.0;
+      }
       return g.build();
     },
 
@@ -2220,7 +2250,8 @@
     // Total standing height ~1.92 units (head ~0.24, shoulders ~0.48)
     // ========================================================================
 
-    // Carved dark-fantasy human head: pivot neck base y=0, deep eye sockets, brow ridge, cheekbones, lips, chin
+    // Carved dark-fantasy human head: pivot neck base y=0, deep natural orbital eye sockets, overhanging brow ridge,
+    // cheekbones, nose bridge & subtle eyelid folds for authentic D2R campfire chiaroscuro (ZERO dark dot-eye spheres!)
     head_human() {
       const g = new GeomBuilder();
       const front = (a) => Math.max(0, Math.sin(a));
@@ -2232,7 +2263,7 @@
       };
       const eyePit = (a) => {
         const d = angOff(a);
-        return Math.exp(-Math.pow(Math.abs(d) - 0.36, 2) * 32.0);
+        return Math.exp(-Math.pow(Math.abs(d) - 0.35, 2) * 28.0);
       };
       // Sculpted neck with sternocleidomastoid tendons & slight throat hollow
       g.addLoft([
@@ -2241,43 +2272,51 @@
         { y: 0.072,  rx: 0.051, rz: 0.055, oz: 0.013 }
       ], 18, 1, { capBot: true });
 
-      // 28-seg x 12-ring carved anatomical face & cranium (NO smooth wooden egg!)
+      // 30-seg x 13-ring carved anatomical face & cranium with deep chiaroscuro orbital hollows (NO dot-eye spheres!)
       g.addLoft([
-        { y: 0.046, rx: 0.024, rz: 0.030, oz: 0.062 }, // pointed/squared chin
+        { y: 0.046, rx: 0.024, rz: 0.030, oz: 0.062 }, // sculpted chin
         { y: 0.064, rx: 0.052, rz: 0.064, oz: 0.042, mod: (a) => 1 + Math.pow(front(a), 3) * 0.14 + Math.pow(Math.abs(Math.cos(a)), 3) * 0.08 }, // crisp jaw angles
-        { y: 0.084, rx: 0.068, rz: 0.082, oz: 0.028, mod: (a) => 1 + Math.exp(-Math.pow(angOff(a), 2) * 26) * 0.09 }, // chin-to-jaw / lower lip contour
-        { y: 0.099, rx: 0.076, rz: 0.092, oz: 0.020, mod: (a) => 1 + Math.exp(-Math.pow(angOff(a), 2) * 24) * 0.11 }, // lower lip / mouth ridge
-        { y: 0.114, rx: 0.080, rz: 0.096, oz: 0.015, mod: (a) => 1 - Math.exp(-Math.pow(angOff(a), 2) * 40) * 0.04 + Math.abs(Math.cos(a)) * 0.05 }, // philtrum / cheek hollows
-        { y: 0.132, rx: 0.089, rz: 0.106, oz: 0.010, mod: (a) => 1 + Math.pow(Math.abs(Math.cos(a)), 2) * 0.08 - eyePit(a) * 0.08 }, // high sculpted zygomatic cheekbones
-        { y: 0.150, rx: 0.090, rz: 0.108, oz: 0.006, mod: (a) => 1 - eyePit(a) * 0.21 + Math.exp(-Math.pow(angOff(a), 2) * 45) * 0.05 }, // deeply recessed eye sockets!
-        { y: 0.168, rx: 0.092, rz: 0.112, oz: 0.005, mod: (a) => 1 + Math.pow(front(a), 3) * 0.11 - eyePit(a) * 0.07 }, // pronounced overhanging brow ridge casting real shadow!
-        { y: 0.186, rx: 0.090, rz: 0.111, oz: 0.001, mod: (a) => 1 + Math.pow(front(a), 4) * 0.04 }, // temple brow break
+        { y: 0.084, rx: 0.068, rz: 0.082, oz: 0.028, mod: (a) => 1 + Math.exp(-Math.pow(angOff(a), 2) * 26) * 0.09 }, // chin-to-jaw contour
+        { y: 0.099, rx: 0.076, rz: 0.092, oz: 0.020, mod: (a) => 1 + Math.exp(-Math.pow(angOff(a), 2) * 24) * 0.11 }, // lip plane
+        { y: 0.114, rx: 0.080, rz: 0.096, oz: 0.015, mod: (a) => 1 - Math.exp(-Math.pow(angOff(a), 2) * 40) * 0.04 + Math.abs(Math.cos(a)) * 0.055 }, // philtrum & sub-malar cheek hollows
+        { y: 0.132, rx: 0.091, rz: 0.108, oz: 0.011, mod: (a) => 1 + Math.pow(Math.abs(Math.cos(a)), 2) * 0.10 - eyePit(a) * 0.06 }, // prominent sculpted zygomatic cheekbone planes
+        { y: 0.144, rx: 0.090, rz: 0.108, oz: 0.007, mod: (a) => 1 - eyePit(a) * 0.24 + Math.exp(-Math.pow(angOff(a), 2) * 46) * 0.06 }, // lower orbital socket hollow
+        { y: 0.155, rx: 0.090, rz: 0.109, oz: 0.006, mod: (a) => 1 - eyePit(a) * 0.27 + Math.exp(-Math.pow(angOff(a), 2) * 46) * 0.07 }, // deep natural upper orbital eye socket shadow!
+        { y: 0.170, rx: 0.093, rz: 0.114, oz: 0.006, mod: (a) => 1 + Math.pow(front(a), 3) * 0.14 - eyePit(a) * 0.04 }, // realistic overhanging supraorbital brow ridge!
+        { y: 0.188, rx: 0.090, rz: 0.111, oz: 0.001, mod: (a) => 1 + Math.pow(front(a), 4) * 0.04 }, // temple brow break
         { y: 0.218, rx: 0.085, rz: 0.105, oz: -0.005 }, // forehead plane
         { y: 0.250, rx: 0.064, rz: 0.081, oz: -0.009 }, // upper cranium
         { y: 0.268, rx: 0.026, rz: 0.034, oz: -0.010 }  // crown
-      ], 28, 1, { capBot: true, capTop: true });
+      ], 30, 1, { capBot: true, capTop: true });
 
-      // Subtle sculpted eyeballs & overhanging upper eyelid fold nestled INSIDE sockets
+      // Subtle shaded overhanging upper eyelid folds, lower orbital contour, brow arches & angled ears (NO pinpoint eyeballs!)
       for (const s of [-1, 1]) {
-        g.addSphere(s * 0.032, 0.148, 0.091, 0.013, 0.011, 0.012, 8, 6);
+        // Subtle shaded upper eyelid fold nestled cleanly beneath the brow overhang
         g.addTube([
-          [s * 0.018, 0.154, 0.097, 0.0045],
-          [s * 0.033, 0.158, 0.101, 0.0045],
-          [s * 0.047, 0.153, 0.093, 0.0040]
-        ], 4, true, true);
-        // Sculpted curved brow arch ridge & realistic angled ear
-        g.addTube([
-          [s * 0.010, 0.168, 0.111, 0.0075],
-          [s * 0.034, 0.173, 0.112, 0.0070],
-          [s * 0.058, 0.167, 0.098, 0.0060]
+          [s * 0.016, 0.153, 0.093, 0.0042],
+          [s * 0.033, 0.157, 0.096, 0.0046],
+          [s * 0.049, 0.152, 0.088, 0.0038]
         ], 5, true, true);
+        // Subtle infraorbital lower eyelid / upper cheek rim catching warm campfire bounce light
+        g.addTube([
+          [s * 0.018, 0.140, 0.095, 0.0036],
+          [s * 0.034, 0.138, 0.098, 0.0038],
+          [s * 0.052, 0.141, 0.091, 0.0034]
+        ], 5, true, true);
+        // Sculpted overhanging curved brow ridge arch
+        g.addTube([
+          [s * 0.009, 0.168, 0.112, 0.0080],
+          [s * 0.034, 0.174, 0.113, 0.0074],
+          [s * 0.059, 0.167, 0.098, 0.0062]
+        ], 5, true, true);
+        // Realistic angled ear
         g.addRotBoxBevel(s * 0.092, 0.142, -0.009, 0.016, 0.044, 0.028, 0.005, -0.14, s * 0.22, -s * 0.08, 1);
       }
       // Defined straight sculpted nose bridge, tip & subtle nostril wings facing +Z
       g.addTube([
-        [0, 0.166, 0.104, 0.010],
-        [0, 0.142, 0.118, 0.011],
-        [0, 0.120, 0.126, 0.0105],
+        [0, 0.167, 0.105, 0.010],
+        [0, 0.143, 0.119, 0.011],
+        [0, 0.120, 0.127, 0.0105],
         [0, 0.114, 0.115, 0.009]
       ], 7, true, true);
       for (const s of [-1, 1]) g.addSphere(s * 0.010, 0.118, 0.116, 0.0075, 0.0065, 0.0085, 6, 4);
@@ -2731,7 +2770,7 @@
       return g.build();
     },
 
-    // Iconic D2R Sorceress silhouette: hugging chased Egyptian pectoral collar, contoured midriff & emerald tabard (Ref 1!)
+    // Iconic D2R Sorceress silhouette: open sweetheart emerald silk bodice exposing bare collarbones/shoulders & gold Egyptian pectoral collar!
     torso_mage() {
       const g = new GeomBuilder();
       const angOff = (a) => {
@@ -2740,66 +2779,48 @@
         while (d < -Math.PI) d += Math.PI * 2;
         return d;
       };
-      // Slender hourglass silhouette w/ bare contoured midriff & twin anatomical bust mounds
+      // Slender hourglass emerald bodice terminating in an OPEN sweetheart neckline at y ~ 0.30..0.325
+      // (strictly NO tall dark-green funnel, choker, or cap sleeves above y=0.33 so bare collarbones, shoulders & gold pectoral collar read clearly!)
       g.addLoft([
         { y: -0.05, rx: 0.156, rz: 0.112 },
-        { y: 0.05,  rx: 0.106, rz: 0.080 }, // crisp bare sculpted waist
-        { y: 0.14,  rx: 0.124, rz: 0.094 }, // slender lower ribcage
-        { y: 0.25,  rx: 0.164, rz: 0.126, mod: (a) => {
+        { y: 0.04,  rx: 0.106, rz: 0.080 }, // crisp contoured waist
+        { y: 0.13,  rx: 0.124, rz: 0.094 }, // slender lower ribcage
+        { y: 0.22,  rx: 0.158, rz: 0.122, mod: (a) => {
           const d = angOff(a);
           const twin = Math.exp(-Math.pow(Math.abs(d) - 0.42, 2) * 14.0) * 0.21;
-          const valley = Math.exp(-d * d * 42.0) * 0.055;
+          const valley = Math.exp(-d * d * 42.0) * 0.06;
           return 1.0 + twin - valley - Math.pow(Math.max(0, -Math.sin(a)), 4) * 0.04;
         }},
-        { y: 0.34,  rx: 0.174, rz: 0.112, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 2) * 0.04 },
-        { y: 0.39,  rx: 0.176, rz: 0.100 }, // graceful clavicle / shoulder slope
-        { y: 0.46,  rx: 0.070, rz: 0.066 }  // slender neck base
+        { y: 0.285, rx: 0.162, rz: 0.114, mod: (a) => {
+          const d = angOff(a);
+          const twin = Math.exp(-Math.pow(Math.abs(d) - 0.42, 2) * 15.0) * 0.15;
+          const valley = Math.exp(-d * d * 36.0) * 0.10;
+          return 1.0 + twin - valley;
+        }},
+        { y: 0.320, rx: 0.144, rz: 0.096, mod: (a) => {
+          const d = angOff(a);
+          // Graceful recessed center-front sweetheart dip so bare upper chest & gold pectoral collar shine unobstructed
+          return 1.0 - Math.exp(-d * d * 24.0) * 0.18;
+        }}
       ], 28, 1, { capBot: true, capTop: true });
 
-      // Crisscross emerald silk bodice trim bands & short hugging cap sleeves
+      // Crisp sculpted emerald silk sweetheart neckline trim & crisscross bodice accents (all strictly below y=0.328)
       for (const s of [-1, 1]) {
         g.addTube([
-          [s * 0.010, 0.185, 0.132, 0.011],
-          [s * 0.086, 0.246, 0.140, 0.011],
-          [s * 0.148, 0.332, 0.096, 0.010]
+          [0.0,      0.278, 0.112, 0.0085],
+          [s * 0.058, 0.312, 0.126, 0.0090],
+          [s * 0.124, 0.320, 0.086, 0.0085],
+          [s * 0.146, 0.312, 0.008, 0.0080],
+          [s * 0.118, 0.308, -0.078, 0.0080],
+          [0.0,      0.304, -0.096, 0.0080]
         ], 5, true, true);
-        g.addCurvedShell(4, 6, (u, v) => {
-          const a = (u - 0.5) * Math.PI * 0.92;
-          return [s * (0.170 + v * 0.048), 0.388 - v * 0.044, Math.sin(a) * (0.092 - v * 0.012)];
-        }, 0.012, 1, s < 0);
+        // Sculpted diagonal bodice seam rib accenting hourglass bust
+        g.addTube([
+          [s * 0.012, 0.175, 0.126, 0.009],
+          [s * 0.078, 0.236, 0.136, 0.009],
+          [s * 0.128, 0.298, 0.092, 0.008]
+        ], 5, true, true);
       }
-
-      // Hugging sculpted chased Egyptian-style pectoral collar curving across clavicles (envelops renderer fallback!)
-      g.addCurvedShell(10, 32, (u, v) => {
-        const a = u * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        // Dramatic sweeping front & slight back crescent dip hugging naturally onto shoulders/chest
-        const frontDip = Math.pow(Math.max(0, sa), 1.8) * 0.048;
-        const backDip = Math.pow(Math.max(0, -sa), 2.0) * 0.022;
-        const shSpread = Math.abs(ca) * 0.024;
-        const rx = 0.082 + v * (0.134 + shSpread);
-        const rz = 0.076 + v * (0.082 + frontDip * 0.45);
-        // 3 concentric tiered bead bands + 24 radiating chased sun ribs
-        const tierWave = Math.sin(v * Math.PI * 3) * 0.0045;
-        const rayRidge = Math.cos(a * 24) * 0.005 * (0.25 + v * 0.75);
-        const y = 0.500 - Math.pow(v, 0.80) * (0.118 + frontDip + backDip) + tierWave + rayRidge;
-        return [ca * rx, y, sa * rz];
-      }, 0.012, 1.0, false);
-      // 14 crisp faceted teardrop outer bezel pendants (zero degenerate sphere poles!)
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const drop = Math.pow(Math.max(0, sa), 1.8) * 0.048 + Math.pow(Math.max(0, -sa), 2.0) * 0.022;
-        const px = ca * (0.214 + Math.abs(ca) * 0.022);
-        const pz = sa * (0.156 + Math.pow(Math.max(0, sa), 1.8) * 0.022);
-        const py = 0.376 - drop;
-        g.addCylinder(px, py, pz, 0.005, 0.012, 0.026, 6, true);
-      }
-      // Snug beaded gold neck choker band
-      g.addCylinder(0, 0.506, 0, 0.084, 0.079, 0.044, 22, false);
-      const ck = g.vertCount();
-      g.addTorus(0, 0, 0, 0.082, 0.007, 20, 5);
-      g.transformSince(ck, 0, 0.526, 0, Math.PI * 0.5, 0, 0, 1, 0.94, 1);
 
       // Ornate scalloped waist belt w/ proud embossed octagonal gem medallion clasp
       g.addCylinder(0, 0.00, 0, 0.162, 0.138, 0.072, 24, false);
@@ -2928,6 +2949,365 @@
       return g.build();
     },
 
+    // Heavy layered Gothic full-plate cuirass: fluted chest plates, sternum keel, multi-lame gorget, fauld hoops & hip tassets
+    torso_plate_heavy() {
+      const g = new GeomBuilder();
+      g.addLoft([
+        { y: -0.04, rx: 0.152, rz: 0.112 },
+        { y: 0.04,  rx: 0.140, rz: 0.102 },
+        { y: 0.15,  rx: 0.182, rz: 0.130, mod: (a) => 1.0 + Math.cos(a * 12) * 0.030 },
+        { y: 0.25,  rx: 0.214, rz: 0.150, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 2) * 0.072 + Math.cos(a * 12) * 0.020 },
+        { y: 0.35,  rx: 0.238, rz: 0.162, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 3) * 0.110 - Math.pow(Math.max(0, -Math.sin(a)), 4) * 0.035 + Math.cos(a * 12) * 0.016 },
+        { y: 0.45,  rx: 0.218, rz: 0.130, mod: (a) => 1.0 + Math.pow(Math.max(0, -Math.sin(a)), 2) * 0.04 },
+        { y: 0.52,  rx: 0.110, rz: 0.098 }
+      ], 28, 1, { capBot: true, capTop: true });
+
+      g.addRotBoxBevel(0, 0.29, 0.172, 0.062, 0.38, 0.060, 0.014, -0.11, 0, 0, 1);
+      g.addRotBoxBevel(0, 0.375, 0.178, 0.300, 0.036, 0.032, 0.009, -0.06, 0, 0, 1);
+      for (const s of [-1, 1]) {
+        for (let r = 0; r < 4; r++) {
+          const ry = 0.20 + r * 0.058;
+          g.addTube([
+            [s * 0.024, ry - 0.022, 0.172 + (r === 3 ? 0.006 : 0), 0.011],
+            [s * 0.110, ry + 0.014, 0.160, 0.010],
+            [s * 0.186, ry + 0.048, 0.104, 0.008]
+          ], 5, true, true);
+        }
+        g.addTube([
+          [s * 0.010, 0.440, 0.128, 0.009],
+          [s * 0.120, 0.452, 0.128, 0.009],
+          [s * 0.205, 0.418, 0.072, 0.008]
+        ], 5, true, true);
+        for (let r = 0; r < 4; r++) {
+          g.addBoxBevel(s * (0.045 + r * 0.052), 0.446 - r * 0.006, 0.138 - r * 0.012, 0.011, 0.011, 0.010, 0.003, 1);
+        }
+        g.addTube([
+          [s * 0.110, 0.485, 0.095, 0.020],
+          [s * 0.175, 0.505, 0.008, 0.021],
+          [s * 0.150, 0.470, -0.090, 0.019]
+        ], 6, true, true);
+        g.addTube([
+          [s * 0.212, 0.435, 0.084, 0.014],
+          [s * 0.230, 0.360, 0.006, 0.015],
+          [s * 0.208, 0.298, -0.082, 0.013]
+        ], 5, true, true);
+      }
+      for (let i = 0; i < 4; i++) {
+        g.addCylinder(0, 0.060 + i * 0.042, 0.008, 0.152 + i * 0.015, 0.162 + i * 0.015, 0.030, 22, false);
+      }
+
+      // Tall upturned multi-lame Gothic gorget collar with rolled rim
+      g.addLoft([
+        { y: 0.455, rx: 0.202, rz: 0.142 },
+        { y: 0.510, rx: 0.140, rz: 0.118 },
+        { y: 0.560, rx: 0.118, rz: 0.108, mod: (a) => 1.0 + Math.max(0, -Math.sin(a)) * 0.10 + Math.pow(Math.max(0, Math.sin(a)), 6) * 0.07 },
+        { y: 0.598, rx: 0.110, rz: 0.102, mod: (a) => 1.0 + Math.max(0, -Math.sin(a)) * 0.08 }
+      ], 22, 1);
+      g.addCylinder(0, 0.532, 0, 0.132, 0.124, 0.026, 22, false);
+      g.addCylinder(0, 0.572, 0, 0.120, 0.113, 0.024, 22, false);
+      const gr = g.vertCount();
+      g.addTorus(0, 0, 0, 0.110, 0.011, 20, 5);
+      g.transformSince(gr, 0, 0.596, 0, Math.PI * 0.5, 0, 0, 1, 0.94, 1);
+
+      // Heavy waist belt + buckle, 4 overlapping fauld hoops, front groin guard & 4-lame articulated hip tassets
+      g.addCylinder(0, 0.00, 0, 0.166, 0.158, 0.062, 22, false);
+      g.addBoxBevel(0, 0.00, 0.128, 0.096, 0.076, 0.036, 0.010, 1);
+      g.addBoxBevel(0, 0.00, 0.148, 0.052, 0.040, 0.014, 0.005, 1);
+      for (let i = 0; i < 4; i++) {
+        g.addCylinder(0, -0.046 - i * 0.040, 0, 0.168 + i * 0.012, 0.160 + i * 0.010, 0.040, 22, false);
+      }
+      g.addCurvedShell(6, 6, (u, v) => {
+        const s = (u - 0.5) * 2;
+        return [s * (0.100 - v * 0.038), -0.02 - v * 0.26, 0.130 + Math.cos(s * 1.2) * 0.026 + v * 0.030];
+      }, 0.016, 1, true);
+      for (const s of [-1, 1]) {
+        for (const zs of [-0.046, 0.046]) {
+          g.addRotBoxBevel(s * 0.168, -0.036, zs, 0.022, 0.080, 0.032, 0.004, 0, 0, s * 0.14, 1);
+        }
+        for (let l = 0; l < 4; l++) {
+          const yTop = -0.058 - l * 0.062;
+          const rBase = 0.168 + l * 0.015;
+          g.addCurvedShell(3, 6, (u, v) => {
+            const z = (u - 0.5) * (0.178 - l * 0.011);
+            const bow = Math.cos((u - 0.5) * 2.2) * 0.026;
+            return [s * (rBase + bow + v * 0.020), yTop - v * 0.068, z + 0.010];
+          }, 0.014, 1, s < 0);
+        }
+      }
+      return g.build();
+    },
+
+    // Fitted chainmail hauberk: mail torso, scalloped split skirt, coif collar, diagonal leather baldric & buckle
+    torso_chainmail() {
+      const g = new GeomBuilder();
+      g.addLoft([
+        { y: -0.06, rx: 0.150, rz: 0.110 },
+        { y: 0.04,  rx: 0.138, rz: 0.101, mod: (a) => 1.0 + Math.cos(a * 22) * 0.014 },
+        { y: 0.16,  rx: 0.176, rz: 0.126, mod: (a) => 1.0 + Math.cos(a * 22) * 0.016 },
+        { y: 0.26,  rx: 0.202, rz: 0.143, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 2) * 0.055 + Math.cos(a * 22) * 0.014 },
+        { y: 0.36,  rx: 0.220, rz: 0.150, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 3) * 0.075 + Math.cos(a * 22) * 0.012 },
+        { y: 0.46,  rx: 0.196, rz: 0.118 },
+        { y: 0.52,  rx: 0.104, rz: 0.094 }
+      ], 30, 1, { capBot: true, capTop: true });
+      for (let i = 0; i < 3; i++) {
+        g.addCylinder(0, 0.14 + i * 0.085, 0.004, 0.184 + i * 0.016, 0.176 + i * 0.016, 0.020, 26, false);
+      }
+      g.addLoft([
+        { y: 0.460, rx: 0.128, rz: 0.112 },
+        { y: 0.505, rx: 0.112, rz: 0.104 },
+        { y: 0.542, rx: 0.104, rz: 0.098 }
+      ], 20, 1);
+      const coif = g.vertCount();
+      g.addTorus(0, 0, 0, 0.104, 0.012, 20, 5);
+      g.transformSince(coif, 0, 0.540, 0, Math.PI * 0.5, 0, 0, 1, 0.95, 1);
+
+      // Diagonal stitched leather baldric wrapping front & back with beveled brass chest buckle
+      g.addTube([
+        [0.150, 0.475,  0.098, 0.026],
+        [0.075, 0.350,  0.152, 0.026],
+        [-0.014, 0.215,  0.156, 0.026],
+        [-0.096, 0.085,  0.132, 0.025],
+        [-0.148, 0.005,  0.090, 0.024],
+        [-0.154, 0.025, -0.056, 0.024],
+        [-0.080, 0.145, -0.128, 0.025],
+        [0.022,  0.285, -0.146, 0.025],
+        [0.120,  0.420, -0.122, 0.025],
+        [0.150, 0.475,  0.098, 0.026]
+      ], 6, false, false);
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        g.addBoxBevel(0.122 - t * 0.212, 0.392 - t * 0.262, 0.166 - Math.sin(t * Math.PI) * 0.010, 0.010, 0.010, 0.010, 0.003, 1);
+      }
+      g.addRotBoxBevel(0.030, 0.278, 0.168, 0.072, 0.058, 0.028, 0.008, 0, 0, 0.86, 1);
+      g.addRotBoxBevel(0.030, 0.278, 0.184, 0.038, 0.026, 0.010, 0.004, 0, 0, 0.86, 1);
+      const dring = g.vertCount();
+      g.addTorus(0, 0, 0, 0.026, 0.007, 12, 5);
+      g.transformSince(dring, -0.048, 0.330, 0.172, 0.15, -0.30, 0.86, 1, 1, 1);
+
+      // Heavy studded leather waist belt + iron buckle + side straps
+      g.addCylinder(0, 0.00, 0, 0.162, 0.155, 0.068, 22, false);
+      g.addBoxBevel(0, 0.00, 0.124, 0.084, 0.068, 0.032, 0.009, 1);
+      g.addBoxBevel(0, 0.00, 0.142, 0.046, 0.034, 0.012, 0.004, 1);
+      for (const s of [-1, 1]) {
+        g.addRotBoxBevel(s * 0.164, -0.055, 0.030, 0.020, 0.085, 0.034, 0.004, 0, 0, s * 0.12, 1);
+        g.addBoxBevel(s * 0.130, 0.00, 0.108, 0.014, 0.014, 0.014, 0.003, 1);
+      }
+
+      // Scalloped split mail hauberk skirt (y=-0.28..0.00)
+      for (const s of [-1, 1]) {
+        g.addCurvedShell(7, 6, (u, v) => {
+          const x = s * (0.030 + u * 0.128) - s * 0.004;
+          const scallop = Math.abs(Math.sin(u * Math.PI * 3.0 + (s > 0 ? 0.4 : 0))) * 0.045 * v;
+          const fold = Math.sin(u * Math.PI * 4.0) * 0.010 * v;
+          return [x, -0.015 - v * 0.235 + scallop, 0.112 * Math.cos(u * 1.05) + v * 0.040 + fold];
+        }, 0.014, 1, s > 0);
+        g.addCurvedShell(7, 6, (u, v) => {
+          const x = s * (0.026 + u * 0.132);
+          const scallop = Math.abs(Math.sin(u * Math.PI * 3.0 + (s > 0 ? 1.2 : 0.7))) * 0.045 * v;
+          const fold = Math.sin(u * Math.PI * 4.0 + 0.5) * 0.010 * v;
+          return [x, -0.015 - v * 0.250 + scallop, -0.104 * Math.cos(u * 1.05) - v * 0.048 + fold];
+        }, 0.014, 1, s < 0);
+        g.addCurvedShell(6, 5, (u, v) => {
+          const z = (u - 0.5) * 0.185;
+          const scallop = Math.abs(Math.sin(u * Math.PI * 2.0)) * 0.035 * v;
+          return [s * (0.158 + v * 0.032 + Math.cos((u - 0.5) * 2.2) * 0.010), -0.015 - v * 0.205 + scallop, z];
+        }, 0.013, 1, s < 0);
+      }
+      return g.build();
+    },
+
+    // Quilted ranger brigandine doublet: quilted ribs, asymmetrical shoulder guard/strap, quiver harness, utility belt & V-split tails
+    torso_leather_ranger() {
+      const g = new GeomBuilder();
+      g.addLoft([
+        { y: -0.03, rx: 0.146, rz: 0.107 },
+        { y: 0.05,  rx: 0.135, rz: 0.099 },
+        { y: 0.18,  rx: 0.172, rz: 0.123, mod: (a) => 1.0 + Math.cos(a * 14) * 0.022 },
+        { y: 0.32,  rx: 0.206, rz: 0.141, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 3) * 0.064 + Math.cos(a * 14) * 0.014 },
+        { y: 0.44,  rx: 0.202, rz: 0.126, mod: (a) => 1.0 + Math.pow(Math.max(0, -Math.sin(a)), 2) * 0.03 },
+        { y: 0.52,  rx: 0.100, rz: 0.090 }
+      ], 26, 1, { capBot: true, capTop: true });
+
+      for (const s of [-1, 1]) {
+        for (const fx of [0.045, 0.105, 0.162]) {
+          g.addTube([
+            [s * fx, 0.435, 0.108 - fx * 0.18, 0.0085],
+            [s * fx * 1.04, 0.290, 0.142 - fx * 0.22, 0.0085],
+            [s * fx * 0.96, 0.140, 0.128 - fx * 0.20, 0.008],
+            [s * fx * 0.88, 0.020, 0.104 - fx * 0.16, 0.0075]
+          ], 4, true, true);
+          g.addTube([
+            [s * fx, 0.420, -0.102 + fx * 0.16, 0.008],
+            [s * fx * 1.02, 0.270, -0.132 + fx * 0.20, 0.008],
+            [s * fx * 0.94, 0.120, -0.116 + fx * 0.18, 0.0075]
+          ], 4, true, true);
+        }
+      }
+      // Reinforced horizontal brigandine lamellar chest panel
+      g.addCurvedShell(6, 10, (u, v) => {
+        const s = (u - 0.5) * 2;
+        const y = 0.455 - v * 0.165 - Math.abs(s) * 0.018;
+        const z = 0.118 + Math.cos(s * 1.25) * 0.034 - Math.abs(s) * 0.030 + Math.sin(v * Math.PI * 4.0) * 0.004;
+        return [s * 0.170, y, z];
+      }, 0.014, 1, true);
+      for (let l = 0; l < 3; l++) {
+        const yL = 0.408 - l * 0.052;
+        g.addTube([
+          [-0.155, yL - 0.008, 0.104, 0.007],
+          [-0.070, yL + 0.004, 0.150, 0.007],
+          [0.0,    yL + 0.008, 0.158, 0.007],
+          [0.070,  yL + 0.004, 0.150, 0.007],
+          [0.155,  yL - 0.008, 0.104, 0.007]
+        ], 4, true, true);
+      }
+      // Asymmetrical reinforced leather shoulder guard arching cleanly over the left deltoid (-X)
+      g.addCurvedShell(5, 8, (u, v) => {
+        const z = (u - 0.5) * 0.21;
+        const bow = Math.cos((u - 0.5) * 2.2) * 0.025;
+        return [-0.155 - v * 0.095 - bow, 0.495 - v * 0.115 + bow * 0.35, z];
+      }, 0.016, 1, true);
+      g.addTube([
+        [-0.098, 0.495, 0.082, 0.016],
+        [-0.168, 0.512, 0.006, 0.017],
+        [-0.148, 0.468, -0.082, 0.016]
+      ], 6, true, true);
+      g.addTube([
+        [0.130, 0.480, 0.072, 0.013],
+        [0.185, 0.495, 0.000, 0.014],
+        [0.165, 0.455, -0.075, 0.013]
+      ], 6, true, true);
+
+      // Diagonal quiver harness strap wrapping chest & back with brass D-ring
+      g.addTube([
+        [-0.150, 0.480,  0.096, 0.023],
+        [-0.072, 0.355,  0.150, 0.023],
+        [0.018,  0.220,  0.154, 0.023],
+        [0.098,  0.090,  0.130, 0.022],
+        [0.146,  0.010,  0.088, 0.021],
+        [0.152,  0.030, -0.056, 0.021],
+        [0.082,  0.150, -0.126, 0.022],
+        [-0.020, 0.290, -0.142, 0.022],
+        [-0.118, 0.425, -0.122, 0.022],
+        [-0.150, 0.480,  0.096, 0.023]
+      ], 6, false, false);
+      const dring = g.vertCount();
+      g.addTorus(0, 0, 0, 0.030, 0.008, 12, 5);
+      g.transformSince(dring, 0.052, 0.155, 0.168, 0.20, -0.35, -0.85, 1, 1, 1);
+
+      // Buckled utility belt with contoured hip pouches
+      g.addCylinder(0, 0.00, 0, 0.160, 0.153, 0.070, 22, false);
+      g.addBoxBevel(0, 0.00, 0.122, 0.076, 0.062, 0.030, 0.009, 1);
+      g.addBoxBevel(0, 0.00, 0.138, 0.042, 0.032, 0.012, 0.004, 1);
+      for (const s of [-1, 1]) {
+        g.addBoxBevel(s * 0.163, -0.027, 0.040, 0.064, 0.094, 0.088, 0.018, 1);
+        g.addRotBoxBevel(s * 0.173, 0.004, 0.040, 0.056, 0.040, 0.090, 0.012, 0, 0, -s * 0.20, 1);
+        g.addBoxBevel(s * 0.196, -0.020, 0.040, 0.012, 0.034, 0.018, 0.004, 1);
+      }
+
+      // Angled V-split leather ranger tunic tails
+      for (const s of [-1, 1]) {
+        g.addCurvedShell(7, 6, (u, v) => {
+          const x = s * (0.024 + u * (0.140 + v * 0.040));
+          const len = 0.19 + Math.sin(u * Math.PI * 0.85) * 0.110 + (s < 0 ? 0.012 : 0);
+          const fold = Math.sin(u * Math.PI * 2.5) * 0.014 * v;
+          return [x, -0.012 - v * len, 0.120 * Math.cos(u * 1.15) + v * 0.044 + fold];
+        }, 0.015, 1, s > 0);
+        g.addCurvedShell(7, 6, (u, v) => {
+          const x = s * (0.016 + u * (0.144 + v * 0.036));
+          const len = 0.21 + (1 - u * 0.65) * 0.120;
+          const fold = Math.sin(u * Math.PI * 3.0) * 0.016 * v;
+          return [x, -0.012 - v * len, -0.110 * Math.cos(u * 1.05) - v * 0.058 + fold];
+        }, 0.014, 1, s < 0);
+      }
+      return g.build();
+    },
+
+    // Layered runic arcane mantle: pleated shoulder drape, high arcana collar, sculpted gold filigree clasp, runic stole & split robe panels
+    torso_robe_arcane() {
+      const g = new GeomBuilder();
+      g.addLoft([
+        { y: -0.05, rx: 0.152, rz: 0.114 },
+        { y: 0.04,  rx: 0.138, rz: 0.102 },
+        { y: 0.18,  rx: 0.176, rz: 0.127, mod: (a) => 1.0 + Math.cos(a * 10) * 0.018 },
+        { y: 0.32,  rx: 0.206, rz: 0.143, mod: (a) => 1.0 + Math.pow(Math.max(0, Math.sin(a)), 3) * 0.066 },
+        { y: 0.45,  rx: 0.198, rz: 0.122 },
+        { y: 0.52,  rx: 0.100, rz: 0.090 }
+      ], 26, 1, { capBot: true, capTop: true });
+
+      g.addLoft([
+        { y: 0.225, rx: 0.272, rz: 0.196, mod: (a) => 1.0 + Math.sin(a * 12 + 0.3) * 0.065 + Math.cos(a * 6) * 0.026 - Math.pow(Math.max(0, Math.sin(a)), 3) * 0.10 },
+        { y: 0.335, rx: 0.250, rz: 0.178, mod: (a) => 1.0 + Math.sin(a * 12) * 0.052 - Math.pow(Math.max(0, Math.sin(a)), 3) * 0.06 },
+        { y: 0.440, rx: 0.212, rz: 0.150, mod: (a) => 1.0 + Math.cos(a * 10) * 0.034 },
+        { y: 0.520, rx: 0.140, rz: 0.120 }
+      ], 28, 1);
+      g.addLoft([
+        { y: 0.500, rx: 0.132, rz: 0.116 },
+        { y: 0.575, rx: 0.124, rz: 0.112, mod: (a) => 1.0 + Math.max(0, -Math.sin(a)) * 0.22 - Math.pow(Math.max(0, Math.sin(a)), 4) * 0.10 },
+        { y: 0.632, rx: 0.116, rz: 0.106, mod: (a) => 1.0 + Math.max(0, -Math.sin(a)) * 0.16 - Math.pow(Math.max(0, Math.sin(a)), 4) * 0.12 + Math.cos(a * 8) * 0.02 }
+      ], 22, 1);
+      const collarRim = g.vertCount();
+      g.addTorus(0, 0, 0, 0.116, 0.010, 22, 5);
+      g.transformSince(collarRim, 0, 0.628, -0.004, Math.PI * 0.5, 0, 0, 1, 0.92, 1);
+
+      // Sculpted gold filigree chest clasp & side filigree scrolls
+      g.addBoxBevel(0, 0.415, 0.158, 0.074, 0.070, 0.030, 0.010, 1);
+      const claspRing = g.vertCount();
+      g.addTorus(0, 0, 0, 0.027, 0.007, 12, 5);
+      g.transformSince(claspRing, 0, 0.415, 0.178, 0.12, 0, 0, 1, 1, 1);
+      g.addBoxBevel(0, 0.415, 0.180, 0.020, 0.020, 0.014, 0.004, 1);
+      for (const s of [-1, 1]) {
+        g.addTube([
+          [s * 0.030, 0.430, 0.150, 0.006],
+          [s * 0.075, 0.442, 0.120, 0.005],
+          [s * 0.118, 0.438, 0.080, 0.004]
+        ], 4, true, true);
+      }
+
+      // Embossed vertical runic stole panel + raised diamond rune studs
+      g.addCurvedShell(9, 6, (u, v) => {
+        const s = (u - 0.5) * 2;
+        const w = 0.052 + v * 0.026;
+        const z = 0.152 + Math.cos(s * 1.3) * 0.014 + v * 0.030 + Math.sin(v * 6.0) * 0.006;
+        return [s * w, 0.385 - v * 0.62, z];
+      }, 0.014, 1, true);
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const ry = 0.35 - t * 0.50;
+        const rz2 = 0.168 + t * 0.028;
+        g.addRotBoxBevel(0, ry, rz2, 0.020, 0.020, 0.012, 0.003, 0, 0, Math.PI * 0.25, 1);
+        g.addBoxBevel((i % 2 ? 1 : -1) * 0.030, ry - 0.018, rz2 - 0.004, 0.009, 0.009, 0.008, 0.002, 1);
+      }
+
+      // Cinched ornate waist sash + medallion
+      g.addCylinder(0, 0.015, 0, 0.166, 0.158, 0.074, 22, false);
+      g.addBoxBevel(0, 0.015, 0.128, 0.082, 0.064, 0.032, 0.010, 1);
+      const sashGem = g.vertCount();
+      g.addCylinder(0, 0, 0, 0.026, 0.021, 0.018, 8, true);
+      g.transformSince(sashGem, 0, 0.015, 0.150, Math.PI * 0.5, 0, 0, 1, 1, 1);
+
+      // Split pleated arcane lower robe panels
+      for (const s of [-1, 1]) {
+        g.addCurvedShell(8, 7, (u, v) => {
+          const x = s * (0.022 + u * (0.150 + v * 0.055));
+          const len = 0.34 + Math.sin(u * Math.PI * 0.9) * 0.075;
+          const pleat = Math.sin(u * Math.PI * 4.5) * 0.016 * v;
+          return [x, -0.015 - v * len, 0.116 * Math.cos(u * 1.12) + v * 0.066 + pleat];
+        }, 0.015, 1, s > 0);
+        g.addCurvedShell(8, 7, (u, v) => {
+          const x = s * (0.018 + u * (0.156 + v * 0.058));
+          const len = 0.36 + (1 - u * 0.55) * 0.055;
+          const pleat = Math.sin(u * Math.PI * 4.5 + 0.6) * 0.016 * v;
+          return [x, -0.015 - v * len, -0.108 * Math.cos(u * 1.08) - v * 0.072 + pleat];
+        }, 0.015, 1, s < 0);
+        g.addCurvedShell(6, 5, (u, v) => {
+          const z = (u - 0.5) * 0.190;
+          const pleat = Math.sin(u * Math.PI * 3.0) * 0.012 * v;
+          return [s * (0.160 + v * 0.040 + Math.cos((u - 0.5) * 2.2) * 0.012), -0.015 - v * 0.300, z + pleat];
+        }, 0.013, 1, s < 0);
+      }
+      return g.build();
+    },
+
     // --- Articulated 2-Segment Hero Limbs (exact joint pivots!) ---
 
     // Pivot at shoulder y=0, extends DOWN to y=-0.31, radius ~0.068 -> 0.055
@@ -3001,19 +3381,21 @@
       return g.build();
     },
 
-    // Clean realistic fallback single-segment limb (y=0..-1.0) for enemies/NPCs
+    // Clean realistic articulated single-segment limb (exact joint pivot y=0, extends DOWN to y=-1.0) for enemies/NPCs
     limb() {
       const g = new GeomBuilder();
       g.addLoft([
-        { y: -1.00, rx: 0.060, rz: 0.074 },
-        { y: -0.84, rx: 0.054, rz: 0.058 },
-        { y: -0.60, rx: 0.062, rz: 0.070, oz: -0.008 },
-        { y: -0.45, rx: 0.066, rz: 0.068 },
-        { y: -0.22, rx: 0.082, rz: 0.086 },
-        { y: 0.00,  rx: 0.086, rz: 0.088 },
-        { y: 0.045, rx: 0.046, rz: 0.048 }
-      ], 14, 1, { capBot: true, capTop: true });
-      g.addBoxBevel(0, -0.45, 0.056, 0.088, 0.098, 0.052, 0.012, 1);
+        { y: -1.00, rx: 0.058, rz: 0.072 },
+        { y: -0.86, rx: 0.052, rz: 0.056 },
+        { y: -0.62, rx: 0.064, rz: 0.072, oz: -0.008 },
+        { y: -0.49, rx: 0.058, rz: 0.060 }, // crisp lower joint pinch
+        { y: -0.44, rx: 0.068, rz: 0.070 }, // defined elbow/knee joint swell
+        { y: -0.39, rx: 0.062, rz: 0.064 }, // crisp upper joint pinch
+        { y: -0.20, rx: 0.084, rz: 0.088 },
+        { y: 0.00,  rx: 0.086, rz: 0.088 }, // exact joint pivot
+        { y: 0.048, rx: 0.048, rz: 0.050 }
+      ], 16, 1, { capBot: true, capTop: true });
+      g.addRotBoxBevel(0, -0.44, 0.058, 0.088, 0.096, 0.050, 0.014, 0.10, 0, 0, 1);
       g.addBoxBevel(0, -0.96, 0.054, 0.092, 0.080, 0.185, 0.014, 1);
       return g.build();
     },
@@ -3078,28 +3460,50 @@
 
     // --- Refined Dark-Fantasy Helms (sized cleanly for head_human: neck y=0, skull y=0.05..0.27) ---
 
-    // Delicate ornate jeweled Sorceress diadem/circlet resting cleanly on brow (Screenshot 1)
+    // Delicate ornate jeweled Sorceress diadem/circlet wrapping brow cleanly outside head_human & hairline with faceted jewel
     helm_circlet() {
       const g = new GeomBuilder();
-      // Curved gold brow band wrapping head cleanly slightly outside skull
       const pts = [];
-      for (let i = 0; i <= 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
+      for (let i = 0; i <= 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
         const peak = Math.pow(Math.max(0, Math.sin(a)), 6);
         pts.push([
-          Math.cos(a) * 0.098,
-          0.194 - peak * 0.018,
-          Math.sin(a) * 0.118 + 0.004,
-          0.0075 + peak * 0.003
+          Math.cos(a) * 0.106,
+          0.196 - peak * 0.016,
+          Math.sin(a) * 0.127 + 0.002,
+          0.0068 + peak * 0.0022
         ]);
       }
       g.addTube(pts, 6, false, false);
-      // Central peaked diadem crest & bezel teardrop gem facing +Z
-      g.addRotBoxBevel(0, 0.205, 0.118, 0.034, 0.044, 0.016, 0.005, -0.18, 0, 0, 1);
-      g.addSphere(0, 0.198, 0.128, 0.011, 0.016, 0.009, 6, 5);
+      // Curved filigree side wings flanking the central crest
       for (const s of [-1, 1]) {
-        g.addRotBoxBevel(s * 0.038, 0.204, 0.106, 0.042, 0.014, 0.010, 0.003, 0, -s * 0.35, -s * 0.25, 1);
+        g.addTube([
+          [s * 0.016, 0.194, 0.128, 0.0055],
+          [s * 0.048, 0.206, 0.112, 0.0042],
+          [s * 0.082, 0.208, 0.072, 0.0032],
+          [s * 0.102, 0.200, 0.028, 0.0022]
+        ], 5, true, true);
+        g.addTube([
+          [s * 0.030, 0.186, 0.118, 0.0038],
+          [s * 0.066, 0.188, 0.086, 0.0028],
+          [s * 0.094, 0.182, 0.046, 0.0018]
+        ], 4, true, true);
+        g.addBoxBevel(s * 0.050, 0.204, 0.110, 0.011, 0.011, 0.010, 0.003, 1);
+        g.addBoxBevel(s * 0.082, 0.206, 0.070, 0.009, 0.009, 0.008, 0.002, 1);
       }
+      // Peaked central diadem crest & bezel collar
+      g.addTube([
+        [-0.034, 0.188, 0.122, 0.0048],
+        [-0.016, 0.208, 0.130, 0.0050],
+        [0.0,    0.216, 0.133, 0.0052],
+        [0.016,  0.208, 0.130, 0.0050],
+        [0.034,  0.188, 0.122, 0.0048]
+      ], 5, true, true);
+      g.addTorus(0, 0.198, 0.131, 0.0155, 0.0038, 8, 4);
+      // Hard-faceted central jewel catching crisp specular highlights
+      const jewelIdx = g.idx.length;
+      g.addSphere(0, 0.198, 0.133, 0.0135, 0.019, 0.0085, 4, 4);
+      g.flattenSince(jewelIdx, 1.0);
       return g.build();
     },
 
@@ -3121,40 +3525,150 @@
       return g.build();
     },
 
-    // Menacing realistic dark-fantasy warhelm with proportional swept-back curved horns
-    helm_horned() {
+    // Fluted Gothic knight greathelm: reinforced crown, front-to-back crest ridge, recessed T-visor, vent ribs & flared neck rim
+    helm_greathelm() {
       const g = new GeomBuilder();
       g.addLoft([
-        { y: 0.055, rx: 0.098, rz: 0.118, oz: 0.004 },
-        { y: 0.140, rx: 0.108, rz: 0.126, oz: 0.000 },
-        { y: 0.220, rx: 0.102, rz: 0.120, oz: -0.006 },
-        { y: 0.285, rx: 0.034, rz: 0.040, oz: -0.010 }
-      ], 18, 1, { capTop: true });
-      // Nasal guard bar & brow band
-      g.addBoxBevel(0, 0.158, 0.118, 0.168, 0.026, 0.034, 0.006, 1);
-      g.addBoxBevel(0, 0.116, 0.128, 0.022, 0.088, 0.022, 0.005, 1);
-      // Sleek proportional swept-back curved war horns (NOT giant goofy handlebars!)
+        { y: 0.035, rx: 0.122, rz: 0.148, oz: 0.004, mod: (a) => 1.0 + Math.cos(a * 12) * 0.012 },
+        { y: 0.085, rx: 0.116, rz: 0.142, oz: 0.004, mod: (a) => 1.0 + Math.cos(a * 12) * 0.016 },
+        { y: 0.150, rx: 0.118, rz: 0.144, oz: 0.002, mod: (a) => 1.0 + Math.cos(a * 12) * 0.018 },
+        { y: 0.215, rx: 0.114, rz: 0.140, oz: -0.002, mod: (a) => 1.0 + Math.cos(a * 12) * 0.014 },
+        { y: 0.262, rx: 0.094, rz: 0.118, oz: -0.006 },
+        { y: 0.288, rx: 0.052, rz: 0.072, oz: -0.008 }
+      ], 24, 1, { capTop: true });
+      const rim = g.vertCount();
+      g.addTorus(0, 0, 0, 0.124, 0.012, 24, 5);
+      g.transformSince(rim, 0, 0.048, 0.004, Math.PI * 0.5, 0, 0, 1, 1.08, 1);
+      // Prominent beveled vertical crest ridge running front-to-back
+      g.addRotBoxBevel(0, 0.278, 0.058, 0.026, 0.050, 0.150, 0.008, 0.10, 0, 0, 1);
+      g.addRotBoxBevel(0, 0.274, -0.062, 0.026, 0.044, 0.140, 0.008, -0.10, 0, 0, 1);
+      g.addRotBoxBevel(0, 0.290, -0.004, 0.020, 0.030, 0.070, 0.006, 0, 0, 0, 1);
+      // Sharply framed recessed T-visor face plate & breathing vent ribs
+      g.addRotBoxBevel(0, 0.178, 0.146, 0.190, 0.034, 0.026, 0.007, -0.06, 0, 0, 1);
+      g.addRotBoxBevel(0, 0.162, 0.150, 0.150, 0.012, 0.020, 0.004, -0.06, 0, 0, 1);
       for (const s of [-1, 1]) {
-        g.addTube([
-          [s * 0.096, 0.195, 0.018, 0.032],
-          [s * 0.156, 0.232, -0.008, 0.024],
-          [s * 0.194, 0.296, -0.038, 0.016],
-          [s * 0.172, 0.362, -0.054, 0.007]
-        ], 9, true, true);
+        g.addRotBoxBevel(s * 0.082, 0.128, 0.138, 0.052, 0.096, 0.030, 0.007, 0.04, s * 0.30, -s * 0.06, 1);
+        g.addRotBoxBevel(s * 0.098, 0.160, 0.122, 0.030, 0.062, 0.026, 0.006, 0.02, s * 0.45, 0, 1);
+        for (let r = 0; r < 3; r++) {
+          g.addRotBoxBevel(s * (0.042 + r * 0.020), 0.062 + (r % 2) * 0.014, 0.126 - r * 0.006, 0.012, 0.034, 0.014, 0.003, 0.30, s * 0.35, s * 0.35, 1);
+        }
+        g.addRotBoxBevel(s * 0.108, 0.095, 0.098, 0.014, 0.040, 0.014, 0.003, 0.26, s * 0.75, s * -0.20, 1);
+        g.addRotBoxBevel(s * 0.112, 0.062, 0.080, 0.014, 0.034, 0.014, 0.003, 0.26, s * 0.85, s * -0.20, 1);
+      }
+      g.addRotBoxBevel(0, 0.108, 0.148, 0.064, 0.028, 0.024, 0.006, 0.05, 0, 0, 1);
+      g.addBox(0, 0.152, 0.143, 0.116, 0.016, 0.010, 1);
+      g.addBox(0, 0.126, 0.143, 0.020, 0.052, 0.010, 1);
+      for (const sz of [-1, 1]) {
+        g.addRotBoxBevel(0, 0.215, sz * 0.138, 0.030, 0.110, 0.020, 0.005, sz * -0.08, 0, 0, 1);
+      }
+      for (let i = -3; i <= 3; i++) {
+        if (i === 0) continue;
+        g.addBoxBevel(i * 0.026, 0.180, 0.158, 0.009, 0.009, 0.008, 0.002, 1);
       }
       return g.build();
     },
 
-    // Sculpted draped dark ranger cowl with pointed back fold & shadowed brow overhang
+    // Forged dark-iron horned warhelm: open-faced dome, riveted cheek guards, brow band, nasal guard & curved forged warhorns
+    helm_horned() {
+      const g = new GeomBuilder();
+      // Upper skull dome cleanly clearing head_human brow/forehead (y = 0.172..0.298)
+      g.addLoft([
+        { y: 0.172, rx: 0.112, rz: 0.134, oz: -0.002 },
+        { y: 0.228, rx: 0.105, rz: 0.126, oz: -0.006 },
+        { y: 0.278, rx: 0.068, rz: 0.084, oz: -0.010 },
+        { y: 0.298, rx: 0.028, rz: 0.036, oz: -0.012 }
+      ], 20, 1, { capTop: true });
+      // Forged rear-and-side nape skirt wrapping behind ears (leaving front face open between cheek guards!)
+      g.addCurvedShell(6, 14, (u, v) => {
+        const a = Math.PI * 0.78 + u * Math.PI * 1.44; // wraps +X side -> back -Z -> -X side
+        const rx = 0.112 + v * 0.012;
+        const rz = 0.132 + v * 0.014;
+        return [Math.cos(a) * rx, 0.180 - v * 0.132, Math.sin(a) * rz - 0.004];
+      }, 0.014, 1, false);
+      // Heavy beveled brow reinforcement band & nasal guard bar
+      g.addRotBoxBevel(0, 0.186, 0.126, 0.196, 0.036, 0.040, 0.009, -0.08, 0, 0, 1);
+      g.addRotBoxBevel(0, 0.136, 0.138, 0.026, 0.098, 0.022, 0.006, 0.10, 0, 0, 1);
+      g.addBoxBevel(0, 0.094, 0.142, 0.018, 0.020, 0.018, 0.004, 1);
+      // Central forged skull crest ridge
+      g.addRotBoxBevel(0, 0.282, 0.028, 0.022, 0.034, 0.172, 0.006, 0.06, 0, 0, 1);
+      // Riveted sculpted cheek guards flaring cleanly along the jawline
+      for (const s of [-1, 1]) {
+        g.addCurvedShell(6, 5, (u, v) => {
+          const z = (u - 0.5) * 0.146;
+          const bow = Math.cos((u - 0.5) * 2.4) * 0.016;
+          return [s * (0.104 + bow + v * 0.012 - Math.pow(Math.abs(z - 0.01), 2) * 0.35), 0.168 - v * 0.114, z + 0.016];
+        }, 0.013, 1, s < 0);
+        g.addTube([
+          [s * 0.108, 0.064, 0.084, 0.010],
+          [s * 0.118, 0.052, 0.020, 0.011],
+          [s * 0.112, 0.054, -0.048, 0.010]
+        ], 5, true, true);
+        for (let r = 0; r < 4; r++) {
+          g.addBoxBevel(s * (0.120 - r * 0.002), 0.142 - r * 0.026, 0.082 - r * 0.006, 0.011, 0.011, 0.011, 0.003, 1);
+        }
+        g.addBoxBevel(s * 0.088, 0.188, 0.134, 0.010, 0.010, 0.010, 0.003, 1);
+        // Forged horn socket collar & proportional swept-back curved warhorns
+        g.addCylinder(s * 0.108, 0.205, 0.010, 0.040, 0.034, 0.044, 9, true);
+        g.addTube([
+          [s * 0.100, 0.198, 0.016, 0.031],
+          [s * 0.158, 0.234, -0.010, 0.024],
+          [s * 0.198, 0.298, -0.040, 0.015],
+          [s * 0.178, 0.364, -0.058, 0.007]
+        ], 9, true, true);
+        const hr = g.vertCount();
+        g.addTorus(0, 0, 0, 0.030, 0.007, 10, 4);
+        g.transformSince(hr, s * 0.128, 0.216, 0.004, 0, Math.PI * 0.5, s * -0.85, 1, 1, 1);
+      }
+      return g.build();
+    },
+
+    // Draped shadowy ranger cowl/hood framing face cleanly without clipping hair/brow
     helm_hood() {
       const g = new GeomBuilder();
+      // Open-faced cowl shell wrapping temples, cheeks, back & crown (clearing head_human & hair cleanly!)
+      g.addCurvedShell(9, 18, (u, v) => {
+        // Angle wraps from right cheek (+X front) -> back (-Z) -> left cheek (-X front), leaving front face OPEN!
+        const a = Math.PI * 0.72 + u * Math.PI * 1.56;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const crownT = Math.max(0, (v - 0.62) / 0.38);
+        const rx = (0.132 - crownT * 0.088) * (1.0 + Math.sin(u * Math.PI * 5) * 0.025 * (1 - crownT));
+        const rz = (0.152 - crownT * 0.068) * (1.0 + Math.cos(u * Math.PI * 4) * 0.022 * (1 - crownT));
+        const oz = -0.008 - Math.pow(crownT, 1.5) * 0.095;
+        const y = 0.020 + v * 0.280;
+        return [ca * rx, y, oz + sa * rz];
+      }, 0.014, 1, true);
+      // Shadowed arched hood brow overhang curving over forehead (clears head_human brow y=0.17..0.22 cleanly!)
+      g.addCurvedShell(5, 10, (u, v) => {
+        const s = (u - 0.5) * 2.0; // -1..1 across brow
+        const arch = Math.cos(s * Math.PI * 0.48);
+        const x = s * (0.118 + (1 - v) * 0.008);
+        const y = 0.205 + arch * 0.082 - v * 0.036;
+        const z = 0.065 + arch * 0.062 + v * 0.056;
+        return [x, y, z];
+      }, 0.015, 1, true);
+      // Thick rolled cloth hood-framing cheek/brow drape rim framing the face cleanly
+      g.addTube([
+        [-0.122, 0.032, 0.068, 0.016],
+        [-0.126, 0.126, 0.088, 0.015],
+        [-0.104, 0.218, 0.114, 0.015],
+        [0.0,    0.256, 0.166, 0.016],
+        [0.104,  0.218, 0.114, 0.015],
+        [0.126,  0.126, 0.088, 0.015],
+        [0.122,  0.032, 0.068, 0.016]
+      ], 6, true, true);
+      // Draped layered cloth collar folds around lower neck/shoulders
       g.addLoft([
-        { y: 0.025, rx: 0.114, rz: 0.132, oz: -0.006 },
-        { y: 0.145, rx: 0.124, rz: 0.146, oz: -0.004 },
-        { y: 0.252, rx: 0.104, rz: 0.136, oz: -0.032 },
-        { y: 0.295, rx: 0.038, rz: 0.068, oz: -0.105 }
-      ], 18, 1, { capTop: true });
-      g.addRotBoxBevel(0, 0.235, 0.114, 0.165, 0.038, 0.095, 0.01, 0.32, 0, 0, 1);
+        { y: -0.020, rx: 0.148, rz: 0.164, oz: -0.010, mod: (a) => 1.0 + Math.sin(a * 11 + 0.6) * 0.065 - Math.pow(Math.max(0, Math.sin(a)), 3) * 0.14 },
+        { y: 0.022,  rx: 0.138, rz: 0.154, oz: -0.008, mod: (a) => 1.0 + Math.sin(a * 10 + 0.2) * 0.045 - Math.pow(Math.max(0, Math.sin(a)), 3) * 0.10 },
+        { y: 0.052,  rx: 0.128, rz: 0.144, oz: -0.006, mod: (a) => 1.0 + Math.cos(a * 9) * 0.028 - Math.pow(Math.max(0, Math.sin(a)), 3) * 0.08 }
+      ], 24, 1);
+      // Pointed trailing cowl tail draping down back of neck (outward normal -Z -> flip=false!)
+      g.addCurvedShell(7, 6, (u, v) => {
+        const s = (u - 0.5) * 2;
+        const w = (1 - Math.pow(v, 1.55)) * 0.102 + 0.006;
+        const point = Math.pow(v, 2.0) * 0.095 * (1 - Math.abs(s) * 0.55);
+        return [s * w, 0.245 - v * 0.30 - point, -0.126 - v * 0.072 - Math.cos(s * 1.2) * 0.016];
+      }, 0.014, 1, false);
       return g.build();
     },
 
@@ -3203,8 +3717,8 @@
       return g.build();
     },
 
-    // --- Enemy Anatomy (upgraded menacing dark-fantasy silhouettes) ---
-    // Deeply socketed weathered human skull
+    // --- Enemy Anatomy (upgraded menacing dark-fantasy silhouettes & crisp joint pivots) ---
+    // Deeply socketed weathered human skull with sharp cheekbones, nasal aperture & clean jaw
     skull() {
       const g = new GeomBuilder();
       const angOff = (a) => {
@@ -3215,27 +3729,81 @@
       };
       g.addLoft([
         { y: -0.14, rx: 0.056, rz: 0.066, oz: 0.055 },
-        { y: -0.08, rx: 0.082, rz: 0.096, oz: 0.042, mod: (a) => 1 + Math.cos(a * 14) * 0.03 }, // subtle tooth ridge
-        { y: -0.01, rx: 0.120, rz: 0.128, oz: 0.014, mod: (a) => 1 + Math.abs(Math.cos(a)) * 0.10 - Math.exp(-Math.pow(Math.abs(angOff(a)) - 0.36, 2) * 28) * 0.28 - Math.exp(-Math.pow(angOff(a), 2) * 42) * 0.20 },
-        { y: 0.06,  rx: 0.130, rz: 0.142, oz: -0.006, mod: (a) => 1 + Math.pow(Math.max(0, Math.sin(a)), 4) * 0.10 },
+        { y: -0.08, rx: 0.084, rz: 0.098, oz: 0.044, mod: (a) => 1 + Math.cos(a * 14) * 0.035 },
+        { y: -0.01, rx: 0.122, rz: 0.130, oz: 0.014, mod: (a) => 1 + Math.abs(Math.cos(a)) * 0.12 - Math.exp(-Math.pow(Math.abs(angOff(a)) - 0.36, 2) * 28) * 0.32 - Math.exp(-Math.pow(angOff(a), 2) * 44) * 0.24 },
+        { y: 0.065, rx: 0.132, rz: 0.144, oz: -0.005, mod: (a) => 1 + Math.pow(Math.max(0, Math.sin(a)), 4) * 0.12 },
         { y: 0.14,  rx: 0.124, rz: 0.136, oz: -0.014 },
         { y: 0.20,  rx: 0.066, rz: 0.078, oz: -0.014 }
-      ], 20, 1, { capBot: true, capTop: true });
+      ], 24, 1, { capBot: true, capTop: true });
+      // Sculpted zygomatic cheek arches & overhanging bony brow ridges
+      for (const s of [-1, 1]) {
+        g.addTube([
+          [s * 0.014, 0.062, 0.136, 0.011],
+          [s * 0.058, 0.068, 0.126, 0.010],
+          [s * 0.104, 0.044, 0.086, 0.009]
+        ], 5, true, true);
+        g.addRotBoxBevel(s * 0.088, -0.032, 0.068, 0.032, 0.036, 0.068, 0.006, 0.14, s * 0.42, 0, 1);
+      }
       return g.build();
     },
 
-    // Towering hunched armored demonic torso for Azrael, Lord of Ash (D2R dread lord — ZERO barrel-man!)
+    // Towering hunched armored demonic torso for Azrael, Lord of Ash:
+    // Thick, sharply faceted & beveled solid blackened obsidian pectoral & rib armor plates framing narrow recessed magma cracks
     demon_body() {
       const g = new GeomBuilder();
-      // Tapered muscular/armored demonic core leaning menacingly forward
+      // Slightly recessed inner volcanic core (peeks through ONLY in narrow recessed magma fissures between obsidian plates!)
       g.addLoft([
-        { y: -0.46, rx: 0.31, rz: 0.22, oz: -0.02 },
-        { y: -0.24, rx: 0.25, rz: 0.19, oz: 0.00, mod: (a) => 1.0 + Math.cos(a * 4) * 0.03 }, // sharply pinched armored waist
-        { y: 0.04,  rx: 0.45, rz: 0.30, oz: 0.04, mod: (a) => 1.0 + Math.cos(a * 6) * 0.065 }, // sculpted oblique carapace
-        { y: 0.34,  rx: 0.70, rz: 0.41, oz: 0.10, mod: (a) => 1.0 + Math.pow(Math.abs(Math.sin(a)), 2) * 0.13 }, // massive hunched chest
-        { y: 0.56,  rx: 0.74, rz: 0.39, oz: 0.13, mod: (a) => 1.0 + Math.pow(Math.max(0, -Math.sin(a)), 2) * 0.16 }, // hunched trapezius hump
-        { y: 0.72,  rx: 0.32, rz: 0.24, oz: 0.17 }
-      ], 28, 0.8, { capBot: true, capTop: true });
+        { y: -0.46, rx: 0.28, rz: 0.20, oz: -0.02 },
+        { y: -0.24, rx: 0.23, rz: 0.17, oz: 0.00, mod: (a) => 1.0 + Math.cos(a * 4) * 0.025 },
+        { y: 0.04,  rx: 0.40, rz: 0.26, oz: 0.04, mod: (a) => 1.0 + Math.cos(a * 6) * 0.04 },
+        { y: 0.34,  rx: 0.62, rz: 0.34, oz: 0.09, mod: (a) => 1.0 + Math.pow(Math.abs(Math.sin(a)), 2) * 0.08 },
+        { y: 0.56,  rx: 0.68, rz: 0.36, oz: 0.12, mod: (a) => 1.0 + Math.pow(Math.max(0, -Math.sin(a)), 2) * 0.16 },
+        { y: 0.72,  rx: 0.31, rz: 0.23, oz: 0.17 }
+      ], 26, 0.8, { capBot: true, capTop: true });
+
+      // Sharp faceted beveled obsidian armor plates block (hard-faceted volcanic glass normals via flattenSince!)
+      const plateStartIdx = g.idx.length;
+
+      // Split-framed central obsidian sternum bastion flanking a narrow recessed glowing core fissure
+      g.addRotBoxBevel(0, 0.54, 0.41, 0.24, 0.18, 0.15, 0.026, -0.20, 0, 0, 0.8); // upper sternal keystone
+      g.addRotBoxBevel(0, 0.08, 0.36, 0.20, 0.16, 0.14, 0.024, -0.10, 0, 0, 0.8); // lower xiphoid armor plate
+      for (const s of [-1, 1]) {
+        // Thick sharply beveled obsidian sternum ridge rails framing the narrow central magma vent (gap ~0.055!)
+        g.addRotBoxBevel(s * 0.092, 0.33, 0.43, 0.105, 0.34, 0.125, 0.022, -0.18, s * 0.14, s * -0.06, 0.8);
+
+        // Thick, overlapping, sharply faceted obsidian pectoral carapace slabs (upper + lower angular plates!)
+        g.addCurvedShell(4, 5, (u, v) => {
+          const x = s * (0.14 + u * 0.46);
+          const y = 0.60 - v * 0.22 - u * 0.075;
+          const z = 0.45 - u * 0.20 + Math.sin(v * Math.PI) * 0.068;
+          return [x, y, z];
+        }, 0.068, 0.8, s > 0);
+        g.addCurvedShell(4, 5, (u, v) => {
+          const x = s * (0.15 + u * 0.42);
+          const y = 0.36 - v * 0.18 - u * 0.045;
+          const z = 0.43 - u * 0.18 + Math.sin(v * Math.PI) * 0.052;
+          return [x, y, z];
+        }, 0.062, 0.8, s > 0);
+        // Sharp diagonal beveled obsidian brow-flange crowning each pectoral plate
+        g.addRotBoxBevel(s * 0.34, 0.55, 0.37, 0.38, 0.10, 0.14, 0.022, -0.24, s * 0.34, s * -0.22, 0.8);
+        g.addRotBoxBevel(s * 0.46, 0.36, 0.26, 0.22, 0.26, 0.16, 0.024, -0.12, s * 0.72, s * -0.12, 0.8);
+
+        // 4 thick, faceted, sharply beveled obsidian rib-carapace armor plates wrapping flanks (narrow magma cracks between!)
+        for (let r = 0; r < 4; r++) {
+          const ry = -0.14 + r * 0.120;
+          const rw = 0.34 + Math.sin(((r + 0.5) / 4.2) * Math.PI) * 0.26;
+          // Front angular beveled rib slab
+          g.addRotBoxBevel(s * (0.19 + rw * 0.32), ry + 0.02, 0.34 - r * 0.008, rw * 0.68, 0.092, 0.115, 0.020, -0.08, s * 0.40, s * -0.12, 0.8);
+          // Side flank wrap beveled rib armor slab
+          g.addRotBoxBevel(s * (rw * 0.94 + 0.10), ry + 0.045, 0.06, 0.125, 0.090, 0.30, 0.020, 0.08, s * 0.14, s * -0.10, 0.8);
+          // Rear dorsal rib carapace plate
+          g.addRotBoxBevel(s * (rw * 0.64), ry + 0.075, -0.24, rw * 0.66, 0.090, 0.125, 0.020, 0.16, s * -0.34, s * 0.10, 0.8);
+        }
+        // Thick armored abdominal oblique plates flanking lower waist
+        g.addRotBoxBevel(s * 0.16, -0.22, 0.26, 0.20, 0.14, 0.11, 0.020, 0.08, s * 0.24, 0, 0.8);
+      }
+      // Crisp hard-faceted volcanic obsidian normals on all chest/rib armor plates!
+      g.flattenSince(plateStartIdx, 0.88);
 
       // Upturned jagged gothic armored collar / gorget framing Azrael's head
       g.addLoft([
@@ -3244,28 +3812,8 @@
         { y: 0.84, rx: 0.36, rz: 0.28, oz: 0.12, mod: (a) => Math.sin(a) > 0.35 ? 0.82 : 1.0 + Math.max(0, -Math.sin(a)) * 0.28 }
       ], 22, 0.8);
 
-      // Carved obsidian sternum keel framing recessed molten chest vents
-      g.addRotBoxBevel(0, 0.34, 0.45, 0.17, 0.46, 0.15, 0.026, -0.22, 0, 0, 0.8);
       for (const s of [-1, 1]) {
-        // Raised angled obsidian pectoral plate shells (leaving glowing recessed chest vents underneath!)
-        g.addCurvedShell(5, 6, (u, v) => {
-          const x = s * (0.10 + u * 0.42);
-          const y = 0.56 - v * 0.26 - u * 0.06;
-          const z = 0.42 - u * 0.18 + Math.sin(v * Math.PI) * 0.075;
-          return [x, y, z];
-        }, 0.036, 0.8, s > 0);
-        // 5 layered curved obsidian rib-plates wrapping around recessed molten oblique furrows
-        for (let r = 0; r < 5; r++) {
-          const ry = -0.04 + r * 0.112;
-          const rw = 0.42 + Math.sin((r / 4) * Math.PI) * 0.27;
-          g.addTube([
-            [s * 0.11, ry + 0.035, 0.36, 0.046],
-            [s * rw * 0.84, ry, 0.32, 0.042],
-            [s * rw * 1.08, ry + 0.055, 0.02, 0.038],
-            [s * rw * 0.62, ry + 0.095, -0.28, 0.030]
-          ], 6, true, true);
-        }
-        // Built-in 3-tier arched rib-plated obsidian shoulder pauldrons covering shoulder joints cleanly (flip = s < 0!)
+        // Built-in 3-tier arched rib-plated obsidian shoulder pauldrons covering shoulder joints cleanly
         for (let l = 0; l < 3; l++) {
           const yBase = 0.64 - l * 0.14;
           const rBase = 0.23 + l * 0.045;
@@ -3278,7 +3826,7 @@
               yBase - v * 0.17 + ca * 0.09,
               sa * rr + 0.05
             ];
-          }, 0.024, 0.8, s < 0);
+          }, 0.032, 0.8, s < 0);
         }
         // Upper shoulder socket armor cuff wrapping straight into arm joint
         g.addCylinder(s * 0.68, 0.36, 0.05, 0.21, 0.24, 0.24, 14, false);
@@ -3298,7 +3846,7 @@
       // Hunched serrated dorsal carapace spines arching down back
       for (let i = 0; i < 7; i++) {
         const sp = 0.72 - i * 0.18;
-        g.addRotBoxBevel(0, sp, -0.29 - (i < 3 ? 0.07 : 0), 0.082, 0.19, 0.38 - i * 0.026, 0.016, -0.68, 0, 0, 0.6);
+        g.addRotBoxBevel(0, sp, -0.29 - (i < 3 ? 0.07 : 0), 0.088, 0.19, 0.38 - i * 0.026, 0.018, -0.68, 0, 0, 0.6);
       }
       // Heavy spiked forged iron war-belt + 12 perimeter iron spikes + horned skull buckle plate
       g.addCylinder(0, -0.38, 0, 0.36, 0.34, 0.15, 20, false);
@@ -3328,9 +3876,8 @@
             const z = (u - 0.5) * (0.34 - l * 0.03);
             const bow = Math.cos((u - 0.5) * 2.1) * 0.055;
             return [s * (0.31 + l * 0.035 + bow + v * 0.05), -0.40 - l * 0.21 - v * 0.24, z + 0.02];
-          }, 0.026, 0.8, s < 0);
+          }, 0.028, 0.8, s < 0);
         }
-        // Sculpted muscular armored upper-thigh greave joint cuff wrapping top of leg limb
         g.addLoft([
           { y: -0.76, rx: 0.135, rz: 0.140, ox: s * 0.30, oz: 0.01 },
           { y: -0.58, rx: 0.165, rz: 0.172, ox: s * 0.30, oz: 0.02 },
@@ -3510,18 +4057,24 @@
 
     spider_body() {
       const g = new GeomBuilder();
-      // Segmented cephalothorax + tapered ribbed venomous abdomen
-      g.addSphere(0, 0.34, 0.26, 0.28, 0.20, 0.34, 12, 8);
-      g.addSphere(0, 0.46, -0.44, 0.44, 0.36, 0.58, 14, 10, (dx, dy, dz) => 1 + (dz < -0.5 ? -0.18 : 0) + Math.sin(dy * 10) * 0.04);
-      // Curved venomous fangs / pedipalps at front (+Z)
+      // Crisp segmented cephalothorax, waist pedicel & ribbed venomous abdomen
+      g.addSphere(0, 0.34, 0.28, 0.28, 0.20, 0.34, 14, 9);
+      g.addCylinder(0, 0.36, -0.06, 0.11, 0.11, 0.16, 10, true);
+      g.addSphere(0, 0.48, -0.46, 0.45, 0.36, 0.58, 16, 10, (dx, dy, dz) => 1 + (dz < -0.5 ? -0.18 : 0) + Math.sin(dy * 10) * 0.045 + Math.cos(dz * 12) * 0.03);
+      // Curved venomous fangs & pedipalps at front (+Z)
       for (const s of [-1, 1]) {
         g.addTube([
-          [s * 0.10, 0.30, 0.54, 0.048],
-          [s * 0.15, 0.24, 0.72, 0.032],
-          [s * 0.06, 0.14, 0.74, 0.012]
+          [s * 0.10, 0.30, 0.56, 0.050],
+          [s * 0.15, 0.24, 0.74, 0.032],
+          [s * 0.06, 0.14, 0.76, 0.012]
+        ], 6, true, true);
+        g.addTube([
+          [s * 0.18, 0.34, 0.50, 0.032],
+          [s * 0.30, 0.42, 0.66, 0.022],
+          [s * 0.24, 0.26, 0.80, 0.014]
         ], 5, true, true);
       }
-      // 8 slender double-jointed angular spider legs reaching y=0
+      // 8 crisp double-jointed angular spider legs planted cleanly at y = 0.0
       const zOffsets = [0.34, 0.16, -0.04, -0.24];
       for (const s of [-1, 1]) {
         for (let i = 0; i < 4; i++) {
@@ -3529,78 +4082,93 @@
           const spread = 0.26 + (i === 1 || i === 2 ? 0.16 : 0.05);
           const dirZ = (1.5 - i) * 0.22;
           g.addTube([
-            [s * 0.20, 0.36, z, 0.055],
-            [s * (0.58 + spread * 0.35), 0.78, z + dirZ * 0.65, 0.042],
+            [s * 0.20, 0.36, z, 0.056],
+            [s * (0.58 + spread * 0.35), 0.78, z + dirZ * 0.65, 0.044],
             [s * (0.94 + spread * 0.45), 0.46, z + dirZ * 1.15, 0.030],
-            [s * (1.16 + spread * 0.52), 0.00, z + dirZ * 1.55, 0.014]
-          ], 5, true, true);
+            [s * (1.16 + spread * 0.52), 0.01, z + dirZ * 1.55, 0.015]
+          ], 6, true, true);
         }
+      }
+      for (let k = 1; k < g.pos.length; k += 3) {
+        if (g.pos[k] < 0.0) g.pos[k] = 0.0;
       }
       return g.build();
     },
 
     hound_body() {
       const g = new GeomBuilder();
-      // Gaunt predator anatomy: deep chest tapering to tucked muscular waist (NO box!)
+      // Gaunt predator anatomy: deep ribcage tapering to tucked muscular waist
       const torso = g.vertCount();
       g.addLoft([
-        { y: -0.52, rx: 0.16, rz: 0.16, oz: -0.02 }, // rump
-        { y: -0.18, rx: 0.15, rz: 0.14, oz: 0.03 },  // tucked lean waist
-        { y: 0.16,  rx: 0.21, rz: 0.23, oz: -0.02 }, // deep ribcage
-        { y: 0.46,  rx: 0.18, rz: 0.19, oz: -0.01 }  // muscular shoulders
-      ], 12, 1, { capBot: true, capTop: true });
+        { y: -0.52, rx: 0.165, rz: 0.165, oz: -0.02 },
+        { y: -0.18, rx: 0.145, rz: 0.140, oz: 0.035 },
+        { y: 0.16,  rx: 0.220, rz: 0.240, oz: -0.02 },
+        { y: 0.46,  rx: 0.190, rz: 0.200, oz: -0.01 }
+      ], 14, 1, { capBot: true, capTop: true });
       g.transformSince(torso, 0, 0.56, 0, Math.PI * 0.5, 0, 0, 1, 1, 1);
-      // Angular wolf skull, snarling snout & swept ears
-      g.addTube([[0, 0.62, 0.40, 0.15], [0, 0.72, 0.66, 0.135]], 8, true, true);
-      g.addBoxBevel(0, 0.69, 0.86, 0.14, 0.11, 0.28, 0.018, 1);
-      g.addRotBox(0, 0.60, 0.84, 0.11, 0.05, 0.22, 0.26, 0, 0, 1);
+      // Angular wolf skull, snarling open jaw & swept ears
+      g.addTube([[0, 0.62, 0.40, 0.155], [0, 0.72, 0.66, 0.140]], 9, true, true);
+      g.addBoxBevel(0, 0.69, 0.86, 0.145, 0.11, 0.28, 0.018, 1);
+      g.addRotBoxBevel(0, 0.59, 0.84, 0.11, 0.052, 0.23, 0.010, 0.28, 0, 0, 1);
       for (const s of [-1, 1]) {
-        g.addCylinder(s * 0.10, 0.89, 0.58, 0.045, 0.008, 0.19, 4, true);
+        g.addCylinder(s * 0.10, 0.89, 0.58, 0.046, 0.008, 0.20, 5, true);
       }
-      // 4 digitigrade legs firmly planted at y = 0
-      for (const sx of [-0.15, 0.15]) {
-        g.addTube([[sx, 0.52, 0.34, 0.068], [sx, 0.26, 0.32, 0.046], [sx, 0.00, 0.38, 0.038]], 6, true, true);
-        g.addTube([[sx, 0.54, -0.38, 0.088], [sx, 0.26, -0.52, 0.050], [sx, 0.00, -0.40, 0.038]], 6, true, true);
+      // 4 digitigrade legs firmly planted at y = 0.0
+      for (const sx of [-0.155, 0.155]) {
+        g.addTube([[sx, 0.52, 0.34, 0.072], [sx, 0.26, 0.32, 0.048], [sx, 0.01, 0.38, 0.040]], 7, true, true);
+        g.addTube([[sx, 0.54, -0.38, 0.092], [sx, 0.26, -0.52, 0.052], [sx, 0.01, -0.40, 0.040]], 7, true, true);
       }
       // Arching dorsal spine tufts + whipping tail
-      for (let i = 0; i < 4; i++) g.addRotBox(0, 0.76 - i * 0.02, 0.28 - i * 0.18, 0.04, 0.10, 0.12, -0.45, 0, 0, 1, 0.4, 0.4);
-      g.addTube([[0, 0.62, -0.48, 0.048], [0, 0.78, -0.78, 0.030], [0, 0.90, -0.98, 0.012]], 5, true, true);
+      for (let i = 0; i < 4; i++) g.addRotBoxBevel(0, 0.77 - i * 0.02, 0.28 - i * 0.18, 0.044, 0.11, 0.12, 0.008, -0.45, 0, 0, 1);
+      g.addTube([[0, 0.62, -0.48, 0.050], [0, 0.78, -0.78, 0.032], [0, 0.90, -0.98, 0.013]], 6, true, true);
+      for (let k = 1; k < g.pos.length; k += 3) {
+        if (g.pos[k] < 0.0) g.pos[k] = 0.0;
+      }
       return g.build();
     },
 
     golem_body() {
       const g = new GeomBuilder();
-      // Towering monolithic fractured stone/obsidian golem
+      // Towering monolithic fractured stone/obsidian golem with sharp faceted planes & clear shoulder sockets (x=+-0.72, y=0.72)
       g.addFacetedRock(0, 0.48, 0, 0.62, 0.46, 0.42, 9, 6, 101);
       g.addFacetedRock(0, -0.18, 0, 0.40, 0.28, 0.30, 8, 5, 113);
       for (const s of [-1, 1]) {
-        g.addFacetedRock(s * 0.72, 0.72, 0, 0.30, 0.32, 0.34, 8, 5, 127 + s * 9);
+        g.addFacetedRock(s * 0.72, 0.72, 0, 0.31, 0.33, 0.35, 8, 5, 127 + s * 9);
+        // Beveled pectoral stone slab framing recessed central chest cleft
+        g.addRotBoxBevel(s * 0.28, 0.50, 0.34, 0.34, 0.38, 0.18, 0.03, -0.12, s * 0.28, s * -0.08, 0.8);
       }
       g.addFacetedRock(0, 0.98, 0.24, 0.24, 0.20, 0.22, 7, 5, 139);
       // Dorsal jagged stone spires
       for (const s of [-1, 0, 1]) {
-        g.addRotBox(s * 0.34, 0.96, -0.26, 0.14, 0.42, 0.14, -0.48, 0, s * -0.18, 0.8, 0.2, 0.2);
+        g.addRotBoxBevel(s * 0.34, 0.96, -0.26, 0.15, 0.44, 0.15, 0.02, -0.48, 0, s * -0.18, 0.8);
       }
       return g.build();
     },
 
     wraith_body() {
       const g = new GeomBuilder();
-      // Eerie tattered spectre shroud with sweeping pleated ribbon tails
+      // Eerie tattered spectre shroud with crisp billowing pleats & deep reaper hood cavity
       g.addLoft([
-        { y: -0.82, rx: 0.10, rz: 0.10, oz: -0.14, mod: (a) => 1 + Math.sin(a * 5) * 0.28 },
+        { y: -0.82, rx: 0.11, rz: 0.11, oz: -0.14, mod: (a) => 1 + Math.sin(a * 5) * 0.26 },
         { y: -0.48, rx: 0.28, rz: 0.22, oz: -0.08, mod: (a) => 1 + Math.sin(a * 6 + 0.3) * 0.18 },
         { y: -0.06, rx: 0.22, rz: 0.18, oz: -0.02, mod: (a) => 1 + Math.cos(a * 7) * 0.08 },
         { y: 0.36,  rx: 0.30, rz: 0.18, oz: 0.00 },
         { y: 0.54,  rx: 0.16, rz: 0.14, oz: 0.02 }
-      ], 16, 1, { capTop: true });
+      ], 18, 1, { capTop: true });
       // Deep overhanging pointed reaper hood hiding shadow void
       g.addLoft([
         { y: 0.48, rx: 0.16, rz: 0.18, oz: 0.02 },
         { y: 0.68, rx: 0.18, rz: 0.22, oz: 0.04 },
         { y: 0.86, rx: 0.09, rz: 0.14, oz: -0.06 },
         { y: 0.94, rx: 0.02, rz: 0.03, oz: -0.18 }
-      ], 14, 1, { capTop: true });
+      ], 16, 1, { capTop: true });
+      // Tattered shroud shoulder streamers
+      for (const s of [-1, 1]) {
+        g.addCurvedShell(6, 5, (u, v) => {
+          const z = (u - 0.5) * 0.22;
+          return [s * (0.28 + v * 0.14), 0.42 - v * 0.72, z - v * 0.18 + Math.sin(v * 5) * 0.03];
+        }, 0, 1, s < 0);
+      }
       return g.build();
     },
 
