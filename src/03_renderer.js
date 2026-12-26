@@ -498,8 +498,9 @@
 
     // Molten Sanctum stone: dark charcoal-basalt plates (desaturated, cooled — never warm tan-ochre!)
     if (u_isMolten > 0.5) {
-      vec3 basalt = vec3(0.42, 0.41, 0.45) * (0.28 + 0.28 * fMacroLow + 0.12 * fMacroMid);
-      albedo = mix(albedo, basalt, 0.64);
+      // True LINEAR-space dark charcoal basalt (was an sRGB-lit 0.42 constant mixed at 0.64 -> sandy tan on HDR!)
+      vec3 basalt = vec3(0.024, 0.023, 0.028) * (0.78 + 0.52 * fMacroLow + 0.24 * fMacroMid);
+      albedo = mix(albedo, basalt, 0.26);
       float lumA = dot(albedo, vec3(0.299, 0.587, 0.114));
       albedo = mix(vec3(lumA), albedo, 0.48);
       albedo *= mix(1.0, 0.70, clamp(1.0 - orm.b, 0.0, 1.0) * 0.55);
@@ -581,13 +582,14 @@
       vec2 cp = v_worldPos.xz * 0.85 + vec2(fMacroMid * 1.35, -fMacroMid * 1.10);
       float ridge1 = abs(fbm3(cp) - 0.5) * 2.0;
       float ridge2 = abs(fbm3(cp * 2.70 + vec2(4.7, 9.1)) - 0.5) * 2.0;
-      float vein = (1.0 - smoothstep(0.012, 0.082, ridge1)) * 0.90
-                 + (1.0 - smoothstep(0.008, 0.052, ridge2)) * (1.0 - smoothstep(0.04, 0.30, ridge1)) * 0.60;
+      // Tight crisp hairline ember seams (narrow smoothstep bands — never wide orange paint bands!)
+      float vein = (1.0 - smoothstep(0.005, 0.034, ridge1)) * 0.94
+                 + (1.0 - smoothstep(0.003, 0.022, ridge2)) * (1.0 - smoothstep(0.016, 0.13, ridge1)) * 0.62;
       float crevice = clamp(1.0 - orm.b, 0.0, 1.0);
-      float veinMask = clamp(vein, 0.0, 1.0) * smoothstep(0.32, 0.74, crevice + vein * 0.28);
-      float emberAmt = veinMask * (0.38 + 0.62 * prox);
-      vec3 emberCol = mix(vec3(0.88, 0.14, 0.010), vec3(2.10, 0.56, 0.05), clamp(vein * 0.85, 0.0, 1.0));
-      color += emberCol * emberAmt * 0.72;
+      float veinMask = clamp(vein, 0.0, 1.0) * smoothstep(0.34, 0.78, crevice + vein * 0.26);
+      float emberAmt = veinMask * (0.40 + 0.60 * prox);
+      vec3 emberCol = mix(vec3(0.88, 0.14, 0.010), vec3(2.10, 0.56, 0.05), clamp(vein * 0.90, 0.0, 1.0));
+      color += emberCol * emberAmt * 0.70;
       if (prox > 0.01) {
         float heat = pow(prox, 2.2);
         color += vec3(0.85, 0.22, 0.02) * heat * 0.22 * (1.0 - orm.b * 0.35);
@@ -2478,6 +2480,175 @@
   }
 
   // --------------------------------------------------------------------------
+  // Animation Module Integration State (SOA.Anim / SOA.AnimEnemies — safely guarded!)
+  // --------------------------------------------------------------------------
+  let curFrameDt = 0.016;
+  let lastAnimTime = -1;
+  const heroPoseCache = new Map(), enemyPoseCache = new Map(), npcPoseCache = new Map(), propMotionCache = new Map();
+  const animErrSeen = {};
+  function reportAnimError(tag, err) {
+    if (animErrSeen[tag]) return;
+    animErrSeen[tag] = true;
+    try { if (typeof console !== 'undefined' && console.warn) console.warn('[SOA.Renderer] ' + tag + ' failed; using fallback pose.', err); } catch (e) {}
+  }
+  function numOr(v, fb) { return (typeof v === 'number' && isFinite(v)) ? v : fb; }
+  // SOA.AnimEnemies / SOA.Anim return pelvisY as an ADDITIVE offset from the rest pelvis height (~0.88 etc.)
+  function resolvePelvisY(poseY, restY, fallbackY) {
+    if (typeof poseY !== 'number' || !isFinite(poseY)) return fallbackY;
+    return restY + poseY;
+  }
+  function clampPoseVal(v, lo, hi, fb) {
+    const n = numOr(v, fb);
+    return n < lo ? lo : n > hi ? hi : n;
+  }
+  const TRAIL_COL_HERO_WARRIOR = [1.0, 0.62, 0.26];
+  const TRAIL_COL_HERO_ARCHER = [0.88, 0.80, 0.46];
+  const TRAIL_COL_HERO_MAGE = [0.62, 0.34, 1.0];
+  const TRAIL_COL_AZRAEL = [1.0, 0.30, 0.07];
+  const TRAIL_COL_MALAKOR = [1.0, 0.72, 0.28];
+  const TRAIL_COL_MORVATH = [0.24, 1.0, 0.42];
+  const TRAIL_COL_DEMON_AXE = [1.0, 0.46, 0.16];
+  const TRAIL_COL_CULT = [0.72, 0.42, 1.0];
+  const TRAIL_COL_SKEL = [0.82, 0.88, 1.0];
+  const TRAIL_COL_GHOUL = [0.72, 0.48, 0.28];
+  const TRAIL_COL_KNIGHT = [1.0, 0.72, 0.32];
+
+  // Copy a pose out of the evaluator's reused singleton object (SOA.Anim returns one shared pose for all
+  // heroes/NPCs) so cached per-entity poses stay isolated between shadow/main passes and across entities.
+  function snapshotPose(pose) {
+    if (!pose || typeof pose !== 'object') return null;
+    const out = {};
+    for (const k in pose) {
+      const v = pose[k];
+      if (v === null || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') out[k] = v;
+      else if (Array.isArray(v) || ArrayBuffer.isView(v)) out[k] = v;
+    }
+    return out;
+  }
+
+  function getHeroPose(hero, frameDt, timeVal, isPreview, titleOpts) {
+    const A = SOA.Anim;
+    if (!A || typeof A.evalHeroPose !== 'function' || !hero) return null;
+    const eq = hero.equipped || hero.equipment || {};
+    const w = eq.weapon || {};
+    const key = isPreview
+      ? ('pv|' + (hero.classId || hero.class || '') + '|' + (titleOpts && titleOpts.selected ? '1' : '0') + '|' + (w.subtype || ''))
+      : hero;
+    const rec = heroPoseCache.get(key);
+    if (rec && rec.t === timeVal) return rec.pose;
+    let pose = null;
+    try { pose = snapshotPose(A.evalHeroPose(hero, frameDt, timeVal, isPreview, titleOpts)); } catch (err) { reportAnimError('evalHeroPose', err); pose = null; }
+    heroPoseCache.set(key, { t: timeVal, pose });
+    return pose;
+  }
+  function getEnemyPose(e, kind, timeVal) {
+    const AE = SOA.AnimEnemies;
+    if (!AE || !e) return null;
+    const fnName = kind === 'azrael' ? 'evalAzraelPose' : kind === 'malakor' ? 'evalMalakorPose' : kind === 'morvath' ? 'evalMorvathPose' : 'evalEnemyPose';
+    const fn = AE[fnName];
+    if (typeof fn !== 'function') return null;
+    const rec = enemyPoseCache.get(e);
+    if (rec && rec.t === timeVal && rec.kind === kind) return rec.pose;
+    let pose = null;
+    try { pose = snapshotPose(fn.call(AE, e, curFrameDt, timeVal)); } catch (err) { reportAnimError(fnName, err); pose = null; }
+    enemyPoseCache.set(e, { t: timeVal, kind, pose });
+    return pose;
+  }
+  function getNPCPose(npc, player, timeVal) {
+    const A = SOA.Anim;
+    if (!A || typeof A.evalNPCPose !== 'function' || !npc) return null;
+    const rec = npcPoseCache.get(npc);
+    if (rec && rec.t === timeVal) return rec.pose;
+    let pose = null;
+    try { pose = snapshotPose(A.evalNPCPose(npc, player || null, curFrameDt, timeVal)); } catch (err) { reportAnimError('evalNPCPose', err); pose = null; }
+    npcPoseCache.set(npc, { t: timeVal, pose });
+    return pose;
+  }
+  function getPropMotion(p, timeVal) {
+    const AE = SOA.AnimEnemies;
+    if (!AE || typeof AE.evalPropMotion !== 'function' || !p) return null;
+    const rec = propMotionCache.get(p);
+    if (rec && rec.t === timeVal) return rec.pose;
+    let pose = null;
+    try { pose = snapshotPose(AE.evalPropMotion(p, timeVal)); } catch (err) { reportAnimError('evalPropMotion', err); pose = null; }
+    propMotionCache.set(p, { t: timeVal, pose });
+    return pose;
+  }
+
+  // Transform a local point through msTop() and push a 3D weapon trail sample (zero allocations!)
+  const trailPtA = [0, 0, 0], trailPtB = [0, 0, 0];
+  function xformLocalPt(mat, x, y, z, out) {
+    out[0] = mat[0] * x + mat[4] * y + mat[8] * z + mat[12];
+    out[1] = mat[1] * x + mat[5] * y + mat[9] * z + mat[13];
+    out[2] = mat[2] * x + mat[6] * y + mat[10] * z + mat[14];
+  }
+  function pushEntityTrail(entity, baseLen, tipLen, col, active) {
+    const A = SOA.Anim;
+    if (!A || typeof A.pushWeaponTrailSample !== 'function') return;
+    const m = msTop();
+    xformLocalPt(m, 0, baseLen, 0, trailPtA);
+    xformLocalPt(m, 0, tipLen, 0, trailPtB);
+    try {
+      A.pushWeaponTrailSample(entity, trailPtA[0], trailPtA[1], trailPtA[2], trailPtB[0], trailPtB[1], trailPtB[2], col, !!active);
+    } catch (err) { reportAnimError('pushWeaponTrailSample', err); }
+  }
+  function resolveTrailColor(hint, fallback) {
+    if (hint && typeof hint.length === 'number' && hint.length >= 3) {
+      const r = numOr(hint[0], NaN), g = numOr(hint[1], NaN), b = numOr(hint[2], NaN);
+      if (isFinite(r) && isFinite(g) && isFinite(b)) return [r, g, b];
+    }
+    return fallback;
+  }
+
+  // Garrick's forge anvil sparks (emitted once on hammerStrikeFlash rising edge > 0.85)
+  const npcSparkPrev = new Map(), npcSparkLastT = new Map();
+  function emitAnvilSparks(npc, state, timeVal, angle) {
+    if (!state || !Array.isArray(state.particles)) return;
+    if (state.particles.length >= 466) return;
+    const lastT = npcSparkLastT.get(npc);
+    if (lastT !== undefined && timeVal - lastT < 0.12) return;
+    npcSparkLastT.set(npc, timeVal);
+    let ax = (npc.x || 0) + Math.sin(angle) * 0.86;
+    let az = (npc.z || 0) + Math.cos(angle) * 0.86;
+    let ay = 0.92;
+    const props = state.props || [];
+    let bestD = 9.0;
+    for (let i = 0; i < props.length; i++) {
+      const pr = props[i];
+      if (!pr || pr.broken || pr.destroyed) continue;
+      const pm = pr.mesh || pr.type;
+      if (pm !== 'anvil') continue;
+      const dx = (pr.x || 0) - (npc.x || 0), dz = (pr.z || 0) - (npc.z || 0);
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD) { bestD = d2; ax = pr.x || 0; az = pr.z || 0; ay = 0.86 * (pr.scale || 1) + 0.18; }
+    }
+    const n = 9 + Math.floor(Math.random() * 4);
+    for (let k = 0; k < n; k++) {
+      const ra = Math.random() * Math.PI * 2;
+      const sp = 1.5 + Math.random() * 2.4;
+      const warm = Math.random();
+      const col = warm > 0.66 ? [1.0, 0.86, 0.48] : warm > 0.30 ? [1.0, 0.62, 0.18] : [1.0, 0.42, 0.08];
+      const life = 0.24 + Math.random() * 0.26;
+      state.particles.push({
+        x: ax + (Math.random() - 0.5) * 0.22,
+        y: ay + (Math.random() - 0.5) * 0.10,
+        z: az + (Math.random() - 0.5) * 0.22,
+        vx: Math.cos(ra) * sp * (0.55 + Math.random() * 0.7),
+        vy: 1.6 + Math.random() * 2.6,
+        vz: Math.sin(ra) * sp * (0.55 + Math.random() * 0.7),
+        size: 0.030 + Math.random() * 0.032,
+        color: col,
+        alpha: 0.96,
+        life: life,
+        maxLife: life,
+        gravity: 10.5,
+        glow: true,
+        additive: true
+      });
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // ARTICULATED HIERARCHICAL 1:7.5 CHARACTER RIG & SMOOTH KINEMATICS
   // pelvis -> spine/chest -> neck -> head/hair/helm
   // chest  -> L/R shoulder -> upper_arm -> elbow -> forearm/gauntlet -> hand -> weapon/shield
@@ -2588,6 +2759,11 @@
 
     const useSculpt = hasMesh('thigh_greave') && hasMesh('shin_boot') && hasMesh('upper_arm') && hasMesh('forearm_gauntlet') && hasMesh('head_human');
 
+    // Smooth spring-driven animation pose (SOA.Anim) — null fallback when animation module absent
+    const hp = getHeroPose(hero, curFrameDt, timeVal, isPreview, titleOpts);
+    const hpOk = !!hp;
+    const heroTrailCol = resolveTrailColor(hpOk ? hp.trailColorHint : null, enchCol || (isWarrior ? TRAIL_COL_HERO_WARRIOR : isMage ? TRAIL_COL_HERO_MAGE : TRAIL_COL_HERO_ARCHER));
+
     // Lift character slightly when standing on elevated T.BRIDGE stone slab!
     let bridgeLift = 0.0;
     if (!isPreview && SOA.State.map && SOA.State.map.tiles) {
@@ -2596,7 +2772,13 @@
       if (getTile(mp, gx, gz) === T.BRIDGE) bridgeLift = 0.08;
     }
 
-    M.mat4TRS(matChar, hx, hy + bridgeLift, hz, isDodging ? dodgeTilt : (wwActive ? 0.16 : 0), angle + (wwActive ? timeVal * 19.0 : 0), 0, baseScale, baseScale, baseScale);
+    const heroRootRx = hpOk ? numOr(hp.rootPitch, 0) : (isDodging ? dodgeTilt : (wwActive ? 0.16 : 0));
+    const heroRootRy = angle + (hpOk ? numOr(hp.rootYawOff, 0) : (wwActive ? timeVal * 19.0 : 0));
+    const heroRootRz = hpOk ? numOr(hp.rootRoll, 0) : 0;
+    const heroRootY = hy + bridgeLift + (hpOk ? numOr(hp.rootYOff, 0) : 0);
+    const heroSqXZ = baseScale * (hpOk ? clampPoseVal(hp.stretchXZ, 0.25, 3.0, 1) : 1);
+    const heroSqY = baseScale * (hpOk ? clampPoseVal(hp.squashY, 0.25, 3.0, 1) : 1);
+    M.mat4TRS(matChar, hx, heroRootY, hz, heroRootRx, heroRootRy, heroRootRz, heroSqXZ, heroSqY, heroSqXZ);
     msReset(matChar);
 
     // Natural subtle contrapposto weight shifts for title screen heroes (hip shift, counter-tilted shoulders, relaxed knee)
@@ -2606,7 +2788,22 @@
     const cpSpineYaw = isPreview ? (isMage ? -0.10 : isWarrior ? 0.08 : -0.09) : 0;
 
     // 1) PELVIS (y = 0.880 in char space)
-    msMulTRS(sway * 0.4 + cpHipShift, pelvisY - (isPreview ? 0.012 : 0), 0, sprintLean * 0.32, hipTwist + (isPreview ? (isMage ? 0.08 : -0.05) : 0), sway * 0.22 + cpPelvisRoll, 1, 1, 1);
+    {
+      const fbPX = sway * 0.4 + cpHipShift;
+      const fbPY = pelvisY - (isPreview ? 0.012 : 0);
+      const fbPRx = sprintLean * 0.32;
+      const fbPRy = hipTwist + (isPreview ? (isMage ? 0.08 : -0.05) : 0);
+      const fbPRz = sway * 0.22 + cpPelvisRoll;
+      msMulTRS(
+        hpOk ? numOr(hp.pelvisX, fbPX) : fbPX,
+        hpOk ? clampPoseVal(hp.pelvisY, 0.20, 1.30, fbPY) : fbPY,
+        hpOk ? numOr(hp.pelvisZ, 0) : 0,
+        hpOk ? numOr(hp.pelvisRx, fbPRx) : fbPRx,
+        hpOk ? numOr(hp.pelvisRy, fbPRy) : fbPRy,
+        hpOk ? numOr(hp.pelvisRz, fbPRz) : fbPRz,
+        1, 1, 1
+      );
+    }
 
     // 2) LEGS (L/R hip -> thigh_greave [-0.43] -> knee -> shin_boot [-0.45])
     const thighMesh = useSculpt ? 'thigh_greave' : (isMage ? 'hero_thigh_fem' : 'hero_thigh');
@@ -2619,13 +2816,22 @@
       const cpKnee = isPreview
         ? (isMage ? (isLeft ? 0.04 : 0.24) : isWarrior ? (isLeft ? 0.18 : 0.04) : (isLeft ? 0.20 : 0.05))
         : (isLeft ? lKneeBend : rKneeBend);
-      const knee = speedNorm > 0.05 ? (isLeft ? lKneeBend : rKneeBend) : cpKnee;
+      let knee = speedNorm > 0.05 ? (isLeft ? lKneeBend : rKneeBend) : cpKnee;
       const idleHipX = isPreview
         ? (isMage ? (isLeft ? -0.04 : -0.18) : isWarrior ? (isLeft ? -0.15 : 0.03) : (isLeft ? -0.16 : 0.04))
         : (isLeft ? -0.05 : 0.05);
-      const hipRx = speedNorm > 0.05 ? (-stride * 0.68 * speedNorm - 0.10 * speedNorm) : idleHipX;
-      const hipRz = isPreview ? (s * 0.048 - cpPelvisRoll * 0.85) : s * 0.022;
-      const hipRy = isPreview ? (isMage ? (isLeft ? -0.06 : 0.22) : (isLeft ? -0.16 : 0.12)) : 0;
+      let hipRx = speedNorm > 0.05 ? (-stride * 0.68 * speedNorm - 0.10 * speedNorm) : idleHipX;
+      let hipRz = isPreview ? (s * 0.048 - cpPelvisRoll * 0.85) : s * 0.022;
+      let hipRy = isPreview ? (isMage ? (isLeft ? -0.06 : 0.22) : (isLeft ? -0.16 : 0.12)) : 0;
+      if (hpOk) {
+        // SOA.Anim's evalTitlePreview preserves the original leg-side labelling (left = -X) for the title
+        // diorama; gameplay poses use anatomical left = +X (matching the left arm/shield side).
+        const poseLeft = isPreview ? (s === -1) : (s === 1);
+        hipRx = numOr(poseLeft ? hp.lHipRx : hp.rHipRx, hipRx);
+        hipRy = numOr(poseLeft ? hp.lHipRy : hp.rHipRy, hipRy);
+        hipRz = numOr(poseLeft ? hp.lHipRz : hp.rHipRz, hipRz);
+        knee = numOr(poseLeft ? hp.lKneeRx : hp.rKneeRx, knee);
+      }
 
       msPush();
       msMulTRS(hipX, 0.0, 0, hipRx, hipRy, hipRz, isMage ? 0.88 : 1.0, 1, isMage ? 0.88 : 1.0);
@@ -2662,7 +2868,16 @@
     }
 
     // 3) SPINE / TORSO (waist at +0.06 above pelvis -> y = 0.94)
-    msMulTRS(0, 0.06, 0, sprintLean * 0.65 + (isAttacking ? (atkStrike * 0.24 - atkCoil * 0.10) : 0) + breath * 0.010, chestTwist + cpSpineYaw, cpSpineRoll, 1, 1 + breath * 0.012, 1);
+    {
+      const fbSx = sprintLean * 0.65 + (isAttacking ? (atkStrike * 0.24 - atkCoil * 0.10) : 0) + breath * 0.010;
+      const fbSy = chestTwist + cpSpineYaw;
+      const fbSz = cpSpineRoll;
+      msMulTRS(0, 0.06, 0,
+        hpOk ? numOr(hp.spineRx, fbSx) : fbSx,
+        hpOk ? numOr(hp.spineRy, fbSy) : fbSy,
+        hpOk ? numOr(hp.spineRz, fbSz) : fbSz,
+        1, 1 + breath * 0.012, 1);
+    }
 
     const armorMeshVariant = armorMeshForItem(armorItem);
     if (armorMeshVariant && hasMesh(armorMeshVariant) && !isPreview) {
@@ -2713,8 +2928,10 @@
     // 4) DYNAMIC FLOWING CLOAK (Warrior & Archer)
     if (!isMage) {
       const capeAmp = 0.08 + speedNorm * 0.56 + Math.sin(timeVal * 4.2 + breathPhase) * (0.04 + speedNorm * 0.16);
+      const cloakRx = hpOk ? numOr(hp.cloakRx, capeAmp) : capeAmp;
+      const cloakRz = hpOk ? numOr(hp.cloakRz, 0) : 0;
       msPush();
-      msMulTRS(0, isWarrior ? 0.44 : 0.46, -0.125, capeAmp, 0, 0, isWarrior ? 0.96 : 0.86, 0.96, 1.0);
+      msMulTRS(0, isWarrior ? 0.44 : 0.46, -0.125, cloakRx, 0, cloakRz, isWarrior ? 0.96 : 0.86, 0.96, 1.0);
       msDraw(hasMesh('cloak') ? 'cloak' : 'hero_cape_upper', isWarrior ? 'cloth_crimson_velvet' : 'cloth_ranger_cloak', ['cloth'], cloakTint, { ...statusBase, doubleSided: true, roughness: 0.88, metallic: 0.02 });
       msPop();
     }
@@ -2724,7 +2941,12 @@
     const headYaw = isPreview ? (isWarrior ? -0.16 : isArcher ? 0.20 : 0.09 + Math.sin(timeVal * 0.55) * 0.06) : -chestTwist * 0.55;
     const headRoll = isPreview ? (isMage ? -0.045 : isWarrior ? 0.032 : 0.038) : 0;
     const headY = isMage ? 0.465 : 0.505;
-    msMulTRS(0, headY, 0.0, -sprintLean * 0.52 - breath * 0.012, headYaw, headRoll, 1, 1, 1);
+    const headPitchFb = -sprintLean * 0.52 - breath * 0.012;
+    msMulTRS(0, headY, 0.0,
+      hpOk ? numOr(hp.headRx, headPitchFb) : headPitchFb,
+      hpOk ? numOr(hp.headRy, headYaw) : headYaw,
+      hpOk ? numOr(hp.headRz, headRoll) : headRoll,
+      1, 1, 1);
     msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', 'skin_hero', ['white'], skinTint, { ...statusBase, roughness: 0.62, metallic: 0.0, sss: 0.14 });
 
     // Hair & Helms anchored at EXACT same origin (0,0,0) as head_human!
@@ -2801,6 +3023,20 @@
       rElbRx = -0.48 - Math.max(0, rSwing) * 0.52 * speedNorm;
     }
 
+    let rElbRz = 0;
+    if (hpOk) {
+      rShRx = numOr(hp.rShRx, rShRx);
+      rShRy = numOr(hp.rShRy, rShRy);
+      rShRz = numOr(hp.rShRz, rShRz);
+      rElbRx = numOr(hp.rElbRx, rElbRx);
+      rElbRz = numOr(hp.rElbRz, 0);
+    }
+    const bowInLeftHand = isRanged && hpOk && !!hp.bowInLeftHand && !isPreview;
+    // SOA.Anim wepOffX/Y/Z are ABSOLUTE local positions in the hand/forearm socket (e.g. 0, -0.264, 0.025)
+    const wepPosX = hpOk ? numOr(hp.wepOffX, 0) : 0;
+    const wepPosY = hpOk ? numOr(hp.wepOffY, -0.264) : -0.264;
+    const wepPosZ = hpOk ? numOr(hp.wepOffZ, 0.025) : 0.025;
+
     msPush();
     msMulTRS(-shX, shY, 0, rShRx, rShRy, rShRz, isMage ? 0.84 : 0.96, 1, isMage ? 0.84 : 0.96);
     if (isMage) {
@@ -2813,18 +3049,28 @@
     } else {
       msDraw(uaMesh, isWarrior ? 'steel_burnished' : 'leather_weathered', isWarrior ? ['metal_dark'] : ['cloth'], isWarrior ? steelTint : leatherTint, { ...statusBase, metallic: isWarrior ? 0.86 : 0.06, roughness: isWarrior ? 0.30 : 0.64 });
     }
-    msMulTRS(0, -0.30, 0, rElbRx, 0, 0, 1, 1, 1);
+    msMulTRS(0, -0.30, 0, rElbRx, 0, rElbRz, 1, 1, 1);
     msDraw(faMesh, isWarrior ? 'steel_burnished' : isMage ? 'gold_filigree' : 'leather_weathered', isWarrior ? ['metal_dark'] : isMage ? ['gold_trim'] : ['wood_planks'], isWarrior ? steelTint : isMage ? goldTint : [0.24, 0.17, 0.12], { ...statusBase, metallic: isWarrior || isMage ? 0.88 : 0.08, roughness: isWarrior || isMage ? 0.26 : 0.78 });
 
     // Weapon attached directly to forearm_gauntlet fist socket (0, -0.264, 0.008)
-    if (wSubtype) {
+    if (wSubtype && !bowInLeftHand) {
       const wepEm = isPreview ? [0, 0, 0] : getRarityEmissive(wepItem, timeVal);
       msPush();
       if (isMage && isStaff) {
         // Dark gnarled twisted wood staff angled outward so the glowing amethyst orb stays clearly framed
         // well below the title roof lintel and clear of her head!
-        msMulTRS(0.02, isPreview ? -0.29 : -0.264, 0.04, isPreview ? 1.16 : 1.08, isPreview ? 0.12 : 0, isPreview ? 0.34 : 0, isPreview ? 0.76 : 0.88, isPreview ? 0.76 : 0.88, isPreview ? 0.76 : 0.88);
+        const staffFx = isPreview ? 1.16 : 1.08, staffFy = isPreview ? 0.12 : 0, staffFz = isPreview ? 0.34 : 0;
+        const staffPx = hpOk ? numOr(hp.wepOffX, 0.02) : 0.02;
+        const staffPy = hpOk ? numOr(hp.wepOffY, isPreview ? -0.29 : -0.264) : (isPreview ? -0.29 : -0.264);
+        const staffPz = hpOk ? numOr(hp.wepOffZ, 0.04) : 0.04;
+        msMulTRS(
+          staffPx, staffPy, staffPz,
+          hpOk ? numOr(hp.wepRx, staffFx) : staffFx,
+          hpOk ? numOr(hp.wepRy, staffFy) : staffFy,
+          hpOk ? numOr(hp.wepRz, staffFz) : staffFz,
+          isPreview ? 0.76 : 0.88, isPreview ? 0.76 : 0.88, isPreview ? 0.76 : 0.88);
         if (enchCol) captureEnchantBlade(msTop(), 0.95, enchCol);
+        if (!isShadowPass && !isPreview) pushEntityTrail(hero, 0.14, 1.15, heroTrailCol, hpOk && !!hp.isSwingTrailActive);
         msDraw(hasMesh('weapon_staff') ? 'weapon_staff' : 'hero_twisted_staff', 'wood_twisted_staff', ['wood_planks'], eqWepTint || [0.26, 0.19, 0.13], { ...statusBase, roughness: 0.78, metallic: 0.04, emissive: [0, 0, 0] });
         msMulTRS(0, hasMesh('weapon_staff') ? 0.92 : 1.56, 0, 0, timeVal * 1.4, 0, 0.78, 0.78, 0.78);
         if (isPreview) {
@@ -2833,21 +3079,36 @@
         }
         msDraw(hasMesh('orb_crystal') ? 'orb_crystal' : 'sphere', 'crystal_arcane', ['white'], [0.44, 0.16, 0.72], { emissive: [0.68, 0.18, 1.24], metallic: 0.18, roughness: 0.12 });
       } else if (isRanged) {
-        msMulTRS(0, -0.264, 0.03, 1.15, 0, 0, 0.92, 0.92, 0.92);
+        msMulTRS(
+          hpOk ? numOr(hp.wepOffX, 0) : 0,
+          hpOk ? numOr(hp.wepOffY, -0.264) : -0.264,
+          hpOk ? numOr(hp.wepOffZ, 0.03) : 0.03,
+          hpOk ? numOr(hp.wepRx, 1.15) : 1.15,
+          hpOk ? numOr(hp.wepRy, 0) : 0,
+          hpOk ? numOr(hp.wepRz, 0) : 0,
+          0.92, 0.92, 0.92);
         if (enchCol) captureEnchantBlade(msTop(), 0.82, enchCol);
         msDraw(getWeaponMeshName(wSubtype), 'wood_twisted_staff', ['wood_planks'], eqWepTint || [0.25, 0.18, 0.12], { ...statusBase, emissive: wepEm, roughness: 0.80, metallic: 0.03, meshFallback: 'hero_recurve_bow' });
       } else {
         const wepMesh = getWeaponMeshName(wSubtype);
-        msMulTRS(0, -0.264, 0.025, isPreview ? 0.98 : (1.12 + atkStrike * 0.42), 0, isPreview ? 0.26 : 0, 0.90, 0.90, 0.90);
+        const wepDefRx = isPreview ? 0.98 : (1.12 + atkStrike * 0.42);
+        const wepDefRz = isPreview ? 0.26 : 0;
+        msMulTRS(
+          wepPosX, wepPosY, wepPosZ,
+          hpOk ? numOr(hp.wepRx, wepDefRx) : wepDefRx,
+          hpOk ? numOr(hp.wepRy, 0) : 0,
+          hpOk ? numOr(hp.wepRz, wepDefRz) : wepDefRz,
+          0.90, 0.90, 0.90);
         if (enchCol) captureEnchantBlade(msTop(), 1.08, enchCol);
+        if (!isShadowPass && !isPreview) pushEntityTrail(hero, 0.14, 1.15, heroTrailCol, hpOk && !!hp.isSwingTrailActive);
         msDraw(wepMesh, 'steel_burnished', ['metal_dark'], eqWepTint || [0.50, 0.56, 0.64], { ...statusBase, emissive: wepEm, metallic: 0.92, roughness: 0.22 });
       }
       msPop();
     }
     msPop(); // end right arm
 
-    // ---- LEFT ARM (+X): Shield / Support Arm ----
-    let lShRx = -0.16, lShRy = 0.0, lShRz = 0.14, lElbRx = -0.52;
+    // ---- LEFT ARM (+X): Shield / Support Arm (or two-handed bow hand when aiming!) ----
+    let lShRx = -0.16, lShRy = 0.0, lShRz = 0.14, lElbRx = -0.52, lElbRz = 0;
     const isShield = offSub === 'shield' || offSub === 'tower_shield';
     if (isPreview) {
       if (isMage) {
@@ -2865,6 +3126,13 @@
       lShRx = -0.16 - lSwing * 0.48 * speedNorm;
       lElbRx = -0.48 - Math.max(0, lSwing) * 0.52 * speedNorm;
     }
+    if (hpOk) {
+      lShRx = numOr(hp.lShRx, lShRx);
+      lShRy = numOr(hp.lShRy, lShRy);
+      lShRz = numOr(hp.lShRz, lShRz);
+      lElbRx = numOr(hp.lElbRx, lElbRx);
+      lElbRz = numOr(hp.lElbRz, 0);
+    }
 
     msPush();
     msMulTRS(shX, shY, 0, lShRx, lShRy, lShRz, isMage ? 0.84 : 0.96, 1, isMage ? 0.84 : 0.96);
@@ -2877,14 +3145,36 @@
     } else {
       msDraw(uaMesh, isWarrior ? 'steel_burnished' : 'leather_weathered', isWarrior ? ['metal_dark'] : ['cloth'], isWarrior ? steelTint : leatherTint, { ...statusBase, metallic: isWarrior ? 0.86 : 0.06, roughness: isWarrior ? 0.30 : 0.64 });
     }
-    msMulTRS(0, -0.30, 0, lElbRx, 0, 0, 1, 1, 1);
+    msMulTRS(0, -0.30, 0, lElbRx, 0, lElbRz, 1, 1, 1);
     msDraw(faMesh, isWarrior ? 'steel_burnished' : isMage ? 'gold_filigree' : 'leather_weathered', isWarrior ? ['metal_dark'] : isMage ? ['gold_trim'] : ['wood_planks'], isWarrior ? steelTint : isMage ? goldTint : [0.24, 0.17, 0.12], { ...statusBase, metallic: isWarrior || isMage ? 0.88 : 0.08, roughness: isWarrior || isMage ? 0.26 : 0.78 });
 
     if (isShield) {
+      const shDefRx = isPreview ? 0.82 : 0.65, shDefRy = isPreview ? 0.32 : 0.46, shDefRz = -0.06;
       msPush();
-      msMulTRS(0.06, -0.18, 0.08, isPreview ? 0.82 : 0.65, isPreview ? 0.32 : 0.46, -0.06, 0.92, 0.92, 0.92);
+      msMulTRS(0.06, -0.18, 0.08,
+        hpOk ? numOr(hp.shieldRx, shDefRx) : shDefRx,
+        hpOk ? numOr(hp.shieldRy, shDefRy) : shDefRy,
+        hpOk ? numOr(hp.shieldRz, shDefRz) : shDefRz,
+        0.92, 0.92, 0.92);
       const shieldMesh = getOffhandMeshName(offSub) || 'hero_kite_shield';
       msDraw(shieldMesh, 'shield_crest', ['steel_burnished', 'metal_dark'], eqOffTint || [0.50, 0.48, 0.46], { ...statusBase, doubleSided: true, metallic: 0.80, roughness: 0.34, meshFallback: 'hero_kite_shield' });
+      msPop();
+    }
+
+    // True Two-Handed Archery: recurve bow / crossbow braced forward in the LEFT hand (+X) while right hand draws!
+    if (bowInLeftHand) {
+      const bowEm = isPreview ? [0, 0, 0] : getRarityEmissive(wepItem, timeVal);
+      msPush();
+      msMulTRS(
+        hpOk ? numOr(hp.wepOffX, 0) : 0,
+        hpOk ? numOr(hp.wepOffY, -0.264) : -0.264,
+        hpOk ? numOr(hp.wepOffZ, 0.03) : 0.03,
+        hpOk ? numOr(hp.wepRx, 1.15) : 1.15,
+        hpOk ? numOr(hp.wepRy, 0) : 0,
+        hpOk ? numOr(hp.wepRz, 0) : 0,
+        0.92, 0.92, 0.92);
+      if (enchCol) captureEnchantBlade(msTop(), 0.82, enchCol);
+      msDraw(getWeaponMeshName(wSubtype), 'wood_twisted_staff', ['wood_planks'], eqWepTint || [0.25, 0.18, 0.12], { ...statusBase, emissive: bowEm, roughness: 0.80, metallic: 0.03, meshFallback: 'hero_recurve_bow' });
       msPop();
     }
     msPop(); // end left arm
@@ -2944,15 +3234,38 @@
       ? M.clamp(e.telegraphGlint, 0, 1.5)
       : (e.telegraphGlint ? 1.0 : 0);
 
-    M.mat4TRS(matChar, e.x || 0, (e.y || 0) + deathY, e.z || 0, deathRx + flinchTilt * 0.45, angle, 0, scale, scale, scale);
-    const eyeGlow = isBoss ? [2.6, 0.45, 0.10] : type.includes('plague') || type.includes('spider') || type.includes('poison') ? [0.25, 2.2, 0.65] : type.includes('wraith') || type.includes('mage') ? [0.35, 1.4, 2.6] : [2.2, 0.42, 0.12];
-
     const isDreadLord = type.includes('dreadlord') || type.includes('dread_lord');
     const isArchbishop = type.includes('archbishop');
     const isWarden = type.includes('warden');
     const isImp = type.includes('imp');
 
+    // Generic enemy pose (SOA.AnimEnemies.evalEnemyPose) — bosses fetch their own bespoke poses below
+    const genPose = (!isDreadLord && !isArchbishop && !isWarden) ? getEnemyPose(e, 'enemy', timeVal) : null;
+    const poseOk = !!genPose;
+
+    if (poseOk) {
+      // Root transform: smooth spring root pitch/roll/Y + hover lift + squash/stretch + multi-stage death root pitch
+      const gRootPitch = numOr(genPose.rootPitch, 0) + numOr(genPose.deathRootPitch, 0);
+      const gRootRoll = numOr(genPose.rootRoll, 0);
+      const gRootY = (e.y || 0) + numOr(genPose.rootYOff, 0) + numOr(genPose.hoverY, 0);
+      const gSqXZ = clampPoseVal(genPose.stretchXZ, 0.25, 2.4, 1);
+      const gSqY = clampPoseVal(genPose.squashY, 0.25, 2.4, 1);
+      M.mat4TRS(matChar, e.x || 0, gRootY, e.z || 0, gRootPitch, angle, gRootRoll, scale * gSqXZ, scale * gSqY, scale * gSqXZ);
+    } else {
+      M.mat4TRS(matChar, e.x || 0, (e.y || 0) + deathY, e.z || 0, deathRx + flinchTilt * 0.45, angle, 0, scale, scale, scale);
+    }
+    const eyeGlow = isBoss ? [2.6, 0.45, 0.10] : type.includes('plague') || type.includes('spider') || type.includes('poison') ? [0.25, 2.2, 0.65] : type.includes('wraith') || type.includes('mage') ? [0.35, 1.4, 2.6] : [2.2, 0.42, 0.12];
+
     const isStaggered = !!(e.staggerTimer > 0 || (e.anim && e.anim.state === 'stagger'));
+
+    // Multi-stage death collapse deltas (additive to base pose; pose already encodes all base motion)
+    const dPelvisDrop = poseOk ? numOr(genPose.deathPelvisDrop, 0) : 0;
+    const dKneeBend = poseOk ? numOr(genPose.deathKneeBend, 0) : 0;
+    const dTorsoPitch = poseOk ? numOr(genPose.deathTorsoPitch, 0) : 0;
+    const dTorsoRoll = poseOk ? numOr(genPose.deathTorsoRoll, 0) : 0;
+    const dTorsoYaw = poseOk ? numOr(genPose.deathTorsoYaw, 0) : 0;
+    const dArmSplay = poseOk ? numOr(genPose.deathArmSplay, 0) : 0;
+    const dHeadSnap = poseOk ? numOr(genPose.deathHeadSnap, 0) : 0;
 
     if (isDreadLord) {
       // Azrael, Lord of Ash — menacing bent-elbow battle stance, obsidian armor, rune greatsword, kneeling stagger!
@@ -2962,7 +3275,116 @@
       const stagDrop = isStaggered ? -0.36 : 0.0;
       const stagHunch = isStaggered ? 0.50 : 0.14;
       const wingBreath = Math.sin(timeVal * 2.2) * 0.08;
+      const azPose = getEnemyPose(e, 'azrael', timeVal);
 
+      if (azPose) {
+        // ---- Azrael driven by SOA.AnimEnemies.evalAzraelPose ----
+        const azRootPitch = numOr(azPose.rootPitch, 0);
+        const azRootRoll = numOr(azPose.rootRoll, 0);
+        const azRootYOff = numOr(azPose.rootYOff, 0);
+        M.mat4TRS(matChar, e.x || 0, (e.y || 0) + azRootYOff, e.z || 0, azRootPitch, angle, azRootRoll, scale, scale, scale);
+        msReset(matChar);
+        const azPelvisY = resolvePelvisY(azPose.pelvisY, 0.94, 0.94 + Math.abs(swing) * 0.04 + stagDrop);
+        msMulTRS(0, azPelvisY, 0,
+          numOr(azPose.pelvisRx, 0), numOr(azPose.pelvisRy, 0), numOr(azPose.pelvisRz, 0), 1, 1, 1);
+
+        // Articulated obsidian legs & greaves (exact 0.43 knee / 0.44 shin proportions)
+        for (const s of [-1, 1]) {
+          const isLeftLeg = s === 1;
+          const hipRx = numOr(isLeftLeg ? azPose.lHipRx : azPose.rHipRx, isStaggered ? -0.68 : (s * swing * 0.55 - 0.10));
+          const kneeRx = numOr(isLeftLeg ? azPose.lKneeRx : azPose.rKneeRx, isStaggered ? 1.15 : Math.max(0.18, -s * swing * 0.4 + 0.20));
+          msPush();
+          msMulTRS(s * 0.30, 0.0, 0, hipRx, s * -0.10, s * 0.08, 1.15, 1.05, 1.15);
+          msDraw('hero_thigh', 'flesh_demon', ['obsidian_wall', 'stone_wall'], azSkin, { ...opts, roughness: 0.56 }, ['obsidian_wall']);
+          msMulTRS(0, -0.43, 0, kneeRx, 0, 0, 1, 1, 1);
+          msDraw('hero_shin', 'obsidian_wall', ['iron_forged', 'metal_dark'], obsArmor, { ...opts, metallic: 0.72, roughness: 0.34 });
+          msPop();
+        }
+
+        // Hunched torso carapace + recessed molten sternum vents + dynamic bat wings
+        msMulTRS(0, 0.34 + breathe, 0.02,
+          numOr(azPose.spineRx, stagHunch + atk * 0.28 + flinchTilt),
+          numOr(azPose.spineRy, isStaggered ? 0.08 : -atk * 0.30),
+          numOr(azPose.spineRz, 0),
+          1.12, 1.10, 1.12);
+        msDraw('demon_body', 'obsidian_wall', ['iron_forged', 'metal_dark'], [0.11, 0.11, 0.13], { ...opts, doubleSided: true, roughness: 0.48, metallic: 0.36, emissive: [0.012, 0.003, 0.001] });
+        {
+          const ventEm = [1.9, 0.48, 0.06];
+          msPush();
+          msMulTRS(0, 0.30, 0.30, 0.06, 0, 0, 0.034, 0.26, 0.022);
+          msDraw('cube', 'white', null, [1.0, 0.42, 0.06], { emissive: ventEm, noRim: true });
+          msPop();
+          msPush();
+          msMulTRS(-0.17, 0.16, 0.27, 0.06, 0, 0.38, 0.028, 0.18, 0.020);
+          msDraw('cube', 'white', null, [1.0, 0.42, 0.06], { emissive: [1.5, 0.36, 0.05], noRim: true });
+          msPop();
+          msPush();
+          msMulTRS(0.17, 0.16, 0.27, 0.06, 0, -0.38, 0.028, 0.18, 0.020);
+          msDraw('cube', 'white', null, [1.0, 0.42, 0.06], { emissive: [1.5, 0.36, 0.05], noRim: true });
+          msPop();
+        }
+        // Bat wings: wingFlare (additive X-spread scale delta), wingPitch (fold/unfurl), wingSweep (Y-yaw)
+        const wingSX = clampPoseVal((numOr(azPose.wingFlare, 0.15) + 1.0) * 0.96, 0.32, 2.8, 1.06);
+        const wingPitch = numOr(azPose.wingPitch, -0.06 + wingBreath);
+        const wingSweep = numOr(azPose.wingSweep, 0);
+        msPush();
+        msMulTRS(0, 0.02, -0.04, wingPitch, wingSweep, 0, wingSX, 1.06, 1.06);
+        msDraw('demon_wings', 'cloth', ['obsidian_wall'], [0.045, 0.036, 0.048], { ...opts, doubleSided: true, roughness: 0.90, metallic: 0.0, noRim: true });
+        msPop();
+
+        // Skull helm + molten ember eyes
+        msPush();
+        msMulTRS(0, 0.78, 0.18,
+          numOr(azPose.headRx, isStaggered ? 0.42 : (0.04 + flinchTilt * 0.5)),
+          numOr(azPose.headRy, 0), numOr(azPose.headRz, 0),
+          1.24, 1.24, 1.24);
+        msDraw('demon_head', 'obsidian_wall', ['iron_forged', 'metal_dark'], [0.11, 0.11, 0.13], { ...opts, roughness: 0.48, metallic: 0.36, emissive: [0.012, 0.003, 0.001] });
+        msMulTRS(0, 0.04, 0.24, 0, 0, 0, 0.15, 0.042, 0.045);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: [2.8, 0.65, 0.10] });
+        msPop();
+
+        // Right arm (-X): notched obsidian greatsword with crimson-orange rune fuller
+        msPush();
+        msMulTRS(-0.68, 0.46, 0.06,
+          numOr(azPose.rShRx, isStaggered ? -0.18 : (-0.52 - atk * 1.15)),
+          numOr(azPose.rShRy, -0.22),
+          numOr(azPose.rShRz, -0.28),
+          1.08, 1.08, 1.08);
+        msDraw('hero_upper_arm', 'obsidian_wall', ['iron_forged'], obsArmor, { ...opts, metallic: 0.68, roughness: 0.34 });
+        msMulTRS(0, -0.29, 0, numOr(azPose.rElbRx, isStaggered ? -0.45 : (-0.88 + atk * 0.45)), 0, 0.14, 1, 1, 1);
+        msDraw('hero_forearm', 'iron_forged', ['metal_dark'], obsArmor, { ...opts, metallic: 0.84, roughness: 0.30 });
+        msMulTRS(0, -0.26, 0.06,
+          numOr(azPose.wepRx, isStaggered ? 1.65 : (1.18 + atk * 0.38 - wCoil * 0.42)),
+          numOr(azPose.wepRy, 0.10),
+          numOr(azPose.wepRz, -0.16),
+          1.48, 1.48, 1.48);
+        if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.95, 0, glintVal * 1.2, 1.0, 0.62, 0.22);
+        if (!isShadowPass) pushEntityTrail(e, 0.22, 1.42, TRAIL_COL_AZRAEL, !!azPose.trailActive);
+        msDraw('weapon_greatsword', 'steel_burnished', ['iron_forged', 'metal_dark'], [0.15, 0.16, 0.20], { ...opts, emissive: [0.02, 0.004, 0.0], metallic: 0.90, roughness: 0.28 });
+        msPush();
+        msMulTRS(0, 0.84, 0, 0, 0, 0, 0.022, 1.04, 0.064);
+        msDraw('cube', 'white', null, [1.0, 0.35, 0.06], { emissive: [2.8, 0.52, 0.06], noRim: true });
+        msPop();
+        msPush();
+        msMulTRS(0, 0.155, 0.048, 0, 0, 0, 0.045, 0.045, 0.032);
+        msDraw('sphere', 'white', null, [1.0, 0.4, 0.08], { emissive: [2.4, 0.42, 0.05], noRim: true });
+        msPop();
+        msPop();
+
+        // Left arm (+X): crooked clawed obsidian bracer
+        msPush();
+        msMulTRS(0.68, 0.46, 0.06,
+          numOr(azPose.lShRx, isStaggered ? -0.10 : (-0.42 + swing * 0.35)),
+          numOr(azPose.lShRy, 0.18), numOr(azPose.lShRz, 0.26),
+          1.06, 1.06, 1.06);
+        msDraw('hero_upper_arm', 'obsidian_wall', ['iron_forged'], obsArmor, { ...opts, metallic: 0.68, roughness: 0.34 });
+        msMulTRS(0, -0.29, 0, numOr(azPose.lElbRx, isStaggered ? -0.35 : -0.92), 0, -0.16, 1, 1, 1);
+        msDraw('hero_forearm', 'iron_forged', ['metal_dark'], obsArmor, { ...opts, metallic: 0.84, roughness: 0.30 });
+        msPop();
+        return;
+      }
+
+      // ---- Fallback pose (SOA.AnimEnemies absent) ----
       msReset(matChar);
       msMulTRS(0, 0.94 + Math.abs(swing) * 0.04 + stagDrop, 0, 0, 0, 0, 1, 1, 1);
 
@@ -3040,6 +3462,74 @@
 
     if (type.includes('demon') || type.includes('brute')) {
       const dSkin = tint || [0.42, 0.14, 0.13];
+      if (poseOk) {
+        msReset(matChar);
+        const dpY = resolvePelvisY(genPose.pelvisY, 1.16, 1.16 + Math.abs(swing) * 0.05) - dPelvisDrop;
+        msMulTRS(0, dpY, 0,
+          numOr(genPose.pelvisRx, 0) + dTorsoPitch * 0.45,
+          numOr(genPose.pelvisRy, 0) + dTorsoYaw * 0.45,
+          numOr(genPose.pelvisRz, 0) + dTorsoRoll * 0.45,
+          1, 1, 1);
+        // Hunched brute torso + tattered wings
+        msPush();
+        msMulTRS(0, 0, 0,
+          numOr(genPose.spineRx, atk * 0.24 + flinchTilt) + dTorsoPitch * 0.55,
+          numOr(genPose.spineRy, 0) + dTorsoYaw * 0.55,
+          numOr(genPose.spineRz, 0) + dTorsoRoll * 0.55,
+          1, 1, 1);
+        msDraw('demon_body', 'flesh_demon', ['obsidian_wall'], dSkin, { ...opts, doubleSided: true, roughness: 0.52 }, ['obsidian_wall']);
+        msPush();
+        msMulTRS(0, 0.04, -0.05, numOr(genPose.wingFlap, 0) * 0.72, 0, 0, 1.02, 1.02, 1.02);
+        msDraw('demon_wings', 'cloth', ['obsidian_wall'], [0.04, 0.03, 0.04], { ...opts, doubleSided: true, roughness: 0.90, metallic: 0.0, noRim: true });
+        msPop();
+        msPush();
+        msMulTRS(0, 0.74, 0.14,
+          numOr(genPose.headRx, 0) + dHeadSnap * 0.65,
+          numOr(genPose.headRy, 0), numOr(genPose.headRz, 0),
+          1.18, 1.18, 1.18);
+        msDraw('demon_head', 'flesh_demon', ['obsidian_wall'], [0.30, 0.11, 0.11], opts);
+        msMulTRS(0, 0.035, 0.245, 0, 0, 0, 0.20, 0.06, 0.05);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
+        msPop();
+        msPop(); // end torso
+        // Legs (articulated thigh + shin)
+        for (let s = -1; s <= 1; s += 2) {
+          const isLeftLeg = s === 1;
+          const hipRx = numOr(isLeftLeg ? genPose.lHipRx : genPose.rHipRx, s * swing);
+          const hipRy = numOr(isLeftLeg ? genPose.lHipRy : genPose.rHipRy, 0);
+          const hipRz = numOr(isLeftLeg ? genPose.lHipRz : genPose.rHipRz, s * 0.04);
+          const knee = numOr(isLeftLeg ? genPose.lKneeRx : genPose.rKneeRx, 0.16) + dKneeBend;
+          msPush();
+          msMulTRS(s * 0.30, -0.28, 0, hipRx, hipRy, hipRz, 1.25, 1.0, 1.25);
+          msDraw('hero_thigh', 'flesh_demon', ['obsidian_wall'], dSkin, { ...opts, roughness: 0.55 }, ['obsidian_wall']);
+          msMulTRS(0, -0.43, 0, knee, 0, 0, 1, 1, 1);
+          msDraw('hero_shin', 'flesh_demon', ['obsidian_wall'], dSkin, { ...opts, roughness: 0.55 }, ['obsidian_wall']);
+          msPop();
+        }
+        // Articulated arms: right wields notched axe, left grasping claw
+        for (let s = -1; s <= 1; s += 2) {
+          const isLeftArm = s === 1;
+          const shRx = numOr(isLeftArm ? genPose.lShRx : genPose.rShRx, isLeftArm ? (-0.25 + swing * 0.5) : (-0.45 - atk * 1.4));
+          const shRy = numOr(isLeftArm ? genPose.lShRy : genPose.rShRy, 0);
+          const shRz = numOr(isLeftArm ? genPose.lShRz : genPose.rShRz, s * 0.18) + s * dArmSplay;
+          const elb = numOr(isLeftArm ? genPose.lElbRx : genPose.rElbRx, -0.5);
+          msPush();
+          msMulTRS(s * 0.62, 0.42, 0.04, shRx, shRy, shRz, 1.50, 1.18, 1.50);
+          msDraw('hero_upper_arm', 'flesh_demon', ['obsidian_wall'], dSkin, { ...opts, roughness: 0.55 }, ['obsidian_wall']);
+          msMulTRS(0, -0.29, 0, elb, 0, 0, 1, 1, 1);
+          msDraw('hero_forearm', 'flesh_demon', ['obsidian_wall'], dSkin, { ...opts, roughness: 0.55 }, ['obsidian_wall']);
+          if (!isLeftArm) {
+            msMulTRS(0, -0.26, 0.08,
+              numOr(genPose.wepRx, 1.3), numOr(genPose.wepRy, 0), numOr(genPose.wepRz, 0),
+              0.90, 0.90, 0.90);
+            if (!isShadowPass) pushEntityTrail(e, 0.20, 1.10, TRAIL_COL_DEMON_AXE, !!genPose.trailActive);
+            msDraw('weapon_axe', 'iron_forged', ['metal_dark'], [0.30, 0.24, 0.24], { ...opts, metallic: 0.90, roughness: 0.32 });
+          }
+          msPop();
+        }
+        msPop(); // end pelvis group
+        return;
+      }
       M.mat4TRS(matSub, 0, 1.16 + Math.abs(swing) * 0.05, 0, atk * 0.24 + flinchTilt, 0, 0, 1, 1, 1);
       M.mat4Multiply(matJoint, matChar, matSub);
       drawPBRMesh('demon_body', matJoint, 'flesh_demon', dSkin, { ...opts, doubleSided: true, roughness: 0.52 }, ['obsidian_wall']);
@@ -3065,6 +3555,61 @@
     }
 
     if (isImp) {
+      if (poseOk) {
+        msReset(matChar);
+        msPush();
+        const iy = resolvePelvisY(genPose.pelvisY, 0.58, 0.58) - dPelvisDrop;
+        msMulTRS(0, iy, 0.06, 0, 0, 0, 1, 1, 1);
+        // Half-scale hunched demon body + fluttering wings + horned head
+        msPush();
+        msMulTRS(0, 0, 0,
+          numOr(genPose.pelvisRx, 0) + numOr(genPose.spineRx, 0.28 + atk * 0.25 + flinchTilt) + dTorsoPitch,
+          numOr(genPose.pelvisRy, 0) + numOr(genPose.spineRy, 0) + dTorsoYaw,
+          numOr(genPose.pelvisRz, 0) + numOr(genPose.spineRz, 0) + dTorsoRoll,
+          0.60, 0.58, 0.60);
+        msDraw('demon_body', 'flesh_demon', ['obsidian_wall'], tint || [0.46, 0.12, 0.10], { ...opts, doubleSided: true }, ['obsidian_wall']);
+        msPush();
+        msMulTRS(0, 0.20, -0.05, numOr(genPose.wingFlap, 0) * 0.85, 0, 0, 1, 1, 1);
+        msDraw('demon_wings', 'cloth', ['obsidian_wall'], [0.04, 0.03, 0.035], { ...opts, doubleSided: true, roughness: 0.90, metallic: 0.0, noRim: true });
+        msPop();
+        msPush();
+        msMulTRS(0, 0.72, 0.20,
+          numOr(genPose.headRx, 0.22) + dHeadSnap * 0.60,
+          numOr(genPose.headRy, 0), numOr(genPose.headRz, 0),
+          1.30, 1.34, 1.30);
+        msDraw('helm_horned', 'flesh_demon', ['obsidian_wall'], [0.34, 0.09, 0.09], opts);
+        msMulTRS(0, 0.02, 0.20, 0, 0, 0, 0.18, 0.06, 0.06);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: [2.4, 0.55, 0.10] });
+        msPop();
+        msPop();
+        // Stubby articulated legs
+        for (let s = -1; s <= 1; s += 2) {
+          const isLeftLeg = s === 1;
+          const hipRx = numOr(isLeftLeg ? genPose.lHipRx : genPose.rHipRx, s * swing * 1.1) + numOr(isLeftLeg ? genPose.lKneeRx : genPose.rKneeRx, 0.25) * 0.35 + dKneeBend * 0.5;
+          msPush();
+          msMulTRS(s * 0.16, -0.13, 0, hipRx, 0, s * 0.05, 0.52, 0.46, 0.52);
+          msDraw('limb', 'flesh_demon', ['obsidian_wall'], [0.32, 0.09, 0.09], opts);
+          msPop();
+        }
+        // Small bent-elbow arms with glowing hellfire palms
+        for (let s = -1; s <= 1; s += 2) {
+          const isLeftArm = s === 1;
+          const shRx = numOr(isLeftArm ? genPose.lShRx : genPose.rShRx, -0.8 - atk * 1.1);
+          const shRy = numOr(isLeftArm ? genPose.lShRy : genPose.rShRy, 0);
+          const shRz = numOr(isLeftArm ? genPose.lShRz : genPose.rShRz, s * 0.25) + s * dArmSplay;
+          const elb = numOr(isLeftArm ? genPose.lElbRx : genPose.rElbRx, -0.6);
+          msPush();
+          msMulTRS(s * 0.32, 0.22, 0.08, shRx, shRy, shRz, 0.62, 0.62, 0.62);
+          msDraw('hero_upper_arm', 'flesh_demon', ['obsidian_wall'], [0.32, 0.09, 0.09], opts);
+          msMulTRS(0, -0.29, 0, elb, 0, 0, 1, 1, 1);
+          msDraw('hero_forearm', 'flesh_demon', ['obsidian_wall'], [0.50, 0.14, 0.09], { ...opts, emissive: [0.42, 0.09, 0.02] });
+          msMulTRS(0, -0.26, 0.02, 0, 0, 0, 0.9, 0.9, 0.9);
+          msDraw('sphere', 'white', null, [1.0, 0.5, 0.14], { emissive: [1.8, 0.42, 0.08], noRim: true });
+          msPop();
+        }
+        msPop();
+        return;
+      }
       M.mat4TRS(matSub, 0, 0.58 + Math.abs(swing) * 0.08, 0.06, 0.28 + atk * 0.25 + flinchTilt, 0, 0, 0.60, 0.58, 0.60);
       M.mat4Multiply(matJoint, matChar, matSub);
       drawPBRMesh('demon_body', matJoint, 'flesh_demon', tint || [0.46, 0.12, 0.10], { ...opts, doubleSided: true }, ['obsidian_wall']);
@@ -3083,6 +3628,145 @@
     }
 
     if (isArchbishop) {
+      const malPose = getEnemyPose(e, 'malakor', timeVal);
+      if (malPose) {
+        // ---- Archbishop Malakor driven by SOA.AnimEnemies.evalMalakorPose ----
+        const malRootY = (e.y || 0) + numOr(malPose.rootYOff, 0) + numOr(malPose.hoverY, 0);
+        M.mat4TRS(matChar, e.x || 0, malRootY, e.z || 0,
+          numOr(malPose.rootPitch, 0), angle, numOr(malPose.rootRoll, 0), scale, scale, scale);
+        msReset(matChar);
+        const malPelvisY = resolvePelvisY(malPose.pelvisY, 0.88, 0.88);
+        msMulTRS(0, malPelvisY, 0,
+          numOr(malPose.pelvisRx, 0), numOr(malPose.pelvisRy, 0), numOr(malPose.pelvisRz, 0), 1, 1, 1);
+
+        // Articulated crimson-velvet legs with chased-gold greaves
+        for (const s of [-1, 1]) {
+          const isLeftLeg = s === 1;
+          const hipRx = numOr(isLeftLeg ? malPose.lHipRx : malPose.rHipRx, 0);
+          const kneeRx = numOr(isLeftLeg ? malPose.lKneeRx : malPose.rKneeRx, 0.08);
+          msPush();
+          msMulTRS(s * 0.17, 0.0, 0, hipRx, 0, s * 0.03, 0.94, 1.0, 0.94);
+          msDraw('hero_thigh', 'cloth_crimson_velvet', ['cloth'], [0.18, 0.025, 0.038], opts);
+          msMulTRS(0, -0.43, 0, kneeRx, 0, 0, 1, 1, 1);
+          msDraw('hero_shin', 'gold_filigree', ['gold_trim'], [0.64, 0.47, 0.18], { ...opts, metallic: 0.78, roughness: 0.34 });
+          msPop();
+        }
+
+        // Torso group: center 0.37 above pelvis (rest torso center ~1.25)
+        msPush();
+        msMulTRS(0, 0.37, 0,
+          numOr(malPose.spineRx, 0), numOr(malPose.spineRy, 0), numOr(malPose.spineRz, 0),
+          1.14, 1.16, 1.14);
+        msDraw('torso_robe', 'cloth_crimson_velvet', ['cloth'], [0.24, 0.032, 0.042], { ...opts, roughness: 0.86, doubleSided: true });
+        // Flowing crimson capelet / stole sway driven by capeSway
+        const capeSway = numOr(malPose.capeSway, 0);
+        if (hasMesh('cloak') || hasMesh('hero_cape_upper')) {
+          msPush();
+          msMulTRS(0, 0.20, -0.15, -0.08 + capeSway * 0.55, 0, capeSway * 0.85, 1.10, 1.10, 0.30);
+          msDraw(hasMesh('cloak') ? 'cloak' : 'hero_cape_upper', 'cloth_crimson_velvet', ['cloth'], [0.17, 0.022, 0.032], { ...opts, doubleSided: true, roughness: 0.88 });
+          msPop();
+        }
+        // Vertical gold filigree chest stole trim (sways subtly with cape)
+        msPush();
+        msMulTRS(0, -0.02, 0.22, 0, 0, capeSway * 0.38, 0.12, 0.92, 0.028);
+        msDraw('cube', 'gold_filigree', ['gold_trim'], [0.80, 0.58, 0.18], { ...opts, metallic: 0.92, roughness: 0.26 });
+        msPop();
+        for (const s of [-1, 1]) {
+          msPush();
+          msMulTRS(s * 0.42, 0.36, 0, 0, 0, s * -0.18, 0.86, 0.82, 0.86);
+          msDraw('hero_pauldron_sleek', 'gold_filigree', ['gold_trim'], [0.82, 0.60, 0.20], { ...opts, metallic: 0.92, roughness: 0.24 });
+          msPop();
+        }
+
+        // Skull + tall arched bone-mitre + rotating eclipse halo (haloSpeed)
+        msPush();
+        msMulTRS(0, 0.56, 0.02,
+          numOr(malPose.headRx, 0), numOr(malPose.headRy, 0), numOr(malPose.headRz, 0),
+          1.02, 1.02, 1.02);
+        msDraw('skull', 'bone', ['bone'], [0.72, 0.64, 0.50], opts);
+        msPush();
+        msMulTRS(0, 0.12, -0.02, -0.06, 0, 0, 0.82, 0.88, 0.82);
+        msDraw('helm_wizard', 'cloth_crimson_velvet', ['cloth'], [0.20, 0.026, 0.036], opts);
+        msPop();
+        for (const s of [-1, 1]) {
+          msPush();
+          msMulTRS(s * 0.08, 0.24, 0.04, -0.08, 0, s * -0.16, 0.055, 0.32, 0.16);
+          msDraw('cube', 'bone', ['bone'], [0.72, 0.64, 0.50], { ...opts, roughness: 0.72 });
+          msPop();
+        }
+        const haloRate = numOr(malPose.haloSpeed, 1.0);
+        msPush();
+        msMulTRS(0, 0.40 + Math.sin(timeVal * 2.8) * 0.05, -0.12, Math.PI * 0.5, timeVal * 0.75 * haloRate, 0, 1.72, 1.72, 1.72);
+        msDraw('helm_crown', 'gold_filigree', ['gold_trim'], [0.88, 0.64, 0.18], { ...opts, emissive: [0.32, 0.15, 0.02], metallic: 0.94, roughness: 0.20 });
+        msPop();
+        msPop(); // end head
+
+        // Right arm (-X): ornate Eclipse Crozier
+        msPush();
+        msMulTRS(-0.44, 0.26, 0.05,
+          numOr(malPose.rShRx, -0.54), numOr(malPose.rShRy, 0), numOr(malPose.rShRz, -0.14),
+          0.86, 0.76, 0.86);
+        msDraw('hero_upper_arm', 'cloth_crimson_velvet', ['cloth'], [0.22, 0.030, 0.040], opts);
+        msMulTRS(0, -0.28, 0, numOr(malPose.rElbRx, -0.68), 0, 0, 1, 1, 1);
+        msDraw('hero_forearm', 'gold_filigree', ['gold_trim'], [0.72, 0.54, 0.20], { ...opts, metallic: 0.88, roughness: 0.28 });
+        msMulTRS(0, -0.24, 0.08,
+          numOr(malPose.wepRx, 1.32), numOr(malPose.wepRy, 0), numOr(malPose.wepRz, 0),
+          1.24, 1.24, 1.24);
+        if (!isShadowPass) pushEntityTrail(e, 0.12, 1.20, TRAIL_COL_MALAKOR, !!malPose.trailActive);
+        msDraw('weapon_staff', 'gold_filigree', ['gold_trim'], [0.72, 0.52, 0.18], { ...opts, emissive: [0.06, 0.02, 0.005], metallic: 0.90, roughness: 0.24 });
+        // Dark iron eclipse core floating atop crozier prongs
+        msMulTRS(0, 0.98, 0, 0, timeVal * 1.6, 0, 1.0, 1.0, 1.0);
+        msDraw('helm_crown', 'iron_forged', ['metal_dark'], [0.16, 0.12, 0.14], { ...opts, emissive: [0.35, 0.10, 0.02], metallic: 0.90, roughness: 0.26 });
+        msMulTRS(0, 0.02, 0, 0, 0, 0, 0.11, 0.11, 0.11);
+        msDraw('sphere', 'white', null, [1.0, 0.48, 0.10], { emissive: [2.8, 0.92, 0.16], noRim: true });
+        msPop();
+
+        // Left arm (+X): articulated crimson sleeve + gold gauntlet holding swaying bronze octagonal censer
+        const censerSwing = numOr(malPose.censerSwing, 0);
+        msPush();
+        msMulTRS(0.44, 0.26, 0.05,
+          numOr(malPose.lShRx, -0.42), numOr(malPose.lShRy, 0), numOr(malPose.lShRz, 0.14),
+          0.86, 0.76, 0.86);
+        msDraw('hero_upper_arm', 'cloth_crimson_velvet', ['cloth'], [0.22, 0.030, 0.040], opts);
+        msMulTRS(0, -0.28, 0, numOr(malPose.lElbRx, -0.72), 0, 0, 1, 1, 1);
+        msDraw('hero_forearm', 'gold_filigree', ['gold_trim'], [0.72, 0.54, 0.20], { ...opts, metallic: 0.88, roughness: 0.28 });
+        // Hanging chain + bronze octagonal censer swinging under gravity (censerSwing)
+        msPush();
+        msMulTRS(0, -0.24, 0.06, censerSwing, 0, censerSwing * 0.55, 1, 1, 1);
+        // Chain links
+        msPush();
+        msMulTRS(0, -0.15, 0, 0, 0, 0, 0.022, 0.30, 0.022);
+        msDraw('cylinder', 'gold_filigree', ['gold_trim'], [0.58, 0.42, 0.18], { ...opts, metallic: 0.88, roughness: 0.30 });
+        msPop();
+        // Censer body assembly at chain bottom
+        msPush();
+        msMulTRS(0, -0.38, 0, 0, timeVal * 0.35, 0, 1, 1, 1);
+        msPush();
+        msMulTRS(0, 0, 0, 0, Math.PI / 8, 0, 0.22, 0.17, 0.22);
+        msDraw('cylinder', 'bronze_engraved', ['gold_trim'], [0.72, 0.50, 0.20], { ...opts, metallic: 0.90, roughness: 0.30, emissive: [0.20, 0.06, 0.01] });
+        msPop();
+        msPush();
+        msMulTRS(0, 0.105, 0, 0, 0, 0, 0.16, 0.07, 0.16);
+        msDraw('cylinder', 'bronze_engraved', ['gold_trim'], [0.66, 0.46, 0.18], { ...opts, metallic: 0.90, roughness: 0.28 });
+        msPop();
+        msPush();
+        msMulTRS(0, -0.15, 0, 0, 0, 0, 0.055, 0.10, 0.055);
+        msDraw('sphere', 'gold_filigree', ['gold_trim'], [0.64, 0.44, 0.16], { ...opts, metallic: 0.90, roughness: 0.28 });
+        msPop();
+        // Smoldering sacramental embers pulsing inside the pierced censer
+        const censerFl = 0.84 + 0.16 * Math.sin(timeVal * 6.2 + (e.x || 0));
+        msPush();
+        msMulTRS(0, 0.135, 0, 0, 0, 0, 0.11, 0.08, 0.11);
+        msDraw('sphere', 'burning_coals', ['white'], [1.0, 0.52, 0.10], { emissive: [2.5 * censerFl, 0.72 * censerFl, 0.10 * censerFl], noRim: true }, ['white']);
+        msPop();
+        msPop(); // end censer body
+        msPop(); // end pendulum
+        msPop(); // end left arm
+        msPop(); // end torso
+        return;
+      }
+
+      // ---- Fallback pose (SOA.AnimEnemies absent) ----
       // Deep dark crimson velvet vestments, gold filigree trim, arched bone-mitre, ornate eclipse crozier!
       const mDrop = isStaggered ? -0.26 : (e.airborneHeight || 0);
       const mBow = isStaggered ? 0.36 : (atk * 0.18 + flinchTilt);
@@ -3150,6 +3834,97 @@
     }
 
     if (isWarden) {
+      const morPose = getEnemyPose(e, 'morvath', timeVal);
+      if (morPose) {
+        // ---- Morvath, the Plague Warden — full articulated rig driven by evalMorvathPose ----
+        const morRootY = (e.y || 0) + numOr(morPose.rootYOff, 0) + numOr(morPose.hoverY, 0);
+        M.mat4TRS(matChar, e.x || 0, morRootY, e.z || 0,
+          numOr(morPose.rootPitch, 0), angle, numOr(morPose.rootRoll, 0), scale, scale, scale);
+        msReset(matChar);
+        const morPelvisY = resolvePelvisY(morPose.pelvisY, 0.84, 0.84);
+        msMulTRS(0, morPelvisY, 0,
+          numOr(morPose.pelvisRx, 0), numOr(morPose.pelvisRy, 0), numOr(morPose.pelvisRz, 0), 1, 1, 1);
+
+        // Articulated grave-iron greaves + mossy knee plates
+        for (const s of [-1, 1]) {
+          const isLeftLeg = s === 1;
+          const hipRx = numOr(isLeftLeg ? morPose.lHipRx : morPose.rHipRx, 0);
+          const kneeRx = numOr(isLeftLeg ? morPose.lKneeRx : morPose.rKneeRx, 0.12);
+          msPush();
+          msMulTRS(s * 0.22, 0.0, 0, hipRx, 0, s * 0.04, 1.25, 1.0, 1.25);
+          msDraw('hero_thigh', 'iron_forged', ['metal_dark'], [0.22, 0.30, 0.24], opts);
+          msMulTRS(0, -0.43, 0, kneeRx, 0, 0, 1, 1, 1);
+          msDraw('hero_shin', 'iron_forged', ['metal_dark'], [0.22, 0.30, 0.24], opts);
+          msPop();
+        }
+
+        // Torso group: center 0.38 above pelvis (rest torso center ~1.22)
+        msMulTRS(0, 0.38, 0,
+          numOr(morPose.spineRx, 0.18), numOr(morPose.spineRy, 0), numOr(morPose.spineRz, 0),
+          1.14, 1.10, 1.14);
+        msDraw('torso_armored', 'iron_forged', ['metal_dark'], tint || [0.20, 0.32, 0.24], { ...opts, roughness: 0.52, metallic: 0.72 });
+        // Bone pauldrons anchored to torso shoulders
+        for (const s of [-1, 1]) {
+          msPush();
+          msMulTRS(s * 0.44, 0.31, 0.12, 0, 0, s * -0.22, 0.88, 0.86, 0.88);
+          msDraw('hero_pauldron_sleek', 'bone', ['bone'], [0.72, 0.68, 0.54], opts);
+          msPop();
+        }
+        // Horned helm + burning blight-green gaze
+        msPush();
+        msMulTRS(0, 0.45, 0.19,
+          numOr(morPose.headRx, 0.18), numOr(morPose.headRy, 0), numOr(morPose.headRz, 0),
+          1.04, 1.04, 1.04);
+        msDraw('helm_horned', 'iron_forged', ['metal_dark'], [0.22, 0.32, 0.24], opts);
+        msMulTRS(0, 0.02, 0.15, 0, 0, 0, 0.20, 0.052, 0.050);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: [0.24, 1.55, 0.46] });
+        msPop();
+
+        // Right arm (-X): articulated warhammer arm
+        msPush();
+        msMulTRS(-0.46, 0.22, 0.13,
+          numOr(morPose.rShRx, -0.50), numOr(morPose.rShRy, 0), numOr(morPose.rShRz, -0.14),
+          1.35, 1.35, 1.35);
+        msDraw('hero_upper_arm', 'iron_forged', ['metal_dark'], [0.22, 0.30, 0.24], opts);
+        msMulTRS(0, -0.29, 0, numOr(morPose.rElbRx, -0.80), 0, 0, 1, 1, 1);
+        msDraw('hero_forearm', 'iron_forged', ['metal_dark'], [0.22, 0.30, 0.24], opts);
+        msMulTRS(0, -0.26, 0.08,
+          numOr(morPose.wepRx, 1.25), numOr(morPose.wepRy, 0), numOr(morPose.wepRz, 0),
+          0.78, 0.78, 0.78);
+        if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.95, 0, glintVal * 1.15, 0.42, 1.0, 0.55);
+        if (!isShadowPass) pushEntityTrail(e, 0.16, 1.22, TRAIL_COL_MORVATH, !!morPose.trailActive);
+        msDraw('weapon_hammer', 'iron_forged', ['metal_dark'], [0.24, 0.36, 0.26], { ...opts, emissive: [0.16, 0.85, 0.32], metallic: 0.85, roughness: 0.30 });
+        msPop();
+
+        // Left arm (+X): articulated armored claw / plague-channeling gauntlet
+        msPush();
+        msMulTRS(0.46, 0.22, 0.13,
+          numOr(morPose.lShRx, -0.42), numOr(morPose.lShRy, 0), numOr(morPose.lShRz, 0.16),
+          1.32, 1.32, 1.32);
+        msDraw('hero_upper_arm', 'iron_forged', ['metal_dark'], [0.20, 0.28, 0.23], opts);
+        msMulTRS(0, -0.29, 0, numOr(morPose.lElbRx, -0.90), 0, 0, 1, 1, 1);
+        msDraw('hero_forearm', 'bone', ['bone'], [0.52, 0.50, 0.42], { ...opts, roughness: 0.68, metallic: 0.28 });
+        // Skeletal gauntlet palm + three splayed iron talons + channelled blight ember
+        msPush();
+        msMulTRS(0, -0.26, 0.05, 0.22, 0, 0, 1, 1, 1);
+        msDraw('sphere', 'bone', ['bone'], [0.58, 0.56, 0.46], { ...opts, roughness: 0.68 });
+        msPush();
+        msMulTRS(0, 0.02, 0.11, 0, 0, 0, 0.085, 0.09, 0.085);
+        msDraw('sphere', 'white', null, [0.3, 1.0, 0.5], { emissive: [0.22, 1.50, 0.52], noRim: true });
+        msPop();
+        for (let c = 0; c < 3; c++) {
+          const ca = (c - 1) * 0.55;
+          msPush();
+          msMulTRS(Math.sin(ca) * 0.10, 0.05, 0.10 + Math.cos(ca) * 0.05, 0.85, ca, 0, 0.038, 0.26, 0.038);
+          msDraw('cube', 'iron_forged', ['metal_dark'], [0.20, 0.28, 0.22], { ...opts, metallic: 0.80, roughness: 0.34, emissive: [0.10, 0.55, 0.20] });
+          msPop();
+        }
+        msPop();
+        msPop(); // end left arm
+        msPop(); // end torso
+        return;
+      }
+      // ---- Fallback pose (SOA.AnimEnemies absent) ----
       for (const s of [-1, 1]) {
         M.mat4TRS(matSub, s * 0.24, 0.84, 0, s * swing, 0, 0, 1.15, 0.86, 1.15);
         M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('limb', matJoint, 'iron_forged', [0.22, 0.30, 0.24], opts, ['metal_dark']);
@@ -3175,6 +3950,26 @@
       const skitterBob = Math.abs(Math.sin(timeVal * 3.4 + phase)) * 0.035 * idleFactor;
       const rearRx = -wCoil * (wStyle === 'pounce' || wStyle === 'lunge' ? 0.48 : 0.36) + atk * 0.26;
       const rearY = Math.abs(swing) * 0.06 + skitterBob + wCoil * 0.14;
+      if (poseOk) {
+        msReset(matChar);
+        const spY = (genPose.pelvisY !== undefined ? numOr(genPose.pelvisY, 0) : rearY) - dPelvisDrop * 0.5;
+        msPush();
+        msMulTRS(0, spY, numOr(genPose.pelvisZ, 0),
+          numOr(genPose.pelvisRx, rearRx) + numOr(genPose.spineRx, 0) + dTorsoPitch,
+          numOr(genPose.pelvisRy, 0) + numOr(genPose.spineRy, 0) + dTorsoYaw,
+          numOr(genPose.pelvisRz, skitterTilt) + numOr(genPose.spineRz, 0) + dTorsoRoll,
+          1, 1, 1);
+        msDraw('spider_body', 'flesh_demon', ['obsidian_wall'], tint || [0.16, 0.22, 0.18], { ...opts, roughness: 0.48, emissive: [0.05, 0.18, 0.10] });
+        if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.48, 0.68, glintVal, 0.55, 1.0, 0.45);
+        msPush();
+        msMulTRS(0, 0.42, 0.58 - wCoil * 0.06,
+          numOr(genPose.headRx, 0), numOr(genPose.headRy, 0), numOr(genPose.headRz, 0),
+          0.16, 0.08, 0.08);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
+        msPop();
+        msPop();
+        return;
+      }
       M.mat4TRS(matSub, 0, rearY, -wCoil * 0.10, rearRx, Math.sin(timeVal * 2.2 + phase) * 0.06 * idleFactor, skitterTilt, 1, 1, 1);
       M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('spider_body', matJoint, 'flesh_demon', tint || [0.16, 0.22, 0.18], { ...opts, roughness: 0.48, emissive: [0.05, 0.18, 0.10] }, ['obsidian_wall']);
       if (glintVal > 0) recordTelegraphGlintFromMat(matJoint, 0, 0.48, 0.68, glintVal, 0.55, 1.0, 0.45);
@@ -3188,6 +3983,27 @@
       const crouchY = Math.abs(swing) * 0.10 - 0.05 * idleFactor - wCoil * 0.14 + crouchBreath;
       const crouchRx = -atk * 0.22 + 0.08 * idleFactor - wCoil * (wStyle === 'bite' ? 0.22 : 0.32);
       const coilZ = -wCoil * 0.18 + atk * 0.16;
+      if (poseOk) {
+        msReset(matChar);
+        const hY = (genPose.pelvisY !== undefined ? numOr(genPose.pelvisY, 0) : crouchY) - dPelvisDrop * 0.5;
+        msPush();
+        msMulTRS(0, hY, genPose.pelvisZ !== undefined ? numOr(genPose.pelvisZ, 0) : coilZ,
+          numOr(genPose.pelvisRx, crouchRx) + numOr(genPose.spineRx, 0) + dTorsoPitch,
+          numOr(genPose.pelvisRy, 0) + numOr(genPose.spineRy, 0) + dTorsoYaw,
+          numOr(genPose.pelvisRz, 0) + numOr(genPose.spineRz, 0) + dTorsoRoll,
+          1, 1, 1);
+        msDraw('hound_body', 'fur_wolf', ['cloth'], tint || [0.26, 0.12, 0.10], { ...opts, roughness: 0.82 });
+        if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.74, 0.86, glintVal, 1.0, 0.78, 0.32);
+        msPush();
+        msMulTRS(0, 0.72, 0.78,
+          numOr(genPose.headRx, 0) + dHeadSnap * 0.65,
+          numOr(genPose.headRy, 0), numOr(genPose.headRz, 0),
+          0.16, 0.06, 0.06);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
+        msPop();
+        msPop();
+        return;
+      }
       M.mat4TRS(matSub, 0, crouchY, coilZ, crouchRx, Math.sin(timeVal * 1.9 + phase) * 0.07 * idleFactor, 0, 1, 1 - wCoil * 0.08, 1 + wCoil * 0.06);
       M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('hound_body', matJoint, 'fur_wolf', tint || [0.26, 0.12, 0.10], { ...opts, roughness: 0.82 }, ['cloth']);
       if (glintVal > 0) recordTelegraphGlintFromMat(matJoint, 0, 0.74, 0.86, glintVal, 1.0, 0.78, 0.32);
@@ -3202,6 +4018,38 @@
       const isSweep = wStyle === 'sweep' || wStyle === 'cleave';
       const torsoRx = atk * 0.32 + flinchTilt - (isSweep ? 0.10 : 0.26) * wCoil;
       const torsoRy = isSweep ? (-0.52 * wCoil + atk * 0.65) : 0;
+      if (poseOk) {
+        msReset(matChar);
+        const gy = resolvePelvisY(genPose.pelvisY, 0.85, 0.85 + Math.abs(swing) * 0.06 + heavyBreath - wCoil * 0.08) - dPelvisDrop;
+        msPush();
+        msMulTRS(0, gy, 0,
+          numOr(genPose.pelvisRx, torsoRx) + numOr(genPose.spineRx, 0) + dTorsoPitch,
+          numOr(genPose.pelvisRy, torsoRy) + numOr(genPose.spineRy, 0) + dTorsoYaw,
+          numOr(genPose.pelvisRz, rockRz) + numOr(genPose.spineRz, 0) + dTorsoRoll,
+          1, 1, 1);
+        msDraw('golem_body', isBoss ? 'obsidian_wall' : 'stone_rubble_mossy', ['stone_wall'], tint || [0.44, 0.40, 0.36], opts);
+        // Articulated massive stone arms (shoulder -> elbow -> forearm)
+        for (let s = -1; s <= 1; s += 2) {
+          const isLeftArm = s === 1;
+          const armDefRx = isSweep
+            ? (isLeftArm ? (-0.35 + wCoil * 0.35) : (-0.75 - wCoil * 0.85 + atk * 1.45))
+            : (-0.25 - wCoil * 1.95 + atk * 1.65 + s * swing * 0.5);
+          const armDefRz = isSweep ? (s * (0.18 + wCoil * 0.42)) : (s * (0.12 - wCoil * 0.10));
+          const armRx = numOr(isLeftArm ? genPose.lShRx : genPose.rShRx, armDefRx);
+          const armRy = numOr(isLeftArm ? genPose.lShRy : genPose.rShRy, torsoRy * 0.6);
+          const armRz = numOr(isLeftArm ? genPose.lShRz : genPose.rShRz, armDefRz) + s * dArmSplay;
+          const elb = numOr(isLeftArm ? genPose.lElbRx : genPose.rElbRx, -0.22);
+          msPush();
+          msMulTRS(s * 0.78, 0.20, 0.08, armRx, armRy, armRz, 1.75, 1.85, 1.75);
+          msDraw('hero_upper_arm', 'stone_rubble_mossy', ['stone_wall'], tint || [0.40, 0.36, 0.32], opts);
+          if (!isLeftArm && glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, -0.78, 0.05, glintVal * 1.15, 1.0, 0.82, 0.42);
+          msMulTRS(0, -0.29, 0, elb, 0, 0, 1, 1, 1);
+          msDraw('hero_forearm', 'stone_rubble_mossy', ['stone_wall'], tint || [0.40, 0.36, 0.32], opts);
+          msPop();
+        }
+        msPop();
+        return;
+      }
       M.mat4TRS(matSub, 0, 0.85 + Math.abs(swing) * 0.06 + heavyBreath - wCoil * 0.08, 0, torsoRx, torsoRy, rockRz, 1, 1, 1);
       M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('golem_body', matJoint, isBoss ? 'obsidian_wall' : 'stone_rubble_mossy', tint || [0.44, 0.40, 0.36], opts, ['stone_wall']);
       for (const s of [-1, 1]) {
@@ -3217,6 +4065,27 @@
     }
     if (type.includes('wraith') || type.includes('ghost')) {
       const hover = 0.72 + Math.sin(timeVal * 3.4 + (e.x || 0)) * 0.16 + wCoil * 0.22;
+      if (poseOk) {
+        msReset(matChar);
+        // Wraith levitation height is carried by genPose.hoverY on the root transform; pelvisY is only a local offset.
+        const wy = numOr(genPose.pelvisY, 0) - dPelvisDrop * 0.6;
+        msPush();
+        msMulTRS(0, wy, 0,
+          numOr(genPose.pelvisRx, 0.10 - wCoil * 0.28) + numOr(genPose.spineRx, 0) + dTorsoPitch,
+          numOr(genPose.pelvisRy, 0) + numOr(genPose.spineRy, 0) + dTorsoYaw,
+          numOr(genPose.pelvisRz, Math.sin(timeVal * 2.1 + phase) * 0.08) + numOr(genPose.spineRz, 0) + dTorsoRoll,
+          1, 1, 1);
+        msDraw('wraith_body', 'cloth_ranger_cloak', ['cloth'], tint || [0.22, 0.44, 0.56], { ...opts, emissive: [0.12, 0.32, 0.56], alpha: 0.9 });
+        if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.55, 0.35, glintVal, 0.55, 0.92, 1.0);
+        msPush();
+        msMulTRS(0, 0.64, 0.22,
+          numOr(genPose.headRx, 0) + dHeadSnap * 0.6, numOr(genPose.headRy, 0), numOr(genPose.headRz, 0),
+          0.18, 0.06, 0.06);
+        msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
+        msPop();
+        msPop();
+        return;
+      }
       M.mat4TRS(matSub, 0, hover, 0, 0.10 - wCoil * 0.28, 0, Math.sin(timeVal * 2.1 + phase) * 0.08, 1, 1, 1);
       M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('wraith_body', matJoint, 'cloth_ranger_cloak', tint || [0.22, 0.44, 0.56], { ...opts, emissive: [0.12, 0.32, 0.56], alpha: 0.9 }, ['cloth']);
       if (glintVal > 0) recordTelegraphGlintFromMat(matJoint, 0, 0.55, 0.35, glintVal, 0.55, 0.92, 1.0);
@@ -3303,6 +4172,92 @@
       }
     }
 
+    if (poseOk) {
+      // ---- Humanoid undead/cultist/knight driven by SOA.AnimEnemies.evalEnemyPose ----
+      msReset(matChar);
+      const huPosePelvisY = resolvePelvisY(genPose.pelvisY, 0.92, 0.92 + Math.abs(swing) * 0.04 - wCoil * 0.05 + idleBreath * 0.012 * idleW) - dPelvisDrop;
+      msMulTRS(0, huPosePelvisY, 0,
+        numOr(genPose.pelvisRx, 0), numOr(genPose.pelvisRy, 0), numOr(genPose.pelvisRz, 0),
+        1, 1, 1);
+
+      // Legs: hip -> thigh -> knee bend (stagger + multi-stage death collapse) -> shin
+      for (let s = -1; s <= 1; s += 2) {
+        const isLeftLeg = s === 1;
+        const kBend = Math.max(0.10, -s * Math.cos(runC) * 0.65 * speedMag + 0.18 + wCoil * 0.18);
+        const hipRx = numOr(isLeftLeg ? genPose.lHipRx : genPose.rHipRx, s * swing * 0.8 - wCoil * 0.12);
+        const hipRy = numOr(isLeftLeg ? genPose.lHipRy : genPose.rHipRy, 0);
+        const hipRz = numOr(isLeftLeg ? genPose.lHipRz : genPose.rHipRz, s * 0.03);
+        const knee = numOr(isLeftLeg ? genPose.lKneeRx : genPose.rKneeRx, kBend) + dKneeBend;
+        msPush();
+        msMulTRS(s * 0.11, -0.02, 0, hipRx, hipRy, hipRz, 0.92, 0.96, 0.92);
+        msDraw('hero_thigh', bodyTex, bodyFallback, bodyCol, hOpts);
+        msMulTRS(0, -0.43, 0, knee, 0, 0, 1, 1, 1);
+        msDraw('hero_shin', bodyTex, bodyFallback, bodyCol, hOpts);
+        msPop();
+      }
+
+      // Spine/torso pivot 0.08 above pelvis, with death torso pitch/roll/yaw buckles
+      msMulTRS(0, 0.08, 0,
+        numOr(genPose.spineRx, stTorsoRx + wuTorsoRx + atk * 0.28 + flinchTilt * 0.6) + dTorsoPitch,
+        numOr(genPose.spineRy, stTorsoRy + wuTorsoRy + atk * 0.42) + dTorsoYaw,
+        numOr(genPose.spineRz, stTorsoRz) + dTorsoRoll,
+        isSkel ? 0.88 : 1.0, 1.0, isSkel ? 0.88 : 1.0);
+      msDraw('hero_torso_male', bodyTex, bodyFallback, bodyCol, hOpts);
+      // Head + helm/hood + eye glint (death head snap)
+      msPush();
+      msMulTRS(0, 0.42, 0.01,
+        numOr(genPose.headRx, stHeadRx - wuTorsoRx * 0.6 + flinchTilt * 0.5) + dHeadSnap,
+        numOr(genPose.headRy, stHeadRy - wuTorsoRy * 0.55),
+        numOr(genPose.headRz, stHeadRz),
+        1, 1, 1);
+      msDraw(isSkel ? 'skull' : 'hero_head_sculpt', isSkel ? 'bone' : 'flesh_undead', isSkel ? ['bone'] : ['cloth'], isSkel ? [0.56, 0.50, 0.40] : [0.52, 0.42, 0.36], { ...opts, roughness: 0.86, metallic: 0.0 });
+      if (isElite) msDraw('helm_crown', 'gold_filigree', ['gold_trim'], [0.88, 0.68, 0.26], { ...opts, metallic: 0.92, roughness: 0.24 });
+      else if (isCult) {
+        msPush(); msMulTRS(0, 0.02, 0, 0, 0, 0, 0.65, 0.65, 0.65); msDraw('helm_hood', 'cloth_crimson_velvet', ['cloth'], bodyCol, hOpts); msPop();
+      } else if (type.includes('knight')) {
+        msPush(); msMulTRS(0, 0.02, 0, 0, 0, 0, 0.58, 0.58, 0.58); msDraw('helm_knight', 'iron_forged', ['metal_dark'], bodyCol, hOpts); msPop();
+      }
+      msMulTRS(0, 0.025, 0.11, 0, 0, 0, 0.095, 0.032, 0.032);
+      msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
+      msPop();
+
+      // Right arm (-X): weapon arm, recoil/windup/strike + death arm splay
+      const huRShRx = numOr(genPose.rShRx, stRArmRx + wuRArmRx - atk * 1.45 - swing * 0.4);
+      const huRShRy = numOr(genPose.rShRy, stRArmRy + wuRArmRy);
+      const huRShRz = numOr(genPose.rShRz, stRArmRz + wuRArmRz) - dArmSplay;
+      const huRElb = numOr(genPose.rElbRx, stRElbRx + wuRElbRx + atk * 0.4);
+      msPush();
+      msMulTRS(-0.22, 0.28, 0, huRShRx, huRShRy, huRShRz, isSkel ? 0.72 : 0.95, 0.95, isSkel ? 0.72 : 0.95);
+      msDraw('hero_upper_arm', bodyTex, bodyFallback, bodyCol, hOpts);
+      msMulTRS(0, -0.27, 0, huRElb, 0, 0, 1, 1, 1);
+      msDraw('hero_forearm', bodyTex, bodyFallback, bodyCol, hOpts);
+      msMulTRS(0, -0.25, 0.04, numOr(genPose.wepRx, 1.15 + wuWepRx), numOr(genPose.wepRy, 0), numOr(genPose.wepRz, 0), 0.95, 0.95, 0.95);
+      if (glintVal > 0) {
+        const gc = isCult ? [0.68, 0.45, 1.0] : [1.0, 0.88, 0.56];
+        recordTelegraphGlintFromMat(msTop(), 0, isCult ? 0.92 : 0.78, 0, glintVal, gc[0], gc[1], gc[2]);
+      }
+      if (!isShadowPass) {
+        const tcol = isCult ? TRAIL_COL_CULT : isSkel ? TRAIL_COL_SKEL : isGhoul ? TRAIL_COL_GHOUL : TRAIL_COL_KNIGHT;
+        const isBowMob = type.includes('archer');
+        pushEntityTrail(e, isCult ? 0.20 : 0.10, isBowMob ? 0.0 : (isCult ? 1.12 : 1.00), tcol, !isBowMob && !!genPose.trailActive);
+      }
+      msDraw(type.includes('archer') ? 'hero_recurve_bow' : isCult ? 'weapon_staff' : 'weapon_sword', isCult ? 'wood_twisted_staff' : 'iron_forged', isCult ? ['wood_planks'] : ['metal_dark'], [0.64, 0.66, 0.72], { ...opts, metallic: 0.88, roughness: 0.30 });
+      msPop();
+
+      // Left arm (+X): off-hand / balance + death arm splay
+      const huLShRx = numOr(genPose.lShRx, stLArmRx + wuLArmRx + swing * 0.4);
+      const huLShRy = numOr(genPose.lShRy, 0);
+      const huLShRz = numOr(genPose.lShRz, stLArmRz) + dArmSplay;
+      const huLElb = numOr(genPose.lElbRx, stLElbRx);
+      msPush();
+      msMulTRS(0.22, 0.28, 0, huLShRx, huLShRy, huLShRz, isSkel ? 0.72 : 0.95, 0.95, isSkel ? 0.72 : 0.95);
+      msDraw('hero_upper_arm', bodyTex, bodyFallback, bodyCol, hOpts);
+      msMulTRS(0, -0.27, 0, huLElb, 0, 0, 1, 1, 1);
+      msDraw('hero_forearm', bodyTex, bodyFallback, bodyCol, hOpts);
+      msPop();
+      return;
+    }
+
     msReset(matChar);
     msMulTRS(0, 0.92 + Math.abs(swing) * 0.04 - wCoil * 0.05 + idleBreath * 0.012 * idleW, 0, flinchTilt * 0.5, 0, 0, 1, 1, 1);
     for (const s of [-1, 1]) {
@@ -3353,7 +4308,7 @@
   // --------------------------------------------------------------------------
   // Articulated Town NPCs (Blacksmith Garrick, Apothecary Lyra, Elder Aldric)
   // --------------------------------------------------------------------------
-  function drawNPC(npc, timeVal) {
+  function drawNPC(npc, timeVal, state) {
     if (!npc) return;
     const role = String(npc.role || npc.type || npc.id || npc.name || 'elder').toLowerCase();
     const angle = npc.angle !== undefined ? npc.angle : (npc.ry !== undefined ? npc.ry : (npc.rotY || 0));
@@ -3368,9 +4323,25 @@
     const opts = { worldMacro: 0.08, isWorld: false };
     const useSculpt = hasMesh('thigh_greave') && hasMesh('shin_boot') && hasMesh('upper_arm') && hasMesh('forearm_gauntlet') && hasMesh('head_human');
 
+    // Smooth NPC pose (SOA.Anim.evalNPCPose): pelvis/spine/head look-at + both arms + hammer strike flash
+    const npcPose = getNPCPose(npc, state && state.player, timeVal);
+    const npcPoseOk = !!npcPose;
+
+    // Garrick anvil sparks on rising edge of hammerStrikeFlash > 0.85 (main pass only, once per strike)
+    if (!isShadowPass) {
+      const prevFlash = npcSparkPrev.get(npc);
+      const curFlash = npcPoseOk ? numOr(npcPose.hammerStrikeFlash, 0) : 0;
+      if (isSmith && curFlash > 0.85 && (prevFlash === undefined || prevFlash <= 0.85)) {
+        emitAnvilSparks(npc, state, timeVal, angle);
+      }
+      npcSparkPrev.set(npc, curFlash);
+    }
+
     M.mat4TRS(matChar, npc.x || 0, 0, npc.z || 0, 0, angle, 0, 1.05, 1.05, 1.05);
     msReset(matChar);
-    msMulTRS(0, 0.88 + breath, 0, 0, 0, 0, 1, 1, 1);
+    const npcPelvisY = npcPoseOk ? clampPoseVal(npcPose.pelvisY, 0.25, 1.25, 0.88 + breath) : (0.88 + breath);
+    const npcPelvisRz = npcPoseOk ? numOr(npcPose.pelvisRz, 0) : 0;
+    msMulTRS(0, npcPelvisY, 0, 0, 0, npcPelvisRz, 1, 1, 1);
 
     for (const s of [-1, 1]) {
       msPush();
@@ -3381,7 +4352,11 @@
       msPop();
     }
 
-    msMulTRS(0, 0.06, 0, 0, 0, 0, isSmith ? 1.08 : 0.98, 1.0, isSmith ? 1.08 : 0.98);
+    msMulTRS(0, 0.06, 0,
+      npcPoseOk ? numOr(npcPose.spineRx, 0) : 0,
+      npcPoseOk ? numOr(npcPose.spineRy, 0) : 0,
+      npcPoseOk ? numOr(npcPose.spineRz, 0) : 0,
+      isSmith ? 1.08 : 0.98, 1.0, isSmith ? 1.08 : 0.98);
     msDraw(isSmith ? (hasMesh('torso_archer') ? 'torso_archer' : 'hero_torso_male') : 'torso_robe', bodyTex, ['cloth'], bodyCol, { ...opts, doubleSided: true, roughness: 0.86 });
     if (isSmith && hasMesh('apron_smith')) {
       msPush();
@@ -3397,7 +4372,11 @@
     }
 
     msPush();
-    msMulTRS(0, 0.49, 0.0, 0, 0, 0, 1, 1, 1);
+    msMulTRS(0, 0.49, 0.0,
+      npcPoseOk ? numOr(npcPose.headRx, 0) : 0,
+      npcPoseOk ? numOr(npcPose.headRy, 0) : 0,
+      npcPoseOk ? numOr(npcPose.headRz, 0) : 0,
+      1, 1, 1);
     msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', 'skin_hero', ['white'], skinCol, { ...opts, roughness: 0.70, sss: 0.18 });
     if (isSmith) {
       msDraw(hasMesh('hair_warrior') ? 'hair_warrior' : 'hero_hair_short', 'hair_sorceress', ['cloth'], [0.08, 0.06, 0.05], { ...opts, roughness: 0.76 });
@@ -3411,10 +4390,14 @@
     msPop();
 
     const hammerSwing = isSmith ? Math.sin(timeVal * 4.2) * 0.55 - 0.55 : -0.22;
+    const npcRShRx = npcPoseOk ? numOr(npcPose.rShRx, hammerSwing) : hammerSwing;
+    const npcRShRy = npcPoseOk ? numOr(npcPose.rShRy, 0) : 0;
+    const npcRShRz = npcPoseOk ? numOr(npcPose.rShRz, -0.10) : -0.10;
+    const npcRElbRx = npcPoseOk ? numOr(npcPose.rElbRx, isSmith ? -0.62 : -0.42) : (isSmith ? -0.62 : -0.42);
     msPush();
-    msMulTRS(-0.20, 0.42, 0, hammerSwing, 0, -0.10, 1, 1, 1);
+    msMulTRS(-0.20, 0.42, 0, npcRShRx, npcRShRy, npcRShRz, 1, 1, 1);
     msDraw(useSculpt ? 'upper_arm' : 'hero_upper_arm', bodyTex, ['cloth'], bodyCol, opts);
-    msMulTRS(0, -0.30, 0, isSmith ? -0.62 : -0.42, 0, 0, 1, 1, 1);
+    msMulTRS(0, -0.30, 0, npcRElbRx, 0, 0, 1, 1, 1);
     msDraw(useSculpt ? 'forearm_gauntlet' : 'hero_forearm', 'skin_hero', ['white'], skinCol, opts);
     if (isSmith) {
       msMulTRS(0, -0.264, 0.04, 1.25, 0, 0, 0.72, 0.72, 0.72);
@@ -3425,10 +4408,14 @@
     }
     msPop();
 
+    const npcLShRx = npcPoseOk ? numOr(npcPose.lShRx, -0.20) : -0.20;
+    const npcLShRy = npcPoseOk ? numOr(npcPose.lShRy, 0) : 0;
+    const npcLShRz = npcPoseOk ? numOr(npcPose.lShRz, 0.10) : 0.10;
+    const npcLElbRx = npcPoseOk ? numOr(npcPose.lElbRx, -0.35) : -0.35;
     msPush();
-    msMulTRS(0.20, 0.42, 0, -0.20, 0, 0.10, 1, 1, 1);
+    msMulTRS(0.20, 0.42, 0, npcLShRx, npcLShRy, npcLShRz, 1, 1, 1);
     msDraw(useSculpt ? 'upper_arm' : 'hero_upper_arm', bodyTex, ['cloth'], bodyCol, opts);
-    msMulTRS(0, -0.30, 0, -0.35, 0, 0, 1, 1, 1);
+    msMulTRS(0, -0.30, 0, npcLElbRx, 0, 0, 1, 1, 1);
     msDraw(useSculpt ? 'forearm_gauntlet' : 'hero_forearm', 'skin_hero', ['white'], skinCol, opts);
     msPop();
   }
@@ -3533,9 +4520,15 @@
         effSx = Math.min(sx, 0.88); effSy = Math.min(sy, 0.78); effSz = Math.min(sz, 0.82);
       }
 
-      // Subtle living animation on grazing cow
-      const cowBob = m === 'grazing_cow' ? Math.sin(timeVal * 1.4 + i) * 0.03 : 0;
-      M.mat4TRS(matTmp, p.x || 0, effY + cowBob, p.z || 0, cowBob * 0.8, pAng, 0, effSx, effSy, effSz);
+      // Prop motion (SOA.AnimEnemies.evalPropMotion): rolling wind-gust modulation + grazing cow head-dip/breathing
+      const propMotion = getPropMotion(p, timeVal);
+      const cowBob = !propMotion && m === 'grazing_cow' ? Math.sin(timeVal * 1.4 + i) * 0.03 : 0;
+      const mOffY = propMotion ? numOr(propMotion.offY, 0) : cowBob;
+      const mPitch = propMotion ? numOr(propMotion.pitch, 0) : (m === 'grazing_cow' ? cowBob * 0.8 : 0);
+      const mRoll = propMotion ? numOr(propMotion.roll, 0) : 0;
+      const mYawOff = propMotion ? numOr(propMotion.yawOff, 0) : 0;
+      const windFactor = (propMotion && matDef.wind) ? clampPoseVal(propMotion.windAmpBoost, 0.08, 3.0, 1) : 1;
+      M.mat4TRS(matTmp, p.x || 0, effY + mOffY, p.z || 0, mPitch, pAng + mYawOff, mRoll, effSx, effSy, effSz);
 
       const pulseEm = m === 'forge_coals'
         ? [2.6 + Math.sin(timeVal * 6.5 + i) * 0.45, 0.72 + Math.sin(timeVal * 8.1) * 0.14, 0.10]
@@ -3551,7 +4544,7 @@
         normalStrength: matDef.normalStrength !== undefined ? matDef.normalStrength : 1.0,
         wetnessBoost: matDef.wet || 0.0,
         sss: matDef.sss || 0.0,
-        windAmp: matDef.wind || 0.0,
+        windAmp: matDef.wind ? Math.min(0.60, matDef.wind * windFactor) : 0.0,
         windPhase: (p.x || 0) * 0.7 + (p.z || 0) * 0.5,
         worldMacro: matDef.wind ? 0.18 : 0.42,
         isWorld: true,
@@ -3989,7 +4982,7 @@
       if (mapCache.wallTrim) drawPBRMesh(mapCache.wallTrim, matI, curBiome.wallTex, [0.72, 0.70, 0.72], { pomScale: 0.010, isWorld: true, worldMacro: 0.40 }, ['stone_wall']);
     }
     drawWorldProps(state, timeVal);
-    if (state.npcs) for (const npc of state.npcs) drawNPC(npc, timeVal);
+    if (state.npcs) for (const npc of state.npcs) drawNPC(npc, timeVal, state);
     if (state.enemies) for (const e of state.enemies) drawEnemy(e, timeVal);
     if (state.player) drawHero(state.player, timeVal, false);
   }
@@ -4247,6 +5240,58 @@
       const item = d.item || d, rar = (SOA.RARITY && SOA.RARITY[item.rarity]) || SOA.RARITY.common;
       if (!rar.beamColor) continue;
       drawLootBeam(d.x, 0.08, d.z, item.rarity === 'legendary' ? 0.30 : 0.20, item.rarity === 'legendary' ? 6.2 : item.rarity === 'epic' ? 5.0 : item.rarity === 'rare' ? 4.0 : 2.8, rar.beamColor, item.rarity === 'legendary' ? 0.56 : item.rarity === 'epic' ? 0.44 : item.rarity === 'rare' ? 0.34 : 0.24, timeVal);
+    }
+
+    // 3D Socket-Attached Weapon Smear Ribbons (SOA.Anim.getActiveTrails): tapered steel-core + elemental-edge quads
+    if (!isTitle && SOA.Anim && typeof SOA.Anim.getActiveTrails === 'function') {
+      let activeTrails = null;
+      try { activeTrails = SOA.Anim.getActiveTrails(); } catch (err) { reportAnimError('getActiveTrails', err); activeTrails = null; }
+      if (activeTrails && activeTrails.length > 0) {
+        fxReset();
+        for (let ti = 0; ti < activeTrails.length; ti++) {
+          const tr = activeTrails[ti];
+          if (!tr || !tr.samples) continue;
+          const n = Math.min(tr.samples.length, tr.count !== undefined ? tr.count : tr.samples.length);
+          if (n < 2) continue;
+          const tc = resolveTrailColor(tr.color, TRAIL_COL_HERO_WARRIOR);
+          const cr = tc[0], cg = tc[1], cb = tc[2];
+          for (let i = 0; i < n - 1; i++) {
+            const a = tr.samples[i], b = tr.samples[i + 1];
+            if (!a || !b) continue;
+            const ma = a.maxAge > 0 ? a.maxAge : 0.22, mb = b.maxAge > 0 ? b.maxAge : 0.22;
+            let fa = 1 - (a.age || 0) / ma, fb = 1 - (b.age || 0) / mb;
+            if (fa <= 0.015 || fb <= 0.015) continue;
+            if (fa > 1) fa = 1;
+            if (fb > 1) fb = 1;
+            // Taper the visible blade span: as a sample ages, its hilt end recedes toward the tip so
+            // the ribbon narrows to a razor point at expiry (fade 1 = full blade, fade 0 = collapsed to tip)
+            const ta = 1 - fa, tb = 1 - fb;
+            const iax = a.bx + (a.tx - a.bx) * ta, iay = a.by + (a.ty - a.by) * ta, iaz = a.bz + (a.tz - a.bz) * ta;
+            const ibx = b.bx + (b.tx - b.bx) * tb, iby = b.by + (b.ty - b.by) * tb, ibz = b.bz + (b.tz - b.bz) * tb;
+            // Steel-core midpoint (58% along the tapered blade)
+            const mxa = iax + (a.tx - iax) * 0.58, mya = iay + (a.ty - iay) * 0.58, mza = iaz + (a.tz - iaz) * 0.58;
+            const mxb = ibx + (b.tx - ibx) * 0.58, myb = iby + (b.ty - iby) * 0.58, mzb = ibz + (b.tz - ibz) * 0.58;
+            // Hot outer cutting edge (extends to 104% of the tapered blade tip)
+            const oax = iax + (a.tx - iax) * 1.04, oay = iay + (a.ty - iay) * 1.04, oaz = iaz + (a.tz - iaz) * 1.04;
+            const obx = ibx + (b.tx - ibx) * 1.04, oby = iby + (b.ty - iby) * 1.04, obz = ibz + (b.tz - ibz) * 1.04;
+            // Layer 1: sleek burnished-steel inner blade sweep (dim hilt -> bright mid-blade)
+            fxPushVert(iax, iay, iaz, 0, 0, 0.42, 0.50, 0.64, fa * 0.14);
+            fxPushVert(mxa, mya, mza, 0, 1, 0.92, 1.02, 1.20, fa * 0.74);
+            fxPushVert(mxb, myb, mzb, 1, 1, 0.92, 1.02, 1.20, fb * 0.74);
+            fxPushVert(iax, iay, iaz, 0, 0, 0.42, 0.50, 0.64, fa * 0.14);
+            fxPushVert(mxb, myb, mzb, 1, 1, 0.92, 1.02, 1.20, fb * 0.74);
+            fxPushVert(ibx, iby, ibz, 1, 0, 0.42, 0.50, 0.64, fb * 0.14);
+            // Layer 2: crisp luminous elemental leading edge (mid -> razor outer)
+            fxPushVert(mxa, mya, mza, 0, 0, cr * 1.30, cg * 1.20, cb * 1.05, fa * 0.44);
+            fxPushVert(oax, oay, oaz, 0, 1, cr * 2.20, cg * 2.00, cb * 1.85, fa * 0.95);
+            fxPushVert(obx, oby, obz, 1, 1, cr * 2.20, cg * 2.00, cb * 1.85, fb * 0.95);
+            fxPushVert(mxa, mya, mza, 0, 0, cr * 1.30, cg * 1.20, cb * 1.05, fa * 0.44);
+            fxPushVert(obx, oby, obz, 1, 1, cr * 2.20, cg * 2.00, cb * 1.85, fb * 0.95);
+            fxPushVert(mxb, myb, mzb, 1, 0, cr * 1.30, cg * 1.20, cb * 1.05, fb * 0.44);
+          }
+        }
+        fxFlush(progRibbon, true);
+      }
     }
 
     // Sharpened melee cleave slash ribbons: sleek tapered burnished-steel core + glowing ember leading edge
@@ -4765,10 +5810,27 @@
     buildMapGeometry,
     rebuildMap: buildMapGeometry,
 
-    render(state) {
+    render(state, dtArg) {
       if (!gl || !progPBR) return;
       const st = state || SOA.State, timeVal = st.time || 0, isTitle = st.mode === 'title';
       curTime = timeVal;
+
+      // Frame delta + SOA.Anim.beginFrame(dt, timeVal) once per rendered frame
+      let fdt = 0;
+      if (typeof dtArg === 'number' && isFinite(dtArg) && dtArg > 0) fdt = dtArg;
+      else if (typeof st.dt === 'number' && isFinite(st.dt) && st.dt > 0) fdt = st.dt;
+      else if (lastAnimTime >= 0) fdt = timeVal - lastAnimTime;
+      if (!isFinite(fdt) || fdt <= 0) fdt = 0.016;
+      if (fdt > 0.1) fdt = 0.1;
+      curFrameDt = fdt;
+      lastAnimTime = timeVal;
+      heroPoseCache.clear();
+      enemyPoseCache.clear();
+      npcPoseCache.clear();
+      propMotionCache.clear();
+      if (SOA.Anim && typeof SOA.Anim.beginFrame === 'function') {
+        try { SOA.Anim.beginFrame(curFrameDt, timeVal); } catch (err) { reportAnimError('beginFrame', err); }
+      }
       if (!isTitle && st.map && st.map !== builtMapRef) buildMapGeometry(st.map);
       curBiome = isTitle ? SOA.BIOMES.town : (SOA.BIOMES[st.biomeId] || SOA.BIOMES.cathedral);
 
