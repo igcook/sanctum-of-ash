@@ -871,8 +871,10 @@ html, body {
   transform: translateX(-50%);
   z-index: 9;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
   pointer-events: none;
   padding-bottom: 4px;
 }
@@ -1709,8 +1711,8 @@ html, body {
 
 .inv-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
 }
 
 .inv-grid .item-slot {
@@ -2801,6 +2803,468 @@ html, body {
   border-top-color: #2e2620;
 }
 
+/* ============================================================================
+   D2R STUDIO POLISH: CAMPFIRE TITLE OVERLAY, BASALT-BRONZE HUD,
+   TARGET SLOT HIGHLIGHT, STAT-DELTA TOOLTIP & CONTROLS/SETTINGS MODAL
+   ============================================================================ */
+
+/* 1. Sleek Compact Campfire Title Overlay (keeps 3-hero campfire diorama wide open) */
+#title-screen {
+  padding: 16px 22px 16px;
+  background:
+    radial-gradient(ellipse 68% 60% at 50% 45%, rgba(0, 0, 0, 0.0) 0%, rgba(5, 4, 7, 0.34) 68%, rgba(4, 3, 5, 0.86) 100%),
+    linear-gradient(180deg, rgba(5, 4, 7, 0.70) 0%, transparent 18%, transparent 66%, rgba(4, 3, 6, 0.92) 100%);
+}
+
+.title-logo {
+  font-size: clamp(30px, 4.4vw, 48px);
+}
+
+.title-subtitle {
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+
+.title-bottom {
+  gap: 10px;
+  max-width: 920px;
+}
+
+.class-cards {
+  gap: 11px;
+}
+
+.class-card {
+  padding: 9px 11px 9px;
+  gap: 5px;
+  background-color: rgba(14, 12, 16, 0.72);
+  background-image:
+    linear-gradient(180deg, rgba(28, 24, 30, 0.74) 0%, rgba(9, 8, 12, 0.88) 100%),
+    var(--tex-stone-dark);
+  border-top: 2px solid color-mix(in srgb, var(--card-accent, #8f744c) 45%, #3c332b);
+  backdrop-filter: blur(5px);
+}
+
+.class-card.selected {
+  border-color: var(--card-accent, #b99b66);
+  border-top-width: 2px;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--card-accent, #c89c36) 24%, transparent), transparent 68%),
+    linear-gradient(180deg, rgba(32, 24, 24, 0.84) 0%, rgba(10, 8, 11, 0.92) 100%),
+    var(--tex-stone-dark);
+  box-shadow:
+    inset 0 0 22px rgba(0, 0, 0, 0.80),
+    0 0 0 1px rgba(215, 182, 118, 0.34),
+    0 0 22px color-mix(in srgb, var(--card-accent, #b99b66) 36%, transparent),
+    0 10px 30px rgba(0, 0, 0, 0.92);
+}
+
+.class-card-head {
+  padding-bottom: 4px;
+}
+
+.class-card-name {
+  font-size: 16px;
+}
+
+.class-card-lore {
+  font-size: 10.5px;
+  line-height: 1.32;
+  min-height: 28px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.class-stats-row {
+  padding: 3px 7px;
+}
+
+.class-stat-pill span:first-child {
+  font-size: 8.5px;
+}
+
+.class-stat-pill span:last-child {
+  font-size: 11px;
+}
+
+.class-skill-mini {
+  width: 28px;
+  height: 28px;
+}
+
+.gothic-btn-primary {
+  padding: 10px 26px;
+  font-size: 15px;
+}
+
+/* 2. Dark Hammered Obsidian-Bronze Orb Bezel Rings (matches dark basalt statues) */
+.orb-ring {
+  background:
+    repeating-conic-gradient(from -8deg, rgba(180, 154, 108, 0.14) 0deg 2deg, transparent 2deg 30deg),
+    radial-gradient(circle at 30% 22%, #52473b 0%, #2a2422 40%, #141114 76%, #070608 100%);
+  border: 2px solid #594834;
+  box-shadow:
+    inset 0 2px 3px rgba(220, 195, 148, 0.24),
+    inset 0 -5px 14px rgba(0, 0, 0, 0.98),
+    0 0 0 2px #070608,
+    0 0 0 3px #302721,
+    0 10px 28px rgba(0, 0, 0, 0.96);
+}
+
+.orb-statue-canvas {
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.96));
+}
+
+/* 3. Subtle Compact Dismissible Control Hint Strip */
+.control-hint-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 12px;
+  background: rgba(9, 8, 12, 0.72);
+  border: 1px solid rgba(112, 92, 62, 0.34);
+  border-radius: 2px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.72);
+  font-size: 10.5px;
+  color: rgba(206, 194, 170, 0.80);
+  letter-spacing: 0.02em;
+  pointer-events: auto;
+  backdrop-filter: blur(3px);
+  max-width: 92vw;
+}
+
+.control-hint-strip .ch-k {
+  color: #e4c98e;
+  font-weight: 700;
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+.control-hint-strip .ch-sep {
+  color: rgba(143, 116, 76, 0.55);
+  margin: 0 3px;
+}
+
+.control-hint-dismiss {
+  background: transparent;
+  border: none;
+  color: rgba(180, 165, 140, 0.58);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+
+.control-hint-dismiss:hover {
+  color: #f0d8a0;
+}
+
+/* 4. Inventory Paperdoll Target Slot Hover Highlight */
+@keyframes targetSlotPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 18px rgba(228, 190, 96, 0.36),
+      0 0 14px rgba(228, 190, 96, 0.58),
+      0 0 0 1px rgba(255, 232, 165, 0.45);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 24px rgba(242, 206, 112, 0.52),
+      0 0 20px rgba(242, 206, 112, 0.78),
+      0 0 0 1px rgba(255, 240, 188, 0.65);
+  }
+}
+
+.equip-slot.slot-target-highlight {
+  border-color: #f0cf80 !important;
+  animation: targetSlotPulse 1.15s ease-in-out infinite;
+  z-index: 3;
+}
+
+/* 5. Enhanced Stat-Delta Tooltip Comparison Block */
+#soa-tooltip {
+  width: 294px;
+}
+
+.tt-compare-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tt-compare-eqstat {
+  font-family: var(--font-num);
+  font-size: 10.5px;
+  color: #b5a892;
+  white-space: nowrap;
+}
+
+.tt-compare-rating {
+  margin-top: 2px;
+}
+
+.tt-lost-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(201, 84, 76, 0.25);
+}
+
+.tt-lost-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e0635a;
+}
+
+/* 6. Gothic Controls & Settings Modal */
+.controls-modal-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.scheme-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.scheme-card {
+  padding: 10px 11px;
+  background-color: #0e0c11;
+  background-image:
+    linear-gradient(180deg, rgba(32, 26, 30, 0.65), rgba(10, 9, 13, 0.94)),
+    var(--tex-soot-leather);
+  border: 1px solid #3f342c;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.88);
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.scheme-card:hover {
+  border-color: #9e8152;
+  transform: translateY(-1px);
+}
+
+.scheme-card.active {
+  border-color: #d6b162;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(185, 147, 76, 0.20), transparent 72%),
+    linear-gradient(180deg, rgba(44, 34, 26, 0.88), rgba(12, 10, 14, 0.96)),
+    var(--tex-soot-leather);
+  box-shadow:
+    inset 0 0 18px rgba(185, 147, 76, 0.16),
+    0 0 14px rgba(185, 147, 76, 0.24);
+}
+
+.scheme-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.scheme-card-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  letter-spacing: 0.05em;
+  color: #e6d6b5;
+}
+
+.scheme-card.active .scheme-card-title {
+  color: #ffe29c;
+}
+
+.scheme-badge {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  background: rgba(34, 28, 24, 0.9);
+  border: 1px solid #594b38;
+  color: #b5a284;
+  white-space: nowrap;
+}
+
+.scheme-badge.recommended {
+  background: rgba(94, 24, 18, 0.78);
+  border-color: #b88440;
+  color: #ffe5a8;
+}
+
+.scheme-card-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.38;
+}
+
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.setting-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background-color: #0e0c10;
+  background-image: var(--tex-soot-leather);
+  border: 1px solid #322a24;
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.setting-toggle-row:hover {
+  border-color: #6e593e;
+}
+
+.setting-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.setting-toggle-info strong {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  color: #dfd2b6;
+  letter-spacing: 0.03em;
+}
+
+.setting-toggle-info span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.gothic-toggle {
+  position: relative;
+  width: 40px;
+  height: 20px;
+  border-radius: 10px;
+  background: #1a1619;
+  border: 1px solid #524538;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
+}
+
+.gothic-toggle.on {
+  background: linear-gradient(90deg, #5e3f18, #9c7432);
+  border-color: #dfb96a;
+}
+
+.gothic-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #dfd2b6, #87755d);
+  box-shadow: 0 1px 3px #000;
+  transition: transform 0.16s ease;
+}
+
+.gothic-toggle.on .gothic-toggle-knob {
+  transform: translateX(20px);
+  background: radial-gradient(circle at 35% 30%, #fff3d2, #c99d4a);
+}
+
+.setting-slider-row {
+  padding: 7px 10px 9px;
+  background-color: #0e0c10;
+  background-image: var(--tex-soot-leather);
+  border: 1px solid #322a24;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.setting-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.setting-slider-head strong {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  color: #dfd2b6;
+  letter-spacing: 0.03em;
+}
+
+.setting-slider-val {
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 700;
+  color: #e4c475;
+}
+
+.gothic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: #161318;
+  border: 1px solid #4a3d2f;
+  outline: none;
+  cursor: pointer;
+}
+
+.gothic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f3d58c, #8a6428);
+  border: 1px solid #fff2cf;
+  box-shadow: 0 1px 4px #000;
+  cursor: pointer;
+}
+
+.gothic-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #f3d58c, #8a6428);
+  border: 1px solid #fff2cf;
+  box-shadow: 0 1px 4px #000;
+  cursor: pointer;
+}
+
+.ctrl-desc {
+  color: #d9ccb3;
+  font-size: 11.5px;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .scheme-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .controls-grid {
+    grid-template-columns: 1fr;
+  }
+  .control-hint-strip {
+    display: none;
+  }
+}
+
 /* Responsive Adjustments — preserve 2x sculpted Angel & Demon statues and 2-col Inventory at standard viewports */
 @media (max-width: 1160px) {
   .hud-bar-assembly {
@@ -2878,4 +3342,45 @@ html, body {
     left: 50%;
     width: min(340px, 88vw);
   }
+}
+
+/* ============================================================================
+   ELDEN-RING BOSS POISE / STAGGER BAR
+   ============================================================================ */
+.target-poise-frame {
+  position: relative;
+  height: 11px;
+  margin-top: 4px;
+  background: rgba(10, 8, 6, 0.88);
+  border: 1px solid rgba(201, 162, 74, 0.45);
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.target-poise-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #9a6c1c 0%, #e5b74a 60%, #ffe694 100%);
+  box-shadow: 0 0 8px rgba(235, 185, 64, 0.55);
+  transition: width 0.08s linear;
+}
+.target-poise-frame.is-staggered {
+  border-color: #fff2a6;
+  box-shadow: 0 0 14px rgba(255, 224, 96, 0.75);
+}
+.target-poise-frame.is-staggered .target-poise-fill {
+  background: linear-gradient(90deg, #ff9922 0%, #ffe46b 50%, #ffffff 100%);
+}
+.target-poise-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: #fff6dc;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  pointer-events: none;
 }

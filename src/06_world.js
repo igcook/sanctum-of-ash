@@ -208,7 +208,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // Floor 0: Oakhaven Encampment (Handcrafted Town — Diablo II Rogue Encampment feel)
+  // Floor 0: Oakhaven Encampment (Handcrafted Town — D2R Rogue Encampment Diorama)
   // --------------------------------------------------------------------------
   function paintOrganicPatch(map, cx, cz, rx, rz, tileVal, rng) {
     const x0 = Math.max(2, Math.floor(cx - rx - 1));
@@ -225,87 +225,265 @@
     }
   }
 
+  function paintWindingRoad(map, points, radius, tileVal, rng) {
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x0, z0] = points[i];
+      const [x1, z1] = points[i + 1];
+      const dist = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(2, Math.ceil(dist * 2.5));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const cx = x0 + (x1 - x0) * t;
+        const cz = z0 + (z1 - z0) * t;
+        const rx = radius + (rng() - 0.5) * 0.35;
+        const rz = radius + (rng() - 0.5) * 0.35;
+        const minX = Math.max(2, Math.floor(cx - rx - 1));
+        const maxX = Math.min(map.width - 3, Math.ceil(cx + rx + 1));
+        const minZ = Math.max(2, Math.floor(cz - rz - 1));
+        const maxZ = Math.min(map.height - 3, Math.ceil(cz + rz + 1));
+        for (let z = minZ; z <= maxZ; z++) {
+          for (let x = minX; x <= maxX; x++) {
+            const dx = (x - cx) / rx;
+            const dz = (z - cz) / rz;
+            if (dx * dx + dz * dz <= 1.0 + (rng() - 0.5) * 0.25) {
+              setTile(map, x, z, tileVal);
+            }
+          }
+        }
+      }
+    }
+  }
+
   function buildTown() {
-    const w = 34, h = 34;
+    const w = 40, h = 38;
     const map = createBaseMap(0, 'town', w, h);
     const rng = M.createRNG(4099);
 
-    // Outer perimeter walls & lush grass interior
+    // 1. Outer perimeter boundary & rich dark meadow grass interior
     fillRect(map, 0, 0, w, h, T.WALL);
     fillRect(map, 2, 2, w - 4, h - 4, T.GRASS);
 
-    // Organic, irregular cobblestone courtyards & stepped flagstones (no harsh box edges!)
-    paintOrganicPatch(map, 16, 17, 5.2, 4.6, T.COBBLE, rng); // Central waypoint plaza
-    paintOrganicPatch(map, 9.5, 9.5, 5.0, 4.6, T.COBBLE, rng); // NW Blacksmith yard
-    paintOrganicPatch(map, 23.5, 9.5, 4.8, 4.4, T.COBBLE, rng); // NE Apothecary & Quest square
-    paintOrganicPatch(map, 16, 11.5, 5.6, 2.2, T.COBBLE, rng); // North connecting road
-    paintOrganicPatch(map, 11.5, 14.5, 3.4, 2.6, T.COBBLE, rng); // Path blacksmith -> plaza
-    paintOrganicPatch(map, 21.5, 14.5, 3.4, 2.6, T.COBBLE, rng); // Path apothecary -> plaza
-    paintOrganicPatch(map, 16.5, 22.5, 2.8, 3.4, T.COBBLE, rng); // South road
-    paintOrganicPatch(map, 22.5, 24.5, 4.5, 2.6, T.COBBLE, rng); // SE road to Dungeon Gate
+    // 2. Organic irregular central plaza, compound yards & winding muddy dirt roads
+    paintOrganicPatch(map, 15.8, 18.0, 4.8, 4.4, T.COBBLE, rng); // Central Waypoint & Well square
+    paintOrganicPatch(map, 9.6, 9.4, 4.8, 4.4, T.COBBLE, rng);   // NW Blacksmith compound yard
+    paintOrganicPatch(map, 19.2, 9.4, 4.2, 3.8, T.COBBLE, rng);  // NE Apothecary & Wagon square
+    paintOrganicPatch(map, 33.4, 20.0, 3.6, 3.8, T.COBBLE, rng); // East Bank Cathedral Gate court
 
-    // Scattered mossy grass islands & protruding worn flagstones along courtyard transitions
-    const mossyBreaks = [[19, 13], [12, 18], [20, 20], [6, 13], [27, 13]];
+    // Winding dirt/cobble trails connecting every landmark organically
+    paintWindingRoad(map, [[10.0, 10.6], [10.8, 12.6], [12.0, 14.5], [14.2, 16.5], [15.8, 18.0]], 1.45, T.COBBLE, rng); // Blacksmith -> Central Plaza
+    paintWindingRoad(map, [[11.0, 9.8], [14.5, 9.6], [17.8, 10.0], [19.4, 9.8]], 1.25, T.COBBLE, rng);                   // Blacksmith -> Apothecary north lane
+    paintWindingRoad(map, [[19.2, 10.6], [18.0, 13.4], [17.2, 16.0], [16.0, 17.5]], 1.35, T.COBBLE, rng);                // Apothecary/Elder -> Central Plaza
+    paintWindingRoad(map, [[15.2, 20.0], [18.5, 19.8], [21.5, 20.0], [23.8, 20.0]], 1.55, T.COBBLE, rng);                // Central Plaza -> West Bridgehead
+    paintWindingRoad(map, [[29.4, 20.0], [31.6, 20.0], [34.0, 20.0]], 1.55, T.COBBLE, rng);                              // East Bridgehead -> Cathedral Gate
+    paintWindingRoad(map, [[15.0, 20.8], [13.4, 23.8], [10.8, 26.2]], 1.15, T.COBBLE, rng);                              // SW camp footpath
+    paintWindingRoad(map, [[15.8, 20.4], [17.4, 22.4], [18.4, 23.4]], 1.0, T.COBBLE, rng);                               // Soft path grazing toward SE meadow
+
+    // Keep blacksmith storage nook & bridge approaches solidly grounded
+    fillRect(map, 13, 12, 3, 3, T.COBBLE);
+    fillRect(map, 22, 19, 2, 3, T.COBBLE);
+    fillRect(map, 30, 19, 2, 3, T.COBBLE);
+
+    // Subtle mossy grass breaks & stepping stones dissolving road edges
+    const mossyBreaks = [[13, 11], [15, 12], [20, 13], [11, 21], [21, 17]];
     for (const [mx, mz] of mossyBreaks) setTile(map, mx, mz, T.GRASS);
-    // Keep the lower-right storage nook ground consistently worn cobblestone/dirt (no isolated grass square!)
-    fillRect(map, 12, 11, 3, 3, T.COBBLE);
-    setTile(map, 13, 13, T.COBBLE);
-    setTile(map, 14, 13, T.COBBLE);
-    setTile(map, 12, 13, T.COBBLE);
     const steppingStones = [
-      [14, 12], [18, 12], [15, 24], [19, 24], [21, 23], [23, 22], [11, 16], [13, 19], [20, 17],
-      [7, 14], [9, 15], [22, 14], [25, 12], [16, 8], [16, 9], [16, 10]
+      [11, 15], [13, 16], [17, 14], [19, 15], [21, 19], [21, 21],
+      [13, 21], [16, 22], [18, 21], [8, 13], [14, 8]
     ];
     for (const [sx, sz] of steppingStones) setTile(map, sx, sz, T.COBBLE);
 
-    // Decorative corner stone pillars on the perimeter
-    const wallPillars = [
-      [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3],
-      [11, 2], [22, 2], [2, 15], [w - 3, 15]
-    ];
-    for (const [px, pz] of wallPillars) setTile(map, px, pz, T.PILLAR);
+    // 3. Scenic Winding Dark Murky River (WATER, 3-4 tiles wide) along East/SE Flank
+    function getRiverCenterX(tz) {
+      if (tz >= 17 && tz <= 23) return 26.5; // Straightened for the arched stone bridge span
+      if (tz < 17) return 26.5 + Math.sin((17 - tz) * 0.24) * 1.45 + (17 - tz) * 0.08;
+      return 26.5 - (tz - 23) * 0.26 + Math.sin((tz - 23) * 0.30) * 1.05;
+    }
+    const riverBanks = [];
+    for (let tz = 2; tz <= h - 3; tz++) {
+      const rcx = getRiverCenterX(tz);
+      const halfW = (tz >= 17 && tz <= 23) ? 1.85 : (1.65 + Math.sin(tz * 0.5) * 0.28);
+      const xMin = Math.max(20, Math.round(rcx - halfW));
+      const xMax = Math.min(w - 5, Math.round(rcx + halfW));
+      for (let tx = xMin; tx <= xMax; tx++) {
+        setTile(map, tx, tz, T.WATER);
+      }
+      riverBanks.push({ tz, westX: xMin - 1, eastX: xMax + 1, waterMin: xMin, waterMax: xMax });
+    }
 
-    // Spawn & Waypoint Pad (Center-South Courtyard)
+    // 4. Dramatic 3-Tile-Wide Arched Stone Bridge (BRIDGE) Spanning the Murky River
+    // Runs along +X (tx = 24..29, tz = 19..21) — matches D2R diagonal bridge composition!
+    for (let tz = 19; tz <= 21; tz++) {
+      for (let tx = 24; tx <= 29; tx++) {
+        setTile(map, tx, tz, T.BRIDGE);
+      }
+    }
+    // Weathered stone bridge parapets (length 2.04u = 1.0 tile) seamlessly lining both bridge edges!
+    for (let bx = 24; bx <= 29; bx++) {
+      const pN = tileToWorld(bx, 18.48);
+      const pS = tileToWorld(bx, 21.52);
+      addProp(map, 'bridge_parapet', pN.x, pN.z, { ry: 0, scale: 1.0, radius: 0.30 });
+      addProp(map, 'bridge_parapet', pS.x, pS.z, { ry: 0, scale: 1.0, radius: 0.30 });
+    }
+    // Bridgehead tripod fire braziers casting warm amber firelight across the stone arch & dark water
+    const bridgeheadBraziers = [
+      [23.2, 18.25], [23.2, 21.75],
+      [29.8, 18.25], [29.8, 21.75]
+    ];
+    for (const [bx, bz] of bridgeheadBraziers) {
+      const bp = tileToWorld(bx, bz);
+      addProp(map, 'tripod_brazier', bp.x, bp.z, {
+        radius: 0.34,
+        light: { y: 1.9, color: [1.0, 0.50, 0.14], intensity: 3.2, radius: 11.5, flicker: 0.26 }
+      });
+    }
+
+    // Shoreline storytelling along both dark riverbanks (mossy boulders, swaying reeds, ferns & damp mud)
+    for (let i = 0; i < riverBanks.length; i++) {
+      const b = riverBanks[i];
+      const inBridgeDeck = b.tz >= 18 && b.tz <= 22;
+      // Place reeds & boulders right beside bridge abutments (tz 17-18 & 22-23) for classic D2R look
+      if (inBridgeDeck) {
+        if (b.tz === 18 || b.tz === 22) {
+          const sideOff = b.tz === 18 ? -0.45 : 0.45;
+          for (const rx of [25.2, 27.8]) {
+            const rp = tileToWorld(rx, b.tz + sideOff);
+            addProp(map, 'reed_clump', rp.x, rp.z, { ry: rng() * Math.PI * 2, scale: 0.95 + rng() * 0.35, blocksMovement: false });
+          }
+          const bpW = tileToWorld(24.8, b.tz + sideOff * 1.15);
+          const bpE = tileToWorld(28.3, b.tz + sideOff * 1.15);
+          addProp(map, 'moss_boulder', bpW.x, bpW.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.35, blocksMovement: false });
+          addProp(map, 'moss_boulder', bpE.x, bpE.z, { ry: rng() * Math.PI * 2, scale: 0.90 + rng() * 0.35, blocksMovement: false });
+        }
+        continue;
+      }
+
+      // West bank reeds, mossy boulders & ferns
+      if (b.tz % 2 === 0 || rng() < 0.55) {
+        const wr = tileToWorld(b.waterMin - 0.15 + rng() * 0.35, b.tz + M.randRange(-0.35, 0.35));
+        addProp(map, 'reed_clump', wr.x, wr.z, { ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.48, blocksMovement: false });
+      }
+      if (b.tz % 3 === 0 && rng() < 0.78) {
+        const wb = tileToWorld(b.westX + M.randRange(-0.25, 0.35), b.tz + M.randRange(-0.3, 0.3));
+        if (getTile(map, Math.floor(wb.x / TS), Math.floor(wb.z / TS)) === T.GRASS) {
+          addProp(map, 'moss_boulder', wb.x, wb.z, { ry: rng() * Math.PI * 2, scale: 0.72 + rng() * 0.55, radius: 0.50, blocksMovement: rng() < 0.5 });
+        }
+      }
+      if (rng() < 0.48) {
+        const wf = tileToWorld(b.westX - 0.55, b.tz + M.randRange(-0.3, 0.3));
+        if (getTile(map, Math.floor(wf.x / TS), Math.floor(wf.z / TS)) === T.GRASS) {
+          addProp(map, 'fern_bush', wf.x, wf.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.45, blocksMovement: false });
+        }
+      }
+      // East bank reeds, mossy boulders & ferns
+      if (b.tz % 2 === 1 || rng() < 0.55) {
+        const er = tileToWorld(b.waterMax + 0.15 - rng() * 0.35, b.tz + M.randRange(-0.35, 0.35));
+        addProp(map, 'reed_clump', er.x, er.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.45, blocksMovement: false });
+      }
+      if (b.tz % 3 === 1 && rng() < 0.78) {
+        const eb = tileToWorld(b.eastX + M.randRange(-0.35, 0.25), b.tz + M.randRange(-0.3, 0.3));
+        if (getTile(map, Math.floor(eb.x / TS), Math.floor(eb.z / TS)) === T.GRASS) {
+          addProp(map, 'moss_boulder', eb.x, eb.z, { ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.52, radius: 0.50, blocksMovement: rng() < 0.5 });
+        }
+      }
+      if (b.tz % 4 === 0) {
+        const dmW = tileToWorld(b.westX + 0.3, b.tz);
+        const dmE = tileToWorld(b.eastX - 0.3, b.tz);
+        addDecal(map, 'dirt', dmW.x, dmW.z, 2.2, [0.12, 0.11, 0.08], 0.42, rng() * Math.PI * 2);
+        addDecal(map, 'dirt', dmE.x, dmE.z, 2.2, [0.12, 0.11, 0.08], 0.42, rng() * Math.PI * 2);
+      }
+    }
+
+    // 5. Central Square: Spawn, Waypoint Pad, Stone Well & Personal Stash
     const wpPos = tileToWorld(16, 17);
     setTile(map, 16, 17, T.WAYPOINT);
     map.waypoint = wpPos;
-    map.spawn = tileToWorld(16, 20);
+    map.spawn = tileToWorld(15, 20);
     map.lights.push({
       x: wpPos.x, y: 1.8, z: wpPos.z,
-      color: [0.42, 0.78, 1.0], intensity: 2.6, radius: 10.5, flicker: 0.12, phase: 0
+      color: [0.42, 0.78, 1.0], intensity: 2.5, radius: 10.5, flicker: 0.12, phase: 0
     });
 
-    // SE Dungeon Gate -> Sunken Cathedral Floor 1
-    const gatePos = tileToWorld(25, 25);
-    setTile(map, 25, 25, T.STAIRS_DOWN);
+    // Stone Well (D2R Camp Square Landmark) surrounded by clay pottery & burlap sacks
+    const wellPos = tileToWorld(12.2, 18.8);
+    addProp(map, 'stone_well', wellPos.x, wellPos.z, { ry: 0.22, scale: 1.08, radius: 0.95 });
+    addProp(map, 'urn', tileToWorld(11.1, 19.5).x, tileToWorld(11.1, 19.5).z, { destructible: true, radius: 0.32, scale: 0.92 });
+    addProp(map, 'urn', tileToWorld(11.5, 20.1).x, tileToWorld(11.5, 20.1).z, { destructible: true, radius: 0.30, scale: 0.84 });
+    addProp(map, 'urn', tileToWorld(10.8, 18.7).x, tileToWorld(10.8, 18.7).z, { destructible: true, radius: 0.32, scale: 0.98 });
+    addProp(map, 'sack_pile', tileToWorld(13.2, 19.8).x, tileToWorld(13.2, 19.8).z, { ry: 0.6, scale: 0.96, radius: 0.44 });
+    addProp(map, 'barrel', tileToWorld(11.4, 17.7).x, tileToWorld(11.4, 17.7).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'tripod_brazier', tileToWorld(13.6, 17.4).x, tileToWorld(13.6, 17.4).z, {
+      radius: 0.34,
+      light: { y: 1.9, color: [1.0, 0.50, 0.14], intensity: 2.8, radius: 11.0, flicker: 0.24 }
+    });
+
+    // Personal Stash Chest conveniently accessible on NE rim of central plaza
+    const stashPos = tileToWorld(19.4, 16.0);
+    addChest(map, 'stash', stashPos.x, stashPos.z, -Math.PI * 0.25);
+
+    // Plaza perimeter tripod braziers lighting the crossroads
+    const plazaBraziers = [[18.8, 18.4], [14.2, 22.0], [18.8, 21.8]];
+    for (const [tx, tz] of plazaBraziers) {
+      const bp = tileToWorld(tx, tz);
+      addProp(map, 'tripod_brazier', bp.x, bp.z, {
+        radius: 0.34,
+        light: { y: 1.9, color: [1.0, 0.50, 0.14], intensity: 2.7, radius: 10.5, flicker: 0.24 }
+      });
+    }
+
+    // 6. East Bank Sanctuary: Ancient Cathedral Gate -> Sunken Cathedral Floor 1
+    const gatePos = tileToWorld(34, 20);
+    setTile(map, 34, 20, T.STAIRS_DOWN);
     map.stairsDown = gatePos;
-    setTile(map, 24, 24, T.PILLAR);
-    setTile(map, 26, 24, T.PILLAR);
-    addProp(map, 'brazier', tileToWorld(23, 26).x, tileToWorld(23, 26).z, {
-      radius: 0.4, light: { color: [1.0, 0.52, 0.16], intensity: 3.0, radius: 12, flicker: 0.28 }
+    setTile(map, 33, 18, T.PILLAR);
+    setTile(map, 33, 22, T.PILLAR);
+    addProp(map, 'tripod_brazier', tileToWorld(32.3, 18.6).x, tileToWorld(32.3, 18.6).z, {
+      radius: 0.36,
+      light: { y: 1.9, color: [1.0, 0.48, 0.14], intensity: 3.3, radius: 12.0, flicker: 0.28 }
     });
-    addProp(map, 'brazier', tileToWorld(27, 26).x, tileToWorld(27, 26).z, {
-      radius: 0.4, light: { color: [1.0, 0.52, 0.16], intensity: 3.0, radius: 12, flicker: 0.28 }
+    addProp(map, 'tripod_brazier', tileToWorld(32.3, 21.4).x, tileToWorld(32.3, 21.4).z, {
+      radius: 0.36,
+      light: { y: 1.9, color: [1.0, 0.48, 0.14], intensity: 3.3, radius: 12.0, flicker: 0.28 }
     });
+    // Ruined stone walls & weathered altar framing the east cathedral gate
+    addProp(map, 'stone_rubble_wall', tileToWorld(34.6, 17.4).x, tileToWorld(34.6, 17.4).z, { ry: 0.15, scale: 1.05, radius: 0.72 });
+    addProp(map, 'stone_rubble_wall', tileToWorld(34.6, 22.6).x, tileToWorld(34.6, 22.6).z, { ry: -0.15, scale: 1.05, radius: 0.72 });
+    addProp(map, 'altar', tileToWorld(32.8, 15.2).x, tileToWorld(32.8, 15.2).z, {
+      ry: 0.4, scale: 0.92, radius: 0.85,
+      light: { y: 2.3, color: [1.0, 0.72, 0.36], intensity: 2.2, radius: 9.5, flicker: 0.14 }
+    });
+    addProp(map, 'rubble_pile', tileToWorld(31.8, 17.5).x, tileToWorld(31.8, 17.5).z, { ry: 0.8, scale: 0.95, blocksMovement: false });
+    addProp(map, 'rubble_pile', tileToWorld(35.2, 21.5).x, tileToWorld(35.2, 21.5).z, { ry: 2.1, scale: 0.92, blocksMovement: false });
+    addProp(map, 'urn', tileToWorld(33.2, 17.2).x, tileToWorld(33.2, 17.2).z, { destructible: true, radius: 0.34 });
+    addProp(map, 'urn', tileToWorld(33.2, 22.8).x, tileToWorld(33.2, 22.8).z, { destructible: true, radius: 0.34 });
 
-    // ==================== NW BLACKSMITH YARD (Ref #3 Hero Area) ====================
-    // Rounded beehive forge dome rotated ry: 0.50 so its arched glowing oven mouth faces SE toward the camera!
-    const forgePos = tileToWorld(7, 7);
+    // 7. NW BLACKSMITH COMPOUND (D2R Rogue Encampment Hero Diorama)
+    // Domed beehive hearth forge on screen-left with glowing forge_coals & rich orange firelight
+    const forgePos = tileToWorld(6.5, 9.2);
     addProp(map, 'forge_dome', forgePos.x, forgePos.z, {
-      ry: 0.50, scale: 1.18, radius: 1.15,
-      light: { y: 1.85, color: [1.0, 0.48, 0.12], intensity: 5.2, radius: 18.0, flicker: 0.30 }
+      ry: 0.55, scale: 1.20, radius: 1.15,
+      light: { y: 1.85, color: [1.0, 0.46, 0.10], intensity: 5.4, radius: 16.5, flicker: 0.30 }
     });
-    addDecal(map, 'scorch', forgePos.x + 0.6, forgePos.z + 0.7, 2.8, [0.10, 0.06, 0.04], 0.62, 0);
+    const coalsPos = tileToWorld(7.05, 9.82);
+    addProp(map, 'forge_coals', coalsPos.x, coalsPos.z, {
+      ry: 0.55, scale: 1.06, blocksMovement: false,
+      light: { y: 0.95, color: [1.0, 0.38, 0.08], intensity: 3.2, radius: 9.0, flicker: 0.34 }
+    });
+    addDecal(map, 'scorch', forgePos.x + 0.7, forgePos.z + 0.8, 2.9, [0.10, 0.06, 0.04], 0.62, 0);
 
-    // Duckboard wood_planks_pad leading from forge mouth -> anvil -> Garrick
-    const pad1 = tileToWorld(8, 8.2);
-    const pad2 = tileToWorld(9.1, 9.3);
-    addProp(map, 'wood_planks_pad', pad1.x, pad1.z, { ry: 0.45, scale: 1.05, blocksMovement: false });
-    addProp(map, 'wood_planks_pad', pad2.x, pad2.z, { ry: 0.35, scale: 1.05, blocksMovement: false });
+    // Thatched timber lean-to canopy tucked right beside the forge against the back stone rubble wall
+    addProp(map, 'lean_to', tileToWorld(9.5, 6.4).x, tileToWorld(9.5, 6.4).z, { ry: 0.14, scale: 1.14, radius: 1.05 });
+    addProp(map, 'bench_work', tileToWorld(8.6, 7.3).x, tileToWorld(8.6, 7.3).z, { ry: 0.18, scale: 1.0, radius: 0.60 });
+    addProp(map, 'weapon_rack', tileToWorld(10.9, 7.1).x, tileToWorld(10.9, 7.1).z, { ry: -0.25, scale: 1.05, radius: 0.52 });
 
-    // Anvil & Garrick
-    addProp(map, 'anvil', tileToWorld(9.2, 8.8).x, tileToWorld(9.2, 8.8).z, { ry: 0.45, scale: 1.05, radius: 0.55 });
-    const garrickPos = tileToWorld(10, 9.8);
+    // Worn timber duckboards under forge hearth -> anvil -> Garrick
+    const pad1 = tileToWorld(8.1, 8.9);
+    const pad2 = tileToWorld(9.2, 8.3);
+    addProp(map, 'wood_planks_pad', pad1.x, pad1.z, { ry: 0.42, scale: 1.05, blocksMovement: false });
+    addProp(map, 'wood_planks_pad', pad2.x, pad2.z, { ry: 0.25, scale: 1.05, blocksMovement: false });
+
+    // Anvil & Master Blacksmith Garrick
+    addProp(map, 'anvil', tileToWorld(9.1, 8.8).x, tileToWorld(9.1, 8.8).z, { ry: 0.42, scale: 1.06, radius: 0.52 });
+    const garrickPos = tileToWorld(10.0, 9.8);
     map.npcs.push({
       id: 'npc_blacksmith',
       name: 'Garrick',
@@ -319,70 +497,93 @@
       greeting: 'Steel remembers fire. Bring me gold and Ash Shards.'
     });
 
-    // Lean-to workshop shelter angled beside bench, weapon rack, woodpile, quench barrel, sacks & crates
-    addProp(map, 'lean_to', tileToWorld(6.2, 10.6).x, tileToWorld(6.2, 10.6).z, { ry: 0.55, scale: 1.12, radius: 1.15 });
-    addProp(map, 'bench_work', tileToWorld(8.0, 10.8).x, tileToWorld(8.0, 10.8).z, { ry: 0.42, scale: 1.0, radius: 0.65 });
-    addProp(map, 'weapon_rack', tileToWorld(11.4, 7.6).x, tileToWorld(11.4, 7.6).z, { ry: -0.35, scale: 1.05, radius: 0.55 });
-    addProp(map, 'woodpile', tileToWorld(5.6, 8.2).x, tileToWorld(5.6, 8.2).z, { ry: 0.6, scale: 1.05, radius: 0.6 });
-    addProp(map, 'barrel', tileToWorld(10.5, 7.6).x, tileToWorld(10.5, 7.6).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'barrel', tileToWorld(12.2, 7.2).x, tileToWorld(12.2, 7.2).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'crate', tileToWorld(12.4, 8.3).x, tileToWorld(12.4, 8.3).z, { destructible: true, radius: 0.45 });
-    addProp(map, 'sack_pile', tileToWorld(7.2, 12.1).x, tileToWorld(7.2, 12.1).z, { ry: 0.3, scale: 1.0, radius: 0.45 });
-    // Cozy smithy clutter cluster #1: quench barrels, earthenware urn & split firewood tucked beside the forge dome
-    addProp(map, 'barrel', tileToWorld(8.6, 6.9).x, tileToWorld(8.6, 6.9).z, { destructible: true, radius: 0.38, scale: 0.96 });
-    addProp(map, 'urn', tileToWorld(8.3, 6.3).x, tileToWorld(8.3, 6.3).z, { destructible: true, radius: 0.32, scale: 0.88 });
-    addProp(map, 'woodpile', tileToWorld(6.8, 8.9).x, tileToWorld(6.8, 8.9).z, { ry: 0.35, scale: 0.86, radius: 0.48 });
-    // Cozy smithy clutter cluster #2: barrels, urn & firewood tucked right beside Garrick's anvil
-    addProp(map, 'barrel', tileToWorld(10.6, 9.0).x, tileToWorld(10.6, 9.0).z, { destructible: true, radius: 0.38, scale: 0.94 });
-    addProp(map, 'urn', tileToWorld(10.9, 8.5).x, tileToWorld(10.9, 8.5).z, { destructible: true, radius: 0.32, scale: 0.84 });
-    addProp(map, 'woodpile', tileToWorld(10.9, 10.2).x, tileToWorld(10.9, 10.2).z, { ry: -0.45, scale: 0.82, radius: 0.46 });
-    addProp(map, 'torch_stand', tileToWorld(11.2, 11.2).x, tileToWorld(11.2, 11.2).z, {
-      radius: 0.32, light: { y: 2.0, color: [1.0, 0.56, 0.18], intensity: 3.0, radius: 12.5, flicker: 0.28 }
+    // Authentic smithy clutter: quench barrels, stacked chopped firewood, clay urns, crates & burlap sacks
+    addProp(map, 'barrel', tileToWorld(8.2, 9.8).x, tileToWorld(8.2, 9.8).z, { destructible: true, radius: 0.36, scale: 0.94 });
+    addProp(map, 'barrel', tileToWorld(7.7, 7.4).x, tileToWorld(7.7, 7.4).z, { destructible: true, radius: 0.38, scale: 0.98 });
+    addProp(map, 'barrel', tileToWorld(10.5, 8.4).x, tileToWorld(10.5, 8.4).z, { destructible: true, radius: 0.36, scale: 0.92 });
+    addProp(map, 'urn', tileToWorld(7.3, 7.0).x, tileToWorld(7.3, 7.0).z, { destructible: true, radius: 0.30, scale: 0.90 });
+    addProp(map, 'urn', tileToWorld(10.9, 8.0).x, tileToWorld(10.9, 8.0).z, { destructible: true, radius: 0.30, scale: 0.85 });
+    addProp(map, 'woodpile', tileToWorld(11.6, 9.2).x, tileToWorld(11.6, 9.2).z, { ry: -0.35, scale: 1.05, radius: 0.52 });
+    addProp(map, 'woodpile', tileToWorld(11.9, 10.2).x, tileToWorld(11.9, 10.2).z, { ry: 0.45, scale: 0.90, radius: 0.48 });
+    addProp(map, 'woodpile', tileToWorld(5.5, 7.6).x, tileToWorld(5.5, 7.6).z, { ry: 0.55, scale: 0.98, radius: 0.52 });
+    addProp(map, 'crate', tileToWorld(11.6, 7.6).x, tileToWorld(11.6, 7.6).z, { destructible: true, radius: 0.42 });
+    addProp(map, 'sack_pile', tileToWorld(6.7, 11.4).x, tileToWorld(6.7, 11.4).z, { ry: 0.35, scale: 0.98, radius: 0.44 });
+
+    // Tripod fire braziers flanking forge mouth & smithy lane
+    addProp(map, 'tripod_brazier', tileToWorld(5.4, 10.7).x, tileToWorld(5.4, 10.7).z, {
+      radius: 0.32,
+      light: { y: 1.9, color: [1.0, 0.50, 0.14], intensity: 3.1, radius: 11.5, flicker: 0.28 }
+    });
+    addProp(map, 'tripod_brazier', tileToWorld(11.1, 10.8).x, tileToWorld(11.1, 10.8).z, {
+      radius: 0.32,
+      light: { y: 1.9, color: [1.0, 0.52, 0.16], intensity: 3.0, radius: 11.5, flicker: 0.26 }
     });
 
-    // Rough stone_low_wall framing the back & side perimeter of the smithy
-    addProp(map, 'stone_low_wall', tileToWorld(6.0, 5.2).x, tileToWorld(6.0, 5.2).z, { ry: 0.0, scale: 1.05, radius: 0.8 });
-    addProp(map, 'stone_low_wall', tileToWorld(8.2, 5.2).x, tileToWorld(8.2, 5.2).z, { ry: 0.0, scale: 1.05, radius: 0.8 });
-    addProp(map, 'stone_low_wall', tileToWorld(10.4, 5.2).x, tileToWorld(10.4, 5.2).z, { ry: 0.0, scale: 1.05, radius: 0.8 });
-    addProp(map, 'stone_low_wall', tileToWorld(4.4, 6.8).x, tileToWorld(4.4, 6.8).z, { ry: Math.PI * 0.5, scale: 1.05, radius: 0.8 });
-    addProp(map, 'stone_low_wall', tileToWorld(4.4, 9.0).x, tileToWorld(4.4, 9.0).z, { ry: Math.PI * 0.5, scale: 1.05, radius: 0.8 });
+    // Continuous stacked stone_rubble_wall (length 2.2u = 1.1 tiles) framing north & northeast compound perimeter
+    for (const wx of [6.0, 7.05, 8.1, 9.15, 10.2, 11.25]) {
+      const wp = tileToWorld(wx, 4.95);
+      addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: (rng() - 0.5) * 0.04, scale: 1.02, radius: 0.65 });
+    }
+    for (const wz of [5.6, 6.65, 7.7, 8.75]) {
+      const wp = tileToWorld(12.3, wz);
+      addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: Math.PI * 0.5 + (rng() - 0.5) * 0.04, scale: 1.02, radius: 0.65 });
+    }
 
-    // ==================== ICONIC LOWER-RIGHT STORAGE NOOK (Ref #3 Foreground!) ====================
-    // L/V-shaped corner enclosure of boulder stone_low_wall containing spoked cart, barrels, sacks, urns, woodpile & torch_stand
-    addProp(map, 'stone_low_wall', tileToWorld(12.2, 13.8).x, tileToWorld(12.2, 13.8).z, { ry: 0.0, scale: 1.02, radius: 0.72 });
-    addProp(map, 'stone_low_wall', tileToWorld(14.0, 13.8).x, tileToWorld(14.0, 13.8).z, { ry: 0.06, scale: 1.02, radius: 0.72 });
-    addProp(map, 'stone_low_wall', tileToWorld(14.9, 12.2).x, tileToWorld(14.9, 12.2).z, { ry: Math.PI * 0.5, scale: 1.02, radius: 0.72 });
-    addProp(map, 'cart', tileToWorld(13.2, 12.2).x, tileToWorld(13.2, 12.2).z, { ry: -0.45, scale: 1.04, radius: 0.9 });
-    addProp(map, 'barrel', tileToWorld(12.0, 12.6).x, tileToWorld(12.0, 12.6).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'barrel', tileToWorld(12.7, 13.0).x, tileToWorld(12.7, 13.0).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'urn', tileToWorld(12.3, 11.7).x, tileToWorld(12.3, 11.7).z, { destructible: true, radius: 0.34, scale: 0.92 });
-    addProp(map, 'urn', tileToWorld(14.1, 12.0).x, tileToWorld(14.1, 12.0).z, { destructible: true, radius: 0.34, scale: 0.85 });
-    addProp(map, 'sack_pile', tileToWorld(13.8, 12.8).x, tileToWorld(13.8, 12.8).z, { ry: 0.7, scale: 1.0, radius: 0.48 });
-    addProp(map, 'sack_pile', tileToWorld(13.3, 13.1).x, tileToWorld(13.3, 13.1).z, { ry: 2.1, scale: 0.86, radius: 0.42 });
-    addProp(map, 'woodpile', tileToWorld(13.9, 11.4).x, tileToWorld(13.9, 11.4).z, { ry: 1.1, scale: 0.95, radius: 0.55 });
-    addProp(map, 'torch_stand', tileToWorld(14.6, 14.5).x, tileToWorld(14.6, 14.5).z, {
-      radius: 0.32, light: { y: 2.0, color: [1.0, 0.56, 0.18], intensity: 3.4, radius: 13.0, flicker: 0.28 }
+    // Iconic foreground L-shaped stone rubble storage nook (leaving ?jump=town spot at ~11.6, 12.85 wide open!)
+    for (const wx of [13.2, 14.25, 15.25]) {
+      const wp = tileToWorld(wx, 14.85);
+      addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: 0.02, scale: 1.0, radius: 0.62 });
+    }
+    for (const wz of [12.75, 13.8]) {
+      const wp = tileToWorld(15.85, wz);
+      addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: Math.PI * 0.5, scale: 1.0, radius: 0.62 });
+    }
+    addProp(map, 'cart', tileToWorld(14.2, 13.2).x, tileToWorld(14.2, 13.2).z, { ry: -0.45, scale: 1.02, radius: 0.82 });
+    addProp(map, 'barrel', tileToWorld(13.1, 13.5).x, tileToWorld(13.1, 13.5).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'barrel', tileToWorld(13.7, 14.0).x, tileToWorld(13.7, 14.0).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'urn', tileToWorld(13.4, 12.5).x, tileToWorld(13.4, 12.5).z, { destructible: true, radius: 0.32, scale: 0.90 });
+    addProp(map, 'urn', tileToWorld(15.0, 12.6).x, tileToWorld(15.0, 12.6).z, { destructible: true, radius: 0.32, scale: 0.84 });
+    addProp(map, 'sack_pile', tileToWorld(14.8, 13.8).x, tileToWorld(14.8, 13.8).z, { ry: 0.7, scale: 0.98, radius: 0.44 });
+    addProp(map, 'sack_pile', tileToWorld(14.3, 14.1).x, tileToWorld(14.3, 14.1).z, { ry: 2.1, scale: 0.85, radius: 0.40 });
+    addProp(map, 'woodpile', tileToWorld(14.9, 12.1).x, tileToWorld(14.9, 12.1).z, { ry: 1.1, scale: 0.92, radius: 0.50 });
+    addProp(map, 'tripod_brazier', tileToWorld(16.2, 14.9).x, tileToWorld(16.2, 14.9).z, {
+      radius: 0.32,
+      light: { y: 1.9, color: [1.0, 0.50, 0.14], intensity: 3.1, radius: 11.5, flicker: 0.26 }
     });
 
-    // ==================== NE APOTHECARY & ELDER SQUARE ====================
-    addProp(map, 'lean_to', tileToWorld(26.2, 7.2).x, tileToWorld(26.2, 7.2).z, { ry: -0.48, scale: 1.08, radius: 1.15 });
-    addProp(map, 'bench_work', tileToWorld(24.6, 7.6).x, tileToWorld(24.6, 7.6).z, { ry: -0.32, scale: 1.0, radius: 0.65 });
-    addProp(map, 'crate', tileToWorld(27.2, 10.2).x, tileToWorld(27.2, 10.2).z, { destructible: true, radius: 0.45 });
-    addProp(map, 'barrel', tileToWorld(27.1, 11.2).x, tileToWorld(27.1, 11.2).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'sack_pile', tileToWorld(26.1, 11.5).x, tileToWorld(26.1, 11.5).z, { ry: -0.4, scale: 1.0, radius: 0.48 });
-    addProp(map, 'urn', tileToWorld(21.4, 7.2).x, tileToWorld(21.4, 7.2).z, { destructible: true, radius: 0.35 });
-    addProp(map, 'urn', tileToWorld(22.2, 7.0).x, tileToWorld(22.2, 7.0).z, { destructible: true, radius: 0.35 });
-    addProp(map, 'stone_low_wall', tileToWorld(21.0, 5.4).x, tileToWorld(21.0, 5.4).z, { ry: 0.0, scale: 1.0, radius: 0.75 });
-    addProp(map, 'stone_low_wall', tileToWorld(23.2, 5.4).x, tileToWorld(23.2, 5.4).z, { ry: 0.0, scale: 1.0, radius: 0.75 });
-    addProp(map, 'stone_low_wall', tileToWorld(25.4, 5.4).x, tileToWorld(25.4, 5.4).z, { ry: 0.0, scale: 1.0, radius: 0.75 });
-    addProp(map, 'torch_stand', tileToWorld(21.0, 11.2).x, tileToWorld(21.0, 11.2).z, {
-      radius: 0.32, light: { y: 2.0, color: [0.55, 0.94, 0.68], intensity: 2.6, radius: 11, flicker: 0.20 }
+    // 8. NE APOTHECARY, QUEST MASTER & MERCHANT WAGON SQUARE
+    // Detailed wooden merchant wagon flanked by crates, barrels, burlap sacks & clay pottery clusters
+    const wagonPos = tileToWorld(21.2, 7.6);
+    addProp(map, 'wooden_wagon', wagonPos.x, wagonPos.z, { ry: 0.38, scale: 1.12, radius: 1.25 });
+    addProp(map, 'crate', tileToWorld(22.6, 9.2).x, tileToWorld(22.6, 9.2).z, { destructible: true, radius: 0.44 });
+    addProp(map, 'crate', tileToWorld(22.9, 8.2).x, tileToWorld(22.9, 8.2).z, { destructible: true, radius: 0.42, scale: 0.88 });
+    addProp(map, 'barrel', tileToWorld(21.8, 9.6).x, tileToWorld(21.8, 9.6).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'barrel', tileToWorld(20.4, 6.2).x, tileToWorld(20.4, 6.2).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'sack_pile', tileToWorld(20.8, 9.9).x, tileToWorld(20.8, 9.9).z, { ry: -0.45, scale: 1.0, radius: 0.46 });
+    addProp(map, 'sack_pile', tileToWorld(22.2, 10.2).x, tileToWorld(22.2, 10.2).z, { ry: 1.2, scale: 0.86, radius: 0.42 });
+    addProp(map, 'urn', tileToWorld(19.8, 7.6).x, tileToWorld(19.8, 7.6).z, { destructible: true, radius: 0.32, scale: 0.94 });
+    addProp(map, 'urn', tileToWorld(20.2, 8.1).x, tileToWorld(20.2, 8.1).z, { destructible: true, radius: 0.30, scale: 0.82 });
+
+    // Apothecary thatched lean-to shelter & herbalist workbench
+    addProp(map, 'lean_to', tileToWorld(17.4, 6.4).x, tileToWorld(17.4, 6.4).z, { ry: -0.22, scale: 1.06, radius: 1.05 });
+    addProp(map, 'bench_work', tileToWorld(17.5, 7.7).x, tileToWorld(17.5, 7.7).z, { ry: -0.20, scale: 1.0, radius: 0.60 });
+    addProp(map, 'urn', tileToWorld(16.2, 7.5).x, tileToWorld(16.2, 7.5).z, { destructible: true, radius: 0.32 });
+    addProp(map, 'urn', tileToWorld(16.5, 8.1).x, tileToWorld(16.5, 8.1).z, { destructible: true, radius: 0.30, scale: 0.86 });
+    for (const wx of [16.2, 17.25, 18.3, 19.35, 20.4, 21.45]) {
+      const wp = tileToWorld(wx, 4.65);
+      addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: 0.0, scale: 1.0, radius: 0.64 });
+    }
+
+    addProp(map, 'tripod_brazier', tileToWorld(16.1, 10.6).x, tileToWorld(16.1, 10.6).z, {
+      radius: 0.32,
+      light: { y: 1.9, color: [1.0, 0.54, 0.18], intensity: 2.8, radius: 11.0, flicker: 0.24 }
     });
-    addProp(map, 'torch_stand', tileToWorld(25.4, 13.0).x, tileToWorld(25.4, 13.0).z, {
-      radius: 0.32, light: { y: 2.0, color: [1.0, 0.62, 0.24], intensity: 2.8, radius: 11.5, flicker: 0.24 }
+    addProp(map, 'tripod_brazier', tileToWorld(21.4, 11.4).x, tileToWorld(21.4, 11.4).z, {
+      radius: 0.32,
+      light: { y: 1.9, color: [0.56, 0.94, 0.66], intensity: 2.4, radius: 10.0, flicker: 0.18 }
     });
 
-    const lyraPos = tileToWorld(24, 9);
+    const lyraPos = tileToWorld(19.4, 9.8);
     map.npcs.push({
       id: 'npc_apothecary',
       name: 'Lyra',
@@ -390,13 +591,13 @@
       role: 'apothecary',
       x: lyraPos.x,
       z: lyraPos.z,
-      ry: -0.65,
+      ry: -0.58,
       color: [0.18, 0.44, 0.36],
       cloakColor: [0.14, 0.28, 0.24],
       greeting: 'My elixirs keep the ash from claiming your lungs.'
     });
 
-    const aldricPos = tileToWorld(22, 9);
+    const aldricPos = tileToWorld(17.4, 11.2);
     map.npcs.push({
       id: 'npc_elder',
       name: 'Elder Aldric',
@@ -410,93 +611,139 @@
       greeting: 'The Cathedral bell tolls again... steel your soul.'
     });
 
-    // Personal Stash Chest near courtyard / NE edge
-    const stashPos = tileToWorld(20, 15);
-    addChest(map, 'stash', stashPos.x, stashPos.z, -Math.PI * 0.25);
-
-    // Courtyard torches & altar
-    const torchTiles = [[12, 16.5], [20, 18.2], [13.5, 21.2], [19.2, 21.2]];
-    for (const [tx, tz] of torchTiles) {
-      const p = tileToWorld(tx, tz);
-      addProp(map, 'brazier', p.x, p.z, {
-        radius: 0.38,
-        light: { color: [1.0, 0.58, 0.22], intensity: 2.5, radius: 11, flicker: 0.24 }
-      });
+    // 9. LUSH SE/SOUTH MEADOW & PEACEFUL GRAZING COW
+    const cowPos = tileToWorld(19.4, 25.0);
+    addProp(map, 'grazing_cow', cowPos.x, cowPos.z, { ry: -0.92, scale: 1.06, radius: 0.82 });
+    addProp(map, 'moss_boulder', tileToWorld(17.6, 23.6).x, tileToWorld(17.6, 23.6).z, { ry: 0.6, scale: 1.05, radius: 0.65 });
+    addProp(map, 'moss_boulder', tileToWorld(21.0, 27.0).x, tileToWorld(21.0, 27.0).z, { ry: 2.2, scale: 0.92, radius: 0.58 });
+    // Wildflower & tall meadow grass halo around the grazing cow
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2 + rng() * 0.3;
+      const dist = 1.6 + rng() * 2.6;
+      const gx = cowPos.x + Math.cos(a) * dist;
+      const gz = cowPos.z + Math.sin(a) * dist;
+      if (getTile(map, Math.floor(gx / TS), Math.floor(gz / TS)) !== T.GRASS) continue;
+      const fType = k % 3 === 0 ? 'grass_clump_tall' : (k % 5 === 0 ? 'fern_bush' : 'grass_tuft_lush');
+      addProp(map, fType, gx, gz, { ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.55, blocksMovement: false });
     }
-    addProp(map, 'altar', tileToWorld(16, 6).x, tileToWorld(16, 6).z, {
-      ry: 0, scale: 0.9, radius: 0.9,
-      light: { y: 2.4, color: [1.0, 0.78, 0.42], intensity: 2.2, radius: 10, flicker: 0.12 }
-    });
 
-    // Wild perimeter borders: rocks, dead trees, firewood, barrels & grass tufts so NO corner feels empty!
-    addProp(map, 'crate', tileToWorld(7, 22).x, tileToWorld(7, 22).z, { destructible: true, radius: 0.45 });
-    addProp(map, 'barrel', tileToWorld(8, 23).x, tileToWorld(8, 23).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'barrel', tileToWorld(9, 22).x, tileToWorld(9, 22).z, { destructible: true, radius: 0.4 });
-    addProp(map, 'woodpile', tileToWorld(6, 21.5).x, tileToWorld(6, 21.5).z, { ry: 0.4, scale: 1.0, radius: 0.55 });
-    addProp(map, 'crate', tileToWorld(6, 23).x, tileToWorld(6, 23).z, { destructible: true, radius: 0.45 });
+    // SW Camp Supply Corner (barrels, firewood & crates near SW trail)
+    addProp(map, 'crate', tileToWorld(7.8, 25.4).x, tileToWorld(7.8, 25.4).z, { destructible: true, radius: 0.44 });
+    addProp(map, 'barrel', tileToWorld(8.6, 26.2).x, tileToWorld(8.6, 26.2).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'barrel', tileToWorld(9.4, 25.3).x, tileToWorld(9.4, 25.3).z, { destructible: true, radius: 0.38 });
+    addProp(map, 'woodpile', tileToWorld(7.0, 24.4).x, tileToWorld(7.0, 24.4).z, { ry: 0.45, scale: 1.0, radius: 0.54 });
+    addProp(map, 'sack_pile', tileToWorld(8.4, 24.6).x, tileToWorld(8.4, 24.6).z, { ry: 1.4, scale: 0.92, radius: 0.44 });
 
-    const borderTrees = [
-      [3.8, 3.8], [13.5, 4.2], [18.5, 4.2], [29.2, 4.4],
-      [3.8, 17.5], [4.2, 27.5], [10.5, 29.0], [29.2, 18.0], [29.0, 28.5], [18.0, 29.2]
+    // 10. CAMP PERIMETER: SHARPENED PALISADE STAKES (1.0 tile pitch), LIVING OAKS & DEAD TREES
+    const palisadeSegments = [
+      // Continuous western defensive stockade (visible left of forge & camp!)
+      [4.0, 7.6, Math.PI * 0.5], [4.0, 8.6, Math.PI * 0.5], [4.0, 9.6, Math.PI * 0.5],
+      [4.0, 10.6, Math.PI * 0.5], [4.0, 11.6, Math.PI * 0.5], [4.0, 12.6, Math.PI * 0.5],
+      [4.0, 16.2, Math.PI * 0.5], [4.0, 17.2, Math.PI * 0.5], [4.0, 18.2, Math.PI * 0.5],
+      [4.0, 19.2, Math.PI * 0.5], [4.0, 20.2, Math.PI * 0.5],
+      [4.2, 26.2, Math.PI * 0.45], [4.6, 27.2, Math.PI * 0.40], [5.1, 28.2, Math.PI * 0.35],
+      // Continuous southern camp palisade stockade
+      [8.0, 32.9, 0.02], [9.0, 32.95, 0.0], [10.0, 33.0, 0.0], [11.0, 33.0, -0.02], [12.0, 32.95, -0.02],
+      [15.4, 32.95, 0.02], [16.4, 32.95, 0.0], [17.4, 32.9, -0.03], [18.4, 32.85, -0.04],
+      // Northern clearing edge stakes
+      [13.2, 4.3, 0.02], [14.2, 4.3, 0.0], [22.8, 4.4, 0.06], [23.8, 4.5, 0.08]
     ];
-    for (const [tx, tz] of borderTrees) {
-      const p = tileToWorld(tx, tz);
-      addProp(map, 'tree_dead', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.9 + rng() * 0.45, radius: 0.55 });
+    for (const [px, pz, pry] of palisadeSegments) {
+      const pp = tileToWorld(px, pz);
+      addProp(map, 'palisade_stakes', pp.x, pp.z, { ry: pry, scale: 1.02, radius: 0.62 });
     }
-    const borderRocks = [
-      [5.2, 14.8], [4.6, 20.5], [11.2, 25.5], [27.5, 14.5], [28.4, 22.0], [14.0, 28.0], [22.0, 28.8], [28.0, 6.2]
+
+    // Towering living oak trees framing the dark wilderness clearing & east bank sanctuary
+    const livingOaks = [
+      [3.4, 4.0], [5.8, 3.4], [12.4, 3.4], [22.8, 3.4], [30.4, 4.0], [35.4, 4.8],
+      [3.4, 14.4], [3.5, 23.6], [4.4, 31.8], [7.6, 34.4], [14.2, 34.6], [19.8, 34.2],
+      [31.8, 9.6], [36.2, 12.4], [36.4, 26.6], [31.6, 29.8], [28.6, 33.6], [35.6, 33.4]
     ];
-    for (const [rx, rz] of borderRocks) {
+    for (const [tx, tz] of livingOaks) {
+      const p = tileToWorld(tx, tz);
+      addProp(map, 'oak_tree_living', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.96 + rng() * 0.42, radius: 0.72 });
+    }
+
+    // Occasional gnarled dead trees in the darker outer gloom & near the haunted Cathedral Gate
+    const deadTrees = [
+      [4.2, 29.6], [11.6, 34.2], [35.4, 16.4], [35.8, 23.6], [30.2, 13.8], [32.8, 32.2]
+    ];
+    for (const [tx, tz] of deadTrees) {
+      const p = tileToWorld(tx, tz);
+      addProp(map, 'tree_dead', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.92 + rng() * 0.40, radius: 0.56 });
+    }
+
+    // Mossy fieldstone boulders tucked along meadow pockets & perimeter clearings
+    const meadowBoulders = [
+      [5.4, 14.6], [5.6, 21.6], [9.6, 29.6], [15.4, 29.2], [20.4, 30.8],
+      [22.4, 14.2], [31.0, 16.6], [31.2, 24.4], [34.8, 27.6], [14.2, 6.2]
+    ];
+    for (const [rx, rz] of meadowBoulders) {
       const p = tileToWorld(rx, rz);
-      addProp(map, 'rock', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.8 + rng() * 0.5, radius: 0.6 });
+      addProp(map, 'moss_boulder', p.x, p.z, { ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.52, radius: 0.58 });
     }
-    // Lush wild grass/fern carpet (280+ varied clumps) clustered along walls, rocks, trees & cobble borders!
-    const anchors = [];
-    for (const [tx, tz] of borderTrees) anchors.push(tileToWorld(tx, tz));
-    for (const [rx, rz] of borderRocks) anchors.push(tileToWorld(rx, rz));
+
+    // 11. RICH MULTI-SCALE ORGANIC FOLIAGE CARPET (Zero-Tiling Living Meadow!)
+    const foliageAnchors = [];
+    for (const [tx, tz] of livingOaks) foliageAnchors.push(tileToWorld(tx, tz));
+    for (const [tx, tz] of deadTrees) foliageAnchors.push(tileToWorld(tx, tz));
+    for (const [rx, rz] of meadowBoulders) foliageAnchors.push(tileToWorld(rx, rz));
     for (const pr of map.props) {
-      if (pr.type === 'stone_low_wall') anchors.push({ x: pr.x, z: pr.z });
+      if (pr.type === 'stone_rubble_wall' || pr.type === 'palisade_stakes') {
+        foliageAnchors.push({ x: pr.x, z: pr.z });
+      }
     }
-    // 135 clumps hugging walls, trees, rocks & mud borders
-    for (let i = 0; i < 135 && anchors.length > 0; i++) {
-      const a = anchors[Math.floor(rng() * anchors.length)];
-      const gx = a.x + M.randRange(-2.6, 2.6);
-      const gz = a.z + M.randRange(-2.6, 2.6);
+
+    // Dense organic clusters hugging trees, stone walls, palisades, rocks & road borders
+    for (let i = 0; i < 165 && foliageAnchors.length > 0; i++) {
+      const a = foliageAnchors[Math.floor(rng() * foliageAnchors.length)];
+      const gx = a.x + M.randRange(-2.8, 2.8);
+      const gz = a.z + M.randRange(-2.8, 2.8);
       const t = getTile(map, Math.floor(gx / TS), Math.floor(gz / TS));
       if (t !== T.GRASS && t !== T.COBBLE) continue;
-      if (t === T.COBBLE && rng() > 0.22) continue;
-      addProp(map, 'grass_tuft', gx, gz, {
-        ry: rng() * Math.PI * 2, scale: 0.65 + rng() * 0.95, blocksMovement: false
+      if (t === T.COBBLE && rng() > 0.16) continue;
+      const roll = rng();
+      const fType = roll < 0.44 ? 'grass_tuft_lush' : roll < 0.74 ? 'grass_clump_tall' : 'fern_bush';
+      addProp(map, fType, gx, gz, {
+        ry: rng() * Math.PI * 2,
+        scale: 0.68 + rng() * 0.78,
+        blocksMovement: false
       });
     }
-    // 150 wild grass clumps feathering across the entire grassy encampment
+
+    // Lush meadow grass tufts & occasional ferns feathering organically across ALL grass tiles
     let placedGrass = 0;
-    for (let tries = 0; tries < 520 && placedGrass < 150; tries++) {
-      const tx = 2.6 + rng() * (w - 5.2);
-      const tz = 2.6 + rng() * (h - 5.2);
+    for (let tries = 0; tries < 680 && placedGrass < 195; tries++) {
+      const tx = 2.5 + rng() * (w - 5.0);
+      const tz = 2.5 + rng() * (h - 5.0);
       const curT = getTile(map, Math.floor(tx), Math.floor(tz));
       if (curT !== T.GRASS) continue;
       const p = tileToWorld(tx, tz);
-      addProp(map, 'grass_tuft', p.x + M.randRange(-0.55, 0.55), p.z + M.randRange(-0.55, 0.55), {
-        ry: rng() * Math.PI * 2, scale: 0.68 + rng() * 0.92, blocksMovement: false
+      const roll = rng();
+      const fType = roll < 0.58 ? 'grass_tuft_lush' : roll < 0.85 ? 'grass_clump_tall' : 'fern_bush';
+      addProp(map, fType, p.x + M.randRange(-0.52, 0.52), p.z + M.randRange(-0.52, 0.52), {
+        ry: rng() * Math.PI * 2,
+        scale: 0.66 + rng() * 0.82,
+        blocksMovement: false
       });
       placedGrass++;
     }
 
-    addDecal(map, 'dirt', tileToWorld(16, 17).x, tileToWorld(16, 17).z, 3.2, [0.22, 0.18, 0.12], 0.25, 0.4);
-    addDecal(map, 'dirt', tileToWorld(9.5, 9.5).x, tileToWorld(9.5, 9.5).z, 3.0, [0.18, 0.13, 0.08], 0.34, 0.2);
-    // Soft mud/moss border decals to dissolve any hard cobble-to-grass edges around smithy, storage nook & plaza
+    // Soft mud/moss ground decals dissolving road-to-grass transitions across Oakhaven
+    addDecal(map, 'dirt', tileToWorld(15.8, 18.0).x, tileToWorld(15.8, 18.0).z, 3.4, [0.20, 0.16, 0.10], 0.28, 0.4);
+    addDecal(map, 'dirt', tileToWorld(9.6, 9.4).x, tileToWorld(9.6, 9.4).z, 3.2, [0.18, 0.13, 0.08], 0.34, 0.2);
     const mudBorders = [
-      [13.0, 12.6, 2.8, [0.19, 0.14, 0.09], 0.42],
-      [13.6, 13.8, 2.4, [0.17, 0.14, 0.09], 0.38],
-      [14.8, 11.8, 2.2, [0.16, 0.15, 0.09], 0.34],
-      [11.2, 13.2, 2.4, [0.18, 0.14, 0.09], 0.36],
-      [6.4, 12.8, 2.6, [0.16, 0.15, 0.09], 0.35],
-      [12.8, 17.6, 2.5, [0.16, 0.16, 0.09], 0.32],
-      [19.2, 13.4, 2.5, [0.16, 0.16, 0.09], 0.32],
-      [16.0, 12.8, 2.6, [0.19, 0.15, 0.10], 0.30],
-      [21.4, 12.6, 2.4, [0.17, 0.15, 0.10], 0.32],
-      [20.2, 19.8, 2.4, [0.16, 0.16, 0.09], 0.30]
+      [13.4, 13.8, 2.8, [0.19, 0.14, 0.09], 0.40],
+      [14.8, 14.6, 2.4, [0.17, 0.14, 0.09], 0.36],
+      [11.4, 12.6, 2.4, [0.18, 0.14, 0.09], 0.35],
+      [6.4, 12.0, 2.5, [0.16, 0.15, 0.09], 0.34],
+      [12.4, 18.8, 2.6, [0.16, 0.15, 0.09], 0.34],
+      [19.2, 12.6, 2.5, [0.16, 0.16, 0.09], 0.32],
+      [16.2, 14.4, 2.5, [0.18, 0.15, 0.10], 0.30],
+      [21.2, 9.2, 2.6, [0.18, 0.14, 0.09], 0.34],
+      [22.6, 20.0, 2.6, [0.16, 0.14, 0.09], 0.36],
+      [30.6, 20.0, 2.6, [0.16, 0.14, 0.09], 0.36],
+      [19.4, 25.0, 2.4, [0.14, 0.16, 0.09], 0.26]
     ];
     for (const [bx, bz, br, bcol, balpha] of mudBorders) {
       const bp = tileToWorld(bx, bz);
@@ -642,11 +889,13 @@
           ];
           for (const [bx, bz] of startBraziers) {
             const bp = tileToWorld(bx, bz);
-            addProp(map, 'brazier', bp.x, bp.z, { radius: 0.36, light: { color: [1.0, 0.54, 0.18], intensity: 3.1, radius: 13, flicker: 0.26 } });
+            addProp(map, 'tripod_brazier', bp.x, bp.z, { radius: 0.34, light: { color: [1.0, 0.52, 0.16], intensity: 3.1, radius: 13, flicker: 0.26 } });
           }
           addProp(map, 'rubble_pile', tileToWorld(r.x + 1.5, r.y + 2.4).x, tileToWorld(r.x + 1.5, r.y + 2.4).z, { ry: 0.7, scale: 0.95, blocksMovement: false });
           addProp(map, 'rubble_pile', tileToWorld(r.x + r.w - 2.4, r.y + r.h - 2.2).x, tileToWorld(r.x + r.w - 2.4, r.y + r.h - 2.2).z, { ry: 2.1, scale: 0.9, blocksMovement: false });
           addProp(map, 'bones_pile', tileToWorld(r.x + 3.2, r.y + r.h - 1.6).x, tileToWorld(r.x + 3.2, r.y + r.h - 1.6).z, { ry: 1.4, scale: 1.0, blocksMovement: false });
+          addProp(map, 'fern_bush', tileToWorld(r.x + 1.15, r.y + 1.45).x, tileToWorld(r.x + 1.15, r.y + 1.45).z, { ry: 0.8, scale: 0.85, blocksMovement: false });
+          addProp(map, 'fern_bush', tileToWorld(r.x + r.w - 1.35, r.y + r.h - 1.45).x, tileToWorld(r.x + r.w - 1.35, r.y + r.h - 1.45).z, { ry: 2.4, scale: 0.88, blocksMovement: false });
           addProp(map, 'urn', tileToWorld(r.x + 1.3, r.y + r.h - 3.2).x, tileToWorld(r.x + 1.3, r.y + r.h - 3.2).z, { destructible: true, radius: 0.34 });
           addProp(map, 'urn', tileToWorld(r.x + r.w - 1.5, r.y + 2.1).x, tileToWorld(r.x + r.w - 1.5, r.y + 2.1).z, { destructible: true, radius: 0.34 });
           addDecal(map, 'blood', tileToWorld(r.cx + 0.5, r.cy + 1.2).x, tileToWorld(r.cx + 0.5, r.cy + 1.2).z, 1.5, [0.34, 0.05, 0.05], 0.45);
@@ -661,18 +910,21 @@
               const rb2 = tileToWorld(px - 0.55, r.y + r.h - 2.45);
               addProp(map, 'rubble_pile', rb1.x, rb1.z, { ry: rng() * 6, scale: 0.92, blocksMovement: false });
               addProp(map, rng() < 0.55 ? 'bones_pile' : 'rubble_pile', rb2.x, rb2.z, { ry: rng() * 6, scale: 0.95, blocksMovement: false });
+              if (rng() < 0.55) {
+                addProp(map, 'fern_bush', rb1.x - 0.45, rb1.z - 0.35, { ry: rng() * 6, scale: 0.78, blocksMovement: false });
+              }
             }
             // Two dense parallel bench rows on both sides of the crimson carpet runner
             const rowsN = [r.y + 2.05, r.y + 3.45];
             const rowsS = [r.y + r.h - 4.45, r.y + r.h - 3.05];
             for (const ryTile of rowsN) {
               const p1 = tileToWorld(px, ryTile);
-              const brk = rng() < 0.32;
+              const brk = rng() < 0.34;
               addProp(map, brk ? 'pew_broken' : 'pew', p1.x, p1.z, { ry: brk ? M.randRange(-0.06, 0.06) : 0, scale: 0.98, radius: 0.50 });
             }
             for (const ryTile of rowsS) {
               const p2 = tileToWorld(px, ryTile);
-              const brk = rng() < 0.32;
+              const brk = rng() < 0.34;
               addProp(map, brk ? 'pew_broken' : 'pew', p2.x, p2.z, { ry: brk ? M.randRange(-0.06, 0.06) : 0, scale: 0.98, radius: 0.50 });
             }
           }
@@ -689,9 +941,10 @@
             [r.x + 2, r.cy - 2], [r.cx, r.cy - 2], [r.x + r.w - 3, r.cy - 2],
             [r.x + 2, r.cy + 2], [r.cx, r.cy + 2], [r.x + r.w - 3, r.cy + 2]
           ];
-          for (const [bx, bz] of naveBraziers) {
+          for (let bi = 0; bi < naveBraziers.length; bi++) {
+            const [bx, bz] = naveBraziers[bi];
             const bp = tileToWorld(bx, bz);
-            addProp(map, 'brazier', bp.x, bp.z, { radius: 0.36, light: { color: [1.0, 0.52, 0.16], intensity: 3.6, radius: 14.0, flicker: 0.26 } });
+            addProp(map, bi % 2 === 0 ? 'tripod_brazier' : 'brazier', bp.x, bp.z, { radius: 0.36, light: { color: [1.0, 0.52, 0.16], intensity: 3.6, radius: 14.0, flicker: 0.26 } });
           }
           // Scattered fallen weapons & bones across the nave carnage
           for (let k = 0; k < 5; k++) {
@@ -725,13 +978,28 @@
           ];
           for (const [bx, bz] of corners) {
             const p = tileToWorld(bx, bz);
-            addProp(map, 'brazier', p.x, p.z, { radius: 0.4, light: { color: lightColor, intensity: 3.6, radius: 14.5, flicker: 0.28 } });
+            addProp(map, 'tripod_brazier', p.x, p.z, { radius: 0.36, light: { color: lightColor, intensity: 3.6, radius: 14.5, flicker: 0.28 } });
             addProp(map, 'bones_pile', p.x + M.randRange(-0.9, 0.9), p.z + M.randRange(-0.9, 0.9), { ry: rng() * 6, scale: 0.95, blocksMovement: false });
           }
           addProp(map, 'rubble_pile', tileToWorld(r.x + 2.2, r.y + 3.0).x, tileToWorld(r.x + 2.2, r.y + 3.0).z, { ry: 0.8, scale: 1.05, blocksMovement: false });
           addProp(map, 'rubble_pile', tileToWorld(r.x + r.w - 2.6, r.y + r.h - 2.6).x, tileToWorld(r.x + r.w - 2.6, r.y + r.h - 2.6).z, { ry: 2.4, scale: 1.05, blocksMovement: false });
-        } else if (r.type === 'normal') {
-          if (r.w >= 8 && r.h >= 8) {
+          addProp(map, 'weapons_debris', tileToWorld(r.cx - 2.0, r.cy + 2.1).x, tileToWorld(r.cx - 2.0, r.cy + 2.1).z, { ry: 1.2, scale: 1.0, blocksMovement: false });
+          addProp(map, 'fern_bush', tileToWorld(r.x + 1.2, r.y + 1.2).x, tileToWorld(r.x + 1.2, r.y + 1.2).z, { ry: 0.5, scale: 0.92, blocksMovement: false });
+          addProp(map, 'fern_bush', tileToWorld(r.x + r.w - 1.3, r.y + r.h - 1.3).x, tileToWorld(r.x + r.w - 1.3, r.y + r.h - 1.3).z, { ry: 2.1, scale: 0.92, blocksMovement: false });
+        } else if (r.type === 'normal' || r.type === 'end') {
+          if (r.type === 'normal' && r.w >= 10 && r.h >= 10 && rng() < 0.45) {
+            // Flooded sunken chapel basin with a walkable weathered stone bridge crossing!
+            fillRect(map, r.cx - 1, r.y + 2, 2, r.h - 4, T.WATER);
+            fillRect(map, r.cx - 1, r.cy - 1, 2, 3, T.BRIDGE);
+            for (const bx of [r.cx - 1, r.cx]) {
+              const pN = tileToWorld(bx, r.cy - 1.52);
+              const pS = tileToWorld(bx, r.cy + 1.52);
+              addProp(map, 'bridge_parapet', pN.x, pN.z, { ry: 0, scale: 1.0, radius: 0.28 });
+              addProp(map, 'bridge_parapet', pS.x, pS.z, { ry: 0, scale: 1.0, radius: 0.28 });
+            }
+            addProp(map, 'moss_boulder', tileToWorld(r.cx - 2.1, r.y + 2.4).x, tileToWorld(r.cx - 2.1, r.y + 2.4).z, { ry: rng() * 6, scale: 0.85, blocksMovement: false });
+            addProp(map, 'fern_bush', tileToWorld(r.cx + 1.6, r.y + r.h - 2.6).x, tileToWorld(r.cx + 1.6, r.y + r.h - 2.6).z, { ry: rng() * 6, scale: 0.92, blocksMovement: false });
+          } else if (r.w >= 8 && r.h >= 8) {
             setTile(map, r.x + 2, r.y + 2, T.PILLAR);
             setTile(map, r.x + r.w - 3, r.y + r.h - 3, T.PILLAR);
             addProp(map, 'rubble_pile', tileToWorld(r.x + 2.4, r.y + 2.6).x, tileToWorld(r.x + 2.4, r.y + 2.6).z, { ry: rng() * 6, scale: 0.9, blocksMovement: false });
@@ -739,19 +1007,52 @@
           }
           const b1 = tileToWorld(r.x + 2, r.y + 1);
           const b2 = tileToWorld(r.x + r.w - 3, r.y + r.h - 2);
-          addProp(map, 'brazier', b1.x, b1.z, { radius: 0.36, light: { color: lightColor, intensity: 2.9, radius: 12, flicker: 0.24 } });
-          addProp(map, 'brazier', b2.x, b2.z, { radius: 0.36, light: { color: lightColor, intensity: 2.9, radius: 12, flicker: 0.24 } });
+          addProp(map, 'tripod_brazier', b1.x, b1.z, { radius: 0.34, light: { color: lightColor, intensity: 2.9, radius: 12, flicker: 0.24 } });
+          addProp(map, 'tripod_brazier', b2.x, b2.z, { radius: 0.34, light: { color: lightColor, intensity: 2.9, radius: 12, flicker: 0.24 } });
           if (r.w >= 7 && r.h >= 7) {
-            addProp(map, 'pew', tileToWorld(r.cx, r.y + 2).x, tileToWorld(r.cx, r.y + 2).z, { ry: 0, scale: 0.9, radius: 0.52 });
+            const pPos = tileToWorld(r.x + 2.4, r.y + r.h - 2.4);
+            addProp(map, rng() < 0.45 ? 'pew_broken' : 'pew', pPos.x, pPos.z, { ry: 0, scale: 0.9, radius: 0.50 });
+            addProp(map, 'weapons_debris', tileToWorld(r.cx + M.randRange(-1.4, 1.4), r.cy + M.randRange(-1.4, 1.4)).x, tileToWorld(r.cx + M.randRange(-1.4, 1.4), r.cy + M.randRange(-1.4, 1.4)).z, { ry: rng() * 6, scale: 0.92, blocksMovement: false });
           }
+          // Damp mossy fern corners
+          addProp(map, 'fern_bush', tileToWorld(r.x + 1.15, r.y + 1.15).x, tileToWorld(r.x + 1.15, r.y + 1.15).z, { ry: rng() * 6, scale: 0.82, blocksMovement: false });
+          addProp(map, 'fern_bush', tileToWorld(r.x + r.w - 1.25, r.y + 1.25).x, tileToWorld(r.x + r.w - 1.25, r.y + 1.25).z, { ry: rng() * 6, scale: 0.80, blocksMovement: false });
         }
       } else if (biomeId === 'catacombs') {
-        if (r.type === 'hub' || (r.type === 'normal' && r.w >= 9 && r.h >= 9 && rng() < 0.65)) {
+        if (r.type === 'hub' || (r.type === 'normal' && r.w >= 10 && r.h >= 10 && rng() < 0.60)) {
+          // Murky toxic waterway trench spanned by a sturdy 3-tile stone BRIDGE with parapets, reeds & mossy boulders!
+          fillRect(map, r.cx - 1, r.y + 1, 2, r.h - 2, T.WATER);
+          fillRect(map, r.cx - 1, r.cy - 1, 2, 3, T.BRIDGE);
+          // Ensure perimeter ring stays connected on north & south edges
+          fillRect(map, r.cx - 1, r.y, 2, 1, T.FLOOR);
+          fillRect(map, r.cx - 1, r.y + r.h - 1, 2, 1, T.FLOOR);
+          for (const bx of [r.cx - 1, r.cx]) {
+            const pN = tileToWorld(bx, r.cy - 1.52);
+            const pS = tileToWorld(bx, r.cy + 1.52);
+            addProp(map, 'bridge_parapet', pN.x, pN.z, { ry: 0, scale: 1.0, radius: 0.28 });
+            addProp(map, 'bridge_parapet', pS.x, pS.z, { ry: 0, scale: 1.0, radius: 0.28 });
+          }
+          const wp1 = tileToWorld(r.cx - 0.5, r.y + 2.0);
+          const wp2 = tileToWorld(r.cx - 0.5, r.y + r.h - 3.0);
+          map.lights.push({ x: wp1.x, y: 1.0, z: wp1.z, color: [0.18, 0.96, 0.56], intensity: 2.5, radius: 10.0, flicker: 0.16, phase: rng() * 6 });
+          map.lights.push({ x: wp2.x, y: 1.0, z: wp2.z, color: [0.18, 0.96, 0.56], intensity: 2.5, radius: 10.0, flicker: 0.16, phase: rng() * 6 });
+          // Reeds & mossy boulders hugging the canal banks
+          for (const rz of [r.y + 1.8, r.y + 3.0, r.y + r.h - 2.8, r.y + r.h - 1.8]) {
+            const rl = tileToWorld(r.cx - 1.65, rz);
+            const rr = tileToWorld(r.cx + 1.65, rz);
+            addProp(map, 'reed_clump', rl.x, rl.z, { ry: rng() * 6, scale: 0.92, blocksMovement: false });
+            addProp(map, 'reed_clump', rr.x, rr.z, { ry: rng() * 6, scale: 0.92, blocksMovement: false });
+          }
+          addProp(map, 'moss_boulder', tileToWorld(r.cx - 2.3, r.y + 2.2).x, tileToWorld(r.cx - 2.3, r.y + 2.2).z, { ry: rng() * 6, scale: 0.88, blocksMovement: false });
+          addProp(map, 'moss_boulder', tileToWorld(r.cx + 2.2, r.y + r.h - 2.4).x, tileToWorld(r.cx + 2.2, r.y + r.h - 2.4).z, { ry: rng() * 6, scale: 0.92, blocksMovement: false });
+        } else if (r.type === 'normal' && r.w >= 8 && r.h >= 8 && rng() < 0.65) {
           // Recessed glowing emerald toxic pools along sides (keeping center wide & walkable!)
           fillRect(map, r.x + 1, r.y + 1, 2, 2, T.WATER);
           fillRect(map, r.x + r.w - 3, r.y + r.h - 3, 2, 2, T.WATER);
           const wp = tileToWorld(r.x + 1.5, r.y + 1.5);
           map.lights.push({ x: wp.x, y: 1.0, z: wp.z, color: [0.18, 0.96, 0.56], intensity: 2.4, radius: 9.5, flicker: 0.16, phase: rng() * 6 });
+          addProp(map, 'reed_clump', tileToWorld(r.x + 2.9, r.y + 1.6).x, tileToWorld(r.x + 2.9, r.y + 1.6).z, { ry: rng() * 6, scale: 0.9, blocksMovement: false });
+          addProp(map, 'moss_boulder', tileToWorld(r.x + r.w - 3.3, r.y + r.h - 2.1).x, tileToWorld(r.x + r.w - 3.3, r.y + r.h - 2.1).z, { ry: rng() * 6, scale: 0.85, blocksMovement: false });
         }
         if (r.type === 'boss') {
           fillRect(map, r.x + 1, r.y + 1, 2, 2, T.WATER);
@@ -765,21 +1066,31 @@
           for (const [bx, bz] of corners) {
             const p = tileToWorld(bx, bz);
             addProp(map, 'pillar_bone', p.x, p.z, { scale: 1.15, radius: 0.55 });
-            addProp(map, 'brazier', p.x + (bx < r.cx ? 1.4 : -1.4), p.z, {
-              radius: 0.38, light: { color: [0.22, 0.98, 0.60], intensity: 3.4, radius: 14, flicker: 0.25 }
+            addProp(map, 'tripod_brazier', p.x + (bx < r.cx ? 1.4 : -1.4), p.z, {
+              radius: 0.36, light: { color: [0.22, 0.98, 0.60], intensity: 3.4, radius: 14, flicker: 0.25 }
             });
+            addProp(map, 'reed_clump', p.x + (bx < r.cx ? -1.4 : 1.4), p.z + (bz < r.cy ? -0.9 : 0.9), { ry: rng() * 6, scale: 1.0, blocksMovement: false });
+            addProp(map, 'bones_pile', p.x + M.randRange(-0.8, 0.8), p.z + M.randRange(-0.8, 0.8), { ry: rng() * 6, scale: 0.98, blocksMovement: false });
           }
-        } else if (r.type !== 'start' && rng() < 0.72) {
+        } else if (r.type !== 'start' && rng() < 0.78) {
           const sp = tileToWorld(r.x + 2, r.y + r.h - 2);
-          addProp(map, 'sarcophagus', sp.x, sp.z, { ry: rng() < 0.5 ? 0 : Math.PI * 0.5, scale: 1.0, radius: 0.7 });
+          if (getTile(map, r.x + 2, r.y + r.h - 2) === T.FLOOR) {
+            addProp(map, 'sarcophagus', sp.x, sp.z, { ry: rng() < 0.5 ? 0 : Math.PI * 0.5, scale: 1.0, radius: 0.7 });
+          }
+          addProp(map, 'bones_pile', tileToWorld(r.x + 1.8, r.y + 2.2).x, tileToWorld(r.x + 1.8, r.y + 2.2).z, { ry: rng() * 6, scale: 0.95, blocksMovement: false });
           if (pillarType && rng() < 0.6) {
             const pp = tileToWorld(r.x + r.w - 2, r.y + 2);
-            addProp(map, pillarType, pp.x, pp.z, { scale: 1.0, radius: 0.5 });
+            if (getTile(map, r.x + r.w - 2, r.y + 2) === T.FLOOR) {
+              addProp(map, pillarType, pp.x, pp.z, { scale: 1.0, radius: 0.5 });
+            }
           }
         }
         if (r.type !== 'boss') {
-          const bp = tileToWorld(r.cx + (rng() < 0.5 ? -2 : 2), r.y + 1);
-          addProp(map, 'brazier', bp.x, bp.z, { radius: 0.38, light: { color: lightColor, intensity: 2.5, radius: 11.5, flicker: 0.20 } });
+          const bx = r.cx + (rng() < 0.5 ? -2 : 2);
+          const bp = tileToWorld(bx, r.y + 1);
+          if (getTile(map, bx, r.y + 1) === T.FLOOR) {
+            addProp(map, 'tripod_brazier', bp.x, bp.z, { radius: 0.36, light: { color: lightColor, intensity: 2.6, radius: 11.5, flicker: 0.22 } });
+          }
         }
       } else if (biomeId === 'molten') {
         if (r.type === 'start') {
@@ -787,12 +1098,32 @@
           const sp = tileToWorld(r.x + 1.5, r.y + 1.5);
           addProp(map, 'pillar_demon', sp.x, sp.z, { scale: 1.15, radius: 0.55 });
           addProp(map, 'pillar_demon', tileToWorld(r.x + r.w - 2.5, r.y + 1.5).x, tileToWorld(r.x + r.w - 2.5, r.y + 1.5).z, { scale: 1.15, radius: 0.55 });
-          addProp(map, 'brazier', tileToWorld(r.x + 2, r.y + r.h - 2).x, tileToWorld(r.x + 2, r.y + r.h - 2).z, { radius: 0.36, light: { color: [1.0, 0.42, 0.08], intensity: 3.4, radius: 13.5, flicker: 0.28 } });
+          addProp(map, 'tripod_brazier', tileToWorld(r.x + 2, r.y + r.h - 2).x, tileToWorld(r.x + 2, r.y + r.h - 2).z, { radius: 0.34, light: { color: [1.0, 0.42, 0.08], intensity: 3.4, radius: 13.5, flicker: 0.28 } });
           addProp(map, 'rubble_pile', tileToWorld(r.x + 1.8, r.y + r.h - 1.6).x, tileToWorld(r.x + 1.8, r.y + r.h - 1.6).z, { ry: 0.9, scale: 1.05, blocksMovement: false });
           addProp(map, 'bones_pile', tileToWorld(r.x + r.w - 2.2, r.y + r.h - 1.9).x, tileToWorld(r.x + r.w - 2.2, r.y + r.h - 1.9).z, { ry: 2.1, scale: 1.0, blocksMovement: false });
           addDecal(map, 'scorch', tileToWorld(r.cx, r.cy).x, tileToWorld(r.cx, r.cy).z, 2.2, [0.12, 0.04, 0.02], 0.55, 0.4);
-        } else if (r.type === 'hub' || (r.type === 'normal' && r.w >= 9 && r.h >= 9 && rng() < 0.72)) {
-          // Dramatic glowing magma pits framing wide cobblestone walkway bridges
+        } else if (r.type === 'hub') {
+          // Volcanic caldera bisected by a glowing LAVA river crossed by an obsidian BRIDGE with parapets & fiery braziers!
+          fillRect(map, r.cx - 1, r.y + 1, 2, r.h - 2, T.LAVA);
+          fillRect(map, r.cx - 1, r.cy - 1, 2, 3, T.BRIDGE);
+          fillRect(map, r.cx - 1, r.y, 2, 1, T.FLOOR);
+          fillRect(map, r.cx - 1, r.y + r.h - 1, 2, 1, T.FLOOR);
+          for (const bx of [r.cx - 1, r.cx]) {
+            const pN = tileToWorld(bx, r.cy - 1.52);
+            const pS = tileToWorld(bx, r.cy + 1.52);
+            addProp(map, 'bridge_parapet', pN.x, pN.z, { ry: 0, scale: 1.0, radius: 0.28 });
+            addProp(map, 'bridge_parapet', pS.x, pS.z, { ry: 0, scale: 1.0, radius: 0.28 });
+          }
+          for (const [bx, bz] of [[r.cx - 2.3, r.cy - 1.6], [r.cx + 1.3, r.cy + 1.6]]) {
+            const bp = tileToWorld(bx, bz);
+            addProp(map, 'tripod_brazier', bp.x, bp.z, { radius: 0.34, light: { color: [1.0, 0.40, 0.08], intensity: 3.6, radius: 14.0, flicker: 0.30 } });
+          }
+          addProp(map, 'pillar_demon', tileToWorld(r.x + 2, r.y + 2).x, tileToWorld(r.x + 2, r.y + 2).z, { scale: 1.15, radius: 0.55 });
+          addProp(map, 'pillar_demon', tileToWorld(r.x + r.w - 3, r.y + r.h - 3).x, tileToWorld(r.x + r.w - 3, r.y + r.h - 3).z, { scale: 1.15, radius: 0.55 });
+          const lp = tileToWorld(r.cx - 0.5, r.y + 2.0);
+          map.lights.push({ x: lp.x, y: 1.1, z: lp.z, color: [1.0, 0.38, 0.06], intensity: 3.5, radius: 13.5, flicker: 0.28, phase: rng() * 6 });
+        } else if (r.type === 'normal' && r.w >= 9 && r.h >= 9 && rng() < 0.72) {
+          // Dramatic glowing magma pits framing wide basalt walkway bridges
           fillRect(map, r.x + 1, r.y + 1, 2, 2, T.LAVA);
           fillRect(map, r.x + r.w - 3, r.y + 1, 2, 2, T.LAVA);
           fillRect(map, r.x + 1, r.y + r.h - 3, 2, 2, T.LAVA);
@@ -801,13 +1132,20 @@
           map.lights.push({ x: lp.x, y: 1.1, z: lp.z, color: [1.0, 0.38, 0.06], intensity: 3.4, radius: 13, flicker: 0.28, phase: rng() * 6 });
         }
         if (r.type === 'boss') {
-          // Epic Lava-Ringed Throne of Ash Arena with 4 wide bridges!
+          // Epic Lava-Ringed Throne of Ash Arena with 4 wide obsidian BRIDGE spans!
           fillRect(map, r.x + 1, r.y + 1, r.w - 2, r.h - 2, T.LAVA);
           // Central octagonal stone arena platform
           fillRect(map, r.x + 3, r.y + 3, r.w - 6, r.h - 6, T.FLOOR);
-          // Wide cardinal bridges crossing the magma moat
-          fillRect(map, r.x, r.cy - 1, r.w, 3, T.COBBLE);
-          fillRect(map, r.cx - 1, r.y, 3, r.h, T.COBBLE);
+          // Wide cardinal obsidian bridges crossing the magma moat
+          fillRect(map, r.x, r.cy - 1, 3, 3, T.BRIDGE);
+          fillRect(map, r.x + r.w - 3, r.cy - 1, 3, 3, T.BRIDGE);
+          fillRect(map, r.cx - 1, r.y, 3, 3, T.BRIDGE);
+          fillRect(map, r.cx - 1, r.y + r.h - 3, 3, 3, T.BRIDGE);
+          // Seamless parapets flanking the west & east lava bridge spans (1.0 tile pitch)
+          for (const bx of [r.x + 1, r.x + 2, r.x + r.w - 3, r.x + r.w - 2]) {
+            addProp(map, 'bridge_parapet', tileToWorld(bx, r.cy - 1.52).x, tileToWorld(bx, r.cy - 1.52).z, { ry: 0, scale: 1.0, radius: 0.28 });
+            addProp(map, 'bridge_parapet', tileToWorld(bx, r.cy + 1.52).x, tileToWorld(bx, r.cy + 1.52).z, { ry: 0, scale: 1.0, radius: 0.28 });
+          }
           const pillars = [
             [r.x + 3.2, r.y + 3.2], [r.x + r.w - 4.2, r.y + 3.2],
             [r.x + 3.2, r.y + r.h - 4.2], [r.x + r.w - 4.2, r.y + r.h - 4.2]
@@ -824,7 +1162,7 @@
           ];
           for (const [bx, bz] of bridgeBraziers) {
             const bp = tileToWorld(bx, bz);
-            addProp(map, 'brazier', bp.x, bp.z, { radius: 0.36, light: { color: [1.0, 0.44, 0.08], intensity: 3.4, radius: 13.5, flicker: 0.28 } });
+            addProp(map, 'tripod_brazier', bp.x, bp.z, { radius: 0.34, light: { color: [1.0, 0.44, 0.08], intensity: 3.4, radius: 13.5, flicker: 0.28 } });
           }
           // Jagged rocks & bones along outer volcanic rim (keep SW diagonal clear for dramatic framing)
           const rimRocks = [[r.x + 3.2, r.y + 3.0], [r.x + r.w - 4.0, r.y + 3.0], [r.x + r.w - 4.0, r.y + r.h - 4.0]];
@@ -847,12 +1185,14 @@
             const bd = tileToWorld(r.x + 3.5 + rng() * (r.w - 7.0), r.y + 3.5 + rng() * (r.h - 7.0));
             addDecal(map, 'blood', bd.x, bd.z, 1.5 + rng() * 1.1, [0.22, 0.012, 0.015], 0.72, rng() * Math.PI * 2);
           }
-        } else if (r.type !== 'start') {
+        } else if (r.type !== 'start' && r.type !== 'hub') {
           const bp = tileToWorld(r.cx, r.y + 1);
-          addProp(map, 'brazier', bp.x, bp.z, { radius: 0.38, light: { color: [1.0, 0.44, 0.10], intensity: 3.2, radius: 13, flicker: 0.28 } });
+          addProp(map, 'tripod_brazier', bp.x, bp.z, { radius: 0.36, light: { color: [1.0, 0.44, 0.10], intensity: 3.2, radius: 13, flicker: 0.28 } });
           if (pillarType && r.w >= 8 && rng() < 0.7) {
             const pp = tileToWorld(r.x + 2, r.y + r.h - 2);
-            addProp(map, pillarType, pp.x, pp.z, { scale: 1.05, radius: 0.55 });
+            if (getTile(map, r.x + 2, r.y + r.h - 2) === T.FLOOR) {
+              addProp(map, pillarType, pp.x, pp.z, { scale: 1.05, radius: 0.55 });
+            }
           }
           addProp(map, 'rubble_pile', tileToWorld(r.x + 1.8, r.y + 2.2).x, tileToWorld(r.x + 1.8, r.y + 2.2).z, { ry: rng() * 6, scale: 0.95, blocksMovement: false });
           addProp(map, 'bones_pile', tileToWorld(r.x + r.w - 2.2, r.y + r.h - 2.2).x, tileToWorld(r.x + r.w - 2.2, r.y + r.h - 2.2).z, { ry: rng() * 6, scale: 0.95, blocksMovement: false });
@@ -921,7 +1261,8 @@
           if (r.type !== 'boss' && r.type !== 'hub') continue;
           for (let k = 0; k < 16; k++) {
             const p = tileToWorld(r.x + 2.8 + rng() * (r.w - 5.6), r.y + 2.8 + rng() * (r.h - 5.6));
-            if (getTile(map, Math.floor(p.x / TS), Math.floor(p.z / TS)) === T.LAVA) continue;
+            const tt = getTile(map, Math.floor(p.x / TS), Math.floor(p.z / TS));
+            if (tt === T.LAVA || tt === T.BRIDGE) continue;
             addProp(map, k % 4 === 0 ? 'weapons_debris' : (k % 2 === 0 ? 'rock' : 'rubble_pile'), p.x, p.z, {
               ry: rng() * Math.PI * 2, scale: 0.76 + rng() * 0.35, blocksMovement: false
             });
@@ -1020,7 +1361,8 @@
   function isTileWalkable(map, tx, tz) {
     const t = getTile(map, tx, tz);
     return t === T.FLOOR || t === T.CARPET || t === T.GRASS || t === T.COBBLE ||
-           t === T.STAIRS_DOWN || t === T.STAIRS_UP || t === T.WAYPOINT;
+           t === T.STAIRS_DOWN || t === T.STAIRS_UP || t === T.WAYPOINT ||
+           t === T.BRIDGE;
   }
 
   function isWalkable(map, x, z, radius) {

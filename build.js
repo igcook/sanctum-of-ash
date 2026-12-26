@@ -14,6 +14,7 @@ const jsOrder = [
   '05_items.js',
   '06_world.js',
   '07_combat.js',
+  '07b_bosses.js',
   '08_ui.js'
 ];
 

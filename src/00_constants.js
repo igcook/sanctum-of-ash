@@ -23,7 +23,8 @@
     PILLAR: 8,      // Tall fluted pillar / column (blocks movement & casts shadow)
     STAIRS_DOWN: 9, // Portal/stairs to next floor
     STAIRS_UP: 10,  // Return to previous floor / town
-    WAYPOINT: 11    // Glowing fast-travel pad
+    WAYPOINT: 11,   // Glowing fast-travel pad
+    BRIDGE: 12      // Walkable weathered stone bridge over water/chasm
   };
 
   SOA.BIOMES = {
@@ -32,18 +33,18 @@
       name: 'Oakhaven Encampment',
       subtitle: 'Sanctuary of the Ashborn',
       floors: [0],
-      ambientTop: [0.22, 0.28, 0.24],
-      ambientBottom: [0.10, 0.09, 0.07],
-      sunDir: [-0.45, -0.82, -0.35],
-      sunColor: [0.92, 0.86, 0.74],
-      sunIntensity: 0.90,
-      fogColor: [0.14, 0.16, 0.13],
-      fogStart: 26,
-      fogEnd: 62,
+      ambientTop: [0.14, 0.19, 0.17],
+      ambientBottom: [0.06, 0.055, 0.045],
+      sunDir: [-0.46, -0.78, -0.42],
+      sunColor: [0.76, 0.78, 0.72],
+      sunIntensity: 0.72,
+      fogColor: [0.055, 0.068, 0.058],
+      fogStart: 24,
+      fogEnd: 58,
       floorTex: 'grass_town',
       altFloorTex: 'dirt_cobble',
-      wallTex: 'stone_wall',
-      accentLight: [1.0, 0.62, 0.25],
+      wallTex: 'stone_rubble_mossy',
+      accentLight: [1.0, 0.54, 0.16],
       isSafe: true,
       minLevel: 1
     },
@@ -159,10 +160,10 @@
       preferredWeapons: ['sword', 'greatsword', 'axe', 'hammer'],
       preferredOffhand: 'shield',
       defaultAppearance: {
-        skinColor: [0.76, 0.58, 0.46],
-        armorColor: [0.30, 0.32, 0.36],
-        cloakColor: [0.14, 0.022, 0.024],
-        trimColor: [0.72, 0.56, 0.28]
+        skinColor: [0.68, 0.50, 0.38],
+        armorColor: [0.24, 0.26, 0.30],
+        cloakColor: [0.26, 0.05, 0.05],
+        trimColor: [0.80, 0.62, 0.26]
       },
       skills: [
         { id: 'w_cleave',    key: 'LMB', name: 'Iron Cleave',     mana: 0,  cd: 0.36, desc: 'Sweep your weapon in a wide arc, hitting all enemies in front. Every 3rd strike deals +45% damage.' },
@@ -192,10 +193,10 @@
       preferredWeapons: ['bow', 'crossbow'],
       preferredOffhand: 'quiver',
       defaultAppearance: {
-        skinColor: [0.78, 0.62, 0.50],
-        armorColor: [0.18, 0.28, 0.22],
-        cloakColor: [0.14, 0.32, 0.24],
-        trimColor: [0.68, 0.56, 0.34]
+        skinColor: [0.74, 0.56, 0.44],
+        armorColor: [0.28, 0.21, 0.15],
+        cloakColor: [0.16, 0.22, 0.16],
+        trimColor: [0.68, 0.54, 0.30]
       },
       skills: [
         { id: 'a_shot',     key: 'LMB', name: 'Swift Shot',      mana: 0,  cd: 0.28, desc: 'Fire a razor-sharp arrow. Every 3rd shot looses twin piercing arrows.' },
@@ -225,10 +226,10 @@
       preferredWeapons: ['staff', 'wand'],
       preferredOffhand: 'focus',
       defaultAppearance: {
-        skinColor: [0.76, 0.64, 0.56],
-        armorColor: [0.12, 0.13, 0.20],
-        cloakColor: [0.10, 0.08, 0.18],
-        trimColor: [0.70, 0.58, 0.34]
+        skinColor: [0.76, 0.58, 0.45],
+        armorColor: [0.09, 0.36, 0.24],
+        cloakColor: [0.06, 0.24, 0.18],
+        trimColor: [0.88, 0.68, 0.24]
       },
       skills: [
         { id: 'm_bolt',      key: 'LMB', name: 'Arcane Bolt',     mana: 0,  cd: 0.30, desc: 'Launch a luminous sapphire bolt that seeks nearby foes and restores 4 Mana on hit.' },
@@ -440,7 +441,16 @@
     dt: 0,
     paused: false,
     showAllLootLabels: false,
-    camera: { x: 0, y: 0, z: 0, zoom: 1.0, shake: 0, shakeX: 0, shakeY: 0 },
+    camera: { x: 0, y: 0, z: 0, zoom: 1.0, targetZoom: 1.0, shake: 0, shakeX: 0, shakeY: 0 },
+    settings: {
+      controlMode: 'hybrid', // 'hybrid' (WASD + Mouse) | 'wasd' (Twin-stick Action) | 'classic' (Diablo Click-to-Move)
+      autoPickupGold: true,
+      smartCast: true,
+      foliageDensity: 'high',
+      showControlHints: true,
+      masterVolume: 0.78,
+      musicVolume: 0.55
+    },
     mouse: { x: 0, y: 0, worldX: 0, worldZ: 0, downLeft: false, downRight: false, hoveredEntity: null, hoveredLoot: null, hoveredInteractable: null },
     keys: Object.create(null),
     floor: 0,

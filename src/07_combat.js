@@ -10,9 +10,14 @@
   const S = SOA.State;
 
   const SAVE_KEY = 'sanctum_of_ash_save_v1';
-  const MAX_PARTICLES = 420;
-  const MAX_DECALS = 90;
+  const SETTINGS_KEY = 'sanctum_of_ash_settings_v1';
+  const MAX_INVENTORY = 28;
+  const MAX_STASH = 28;
+  const MAX_PARTICLES = 480;
+  const MAX_DECALS = 110;
   const MAX_FLOATING = 75;
+  const INPUT_BUFFER_MS = 180;
+  const INV_SQRT2 = 0.7071067811865475;
 
   let nextId = 1;
   function uid(p) { return p + '_' + (nextId++); }
@@ -22,7 +27,211 @@
   let saveTimer = 0;
   let auraTickTimer = 0;
   let conduitTickTimer = 0;
+  let hitstopTimer = 0;
+  let hitstopCooldown = 0;
+  let inputBuffer = null; // { kind: 'skill'|'dodge', skillIndex, x, z, expiresAt }
   let floorCache = Object.create(null);
+
+  // --------------------------------------------------------------------------
+  // Bulletproof Inventory / Stock / Loot Index Resolver
+  // Accepts: item id string, numeric index, numeric string, or item object
+  // --------------------------------------------------------------------------
+  function resolveInvIndex(list, idOrIdx) {
+    if (!Array.isArray(list) || list.length === 0 || idOrIdx === null || idOrIdx === undefined) return -1;
+    if (typeof idOrIdx === 'object') {
+      if (idOrIdx.id !== undefined && idOrIdx.id !== null) {
+        const byObjId = list.findIndex(i => i && i.id === idOrIdx.id);
+        if (byObjId !== -1) return byObjId;
+      }
+      const byRef = list.indexOf(idOrIdx);
+      return byRef !== -1 ? byRef : -1;
+    }
+    if (typeof idOrIdx === 'string') {
+      const byId = list.findIndex(i => i && i.id === idOrIdx);
+      if (byId !== -1) return byId;
+      const trimmed = idOrIdx.trim();
+      if (/^\d+$/.test(trimmed)) {
+        const n = parseInt(trimmed, 10);
+        if (n >= 0 && n < list.length && list[n]) return n;
+      }
+      return -1;
+    }
+    if (typeof idOrIdx === 'number' && Number.isFinite(idOrIdx)) {
+      const byId = list.findIndex(i => i && i.id === idOrIdx);
+      if (byId !== -1) return byId;
+      const n = Math.floor(idOrIdx);
+      if (n >= 0 && n < list.length && list[n]) return n;
+    }
+    return -1;
+  }
+
+  // --------------------------------------------------------------------------
+  // Audio Helpers with Safe Fallback
+  // --------------------------------------------------------------------------
+  function playSfxSafe(sfxName, fallbackName, opts) {
+    if (!SOA.Audio || typeof SOA.Audio.play !== 'function') return;
+    if (typeof SOA.Audio.has === 'function') {
+      if (SOA.Audio.has(sfxName)) {
+        SOA.Audio.play(sfxName, opts);
+      } else if (fallbackName) {
+        SOA.Audio.play(fallbackName, opts);
+      }
+      return;
+    }
+    const res = SOA.Audio.play(sfxName, opts);
+    if (res === false && fallbackName) {
+      SOA.Audio.play(fallbackName, opts);
+    } else if (res === undefined && fallbackName) {
+      if (!(SOA.Audio.SFX && SOA.Audio.SFX[sfxName]) && !(SOA.Audio.sounds && SOA.Audio.sounds[sfxName])) {
+        SOA.Audio.play(fallbackName, opts);
+      }
+    }
+  }
+
+  function playEquipSfx(slot) {
+    const sfx = (slot === 'gloves' || slot === 'boots') ? 'equip_leather'
+              : (slot === 'ring' || slot === 'amulet') ? 'equip_jewel'
+              : 'equip_metal';
+    playSfxSafe(sfx, 'ui_click');
+  }
+
+  // --------------------------------------------------------------------------
+  // Settings & Control Mode Management (Persisted to localStorage)
+  // --------------------------------------------------------------------------
+  const VALID_CONTROL_MODES = ['hybrid', 'wasd', 'classic'];
+  const CONTROL_MODE_LABELS = {
+    hybrid: 'Hybrid (WASD + Mouse)',
+    wasd: 'WASD Twin-Stick',
+    classic: 'Classic (Click-to-Move)'
+  };
+
+  function getControlMode() {
+    const m = S.settings && S.settings.controlMode;
+    return VALID_CONTROL_MODES.includes(m) ? m : 'hybrid';
+  }
+
+  function getSkillKeyLabel(idx) {
+    const mode = getControlMode();
+    if (mode === 'classic') {
+      return ['LMB', 'RMB', 'Q', 'W', 'E', 'R'][idx] || '';
+    }
+    return ['LMB', 'RMB', 'Q', 'E', 'R', 'C'][idx] || '';
+  }
+
+  function syncSkillKeyLabels() {
+    if (!SOA.CLASSES) return;
+    for (const cid of Object.keys(SOA.CLASSES)) {
+      const cls = SOA.CLASSES[cid];
+      if (!cls || !Array.isArray(cls.skills)) continue;
+      for (let i = 0; i < cls.skills.length; i++) {
+        cls.skills[i].key = getSkillKeyLabel(i);
+      }
+    }
+  }
+
+  function saveSettings() {
+    try {
+      if (S.settings) {
+        global.localStorage.setItem(SETTINGS_KEY, JSON.stringify(S.settings));
+      }
+    } catch (e) {}
+  }
+
+  function applyAudioSettings() {
+    if (!S.settings || !SOA.Audio) return;
+    if (typeof SOA.Audio.setMasterVolume === 'function' && typeof S.settings.masterVolume === 'number') {
+      SOA.Audio.setMasterVolume(S.settings.masterVolume);
+    }
+    if (typeof SOA.Audio.setMusicVolume === 'function' && typeof S.settings.musicVolume === 'number') {
+      SOA.Audio.setMusicVolume(S.settings.musicVolume);
+    }
+  }
+
+  function loadSettings() {
+    S.settings = S.settings || {
+      controlMode: 'hybrid',
+      autoPickupGold: true,
+      smartCast: true,
+      foliageDensity: 'high',
+      showControlHints: true,
+      masterVolume: 0.78,
+      musicVolume: 0.55
+    };
+    try {
+      const raw = global.localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          Object.assign(S.settings, parsed);
+          if (!VALID_CONTROL_MODES.includes(S.settings.controlMode)) {
+            S.settings.controlMode = 'hybrid';
+          }
+        }
+      }
+    } catch (e) {}
+    syncSkillKeyLabels();
+    applyAudioSettings();
+  }
+
+  function setControlMode(mode) {
+    if (!VALID_CONTROL_MODES.includes(mode)) return false;
+    S.settings.controlMode = mode;
+    syncSkillKeyLabels();
+    if (S.player) {
+      S.player.moveTarget = null;
+      S.player.attackTarget = null;
+      S.player.interactTarget = null;
+    }
+    inputBuffer = null;
+    saveSettings();
+    SOA.Audio.play('ui_click');
+    SOA.Events.emit('control_mode_changed', mode);
+    SOA.Events.emit('settings_changed', { key: 'controlMode', value: mode, settings: S.settings });
+    SOA.Events.emit('ui_refresh');
+    if (S.mode === 'playing') {
+      toast(`Controls: ${CONTROL_MODE_LABELS[mode]}`, '#f2d99b');
+    }
+    return true;
+  }
+
+  function setSetting(key, value) {
+    if (!key) return false;
+    if (key === 'controlMode') return setControlMode(value);
+    S.settings = S.settings || {};
+    S.settings[key] = value;
+    applyAudioSettings();
+    saveSettings();
+    SOA.Events.emit('settings_changed', { key, value, settings: S.settings });
+    SOA.Events.emit('ui_refresh');
+    return true;
+  }
+
+  function shortestAngleDiff(from, to) {
+    let d = to - from;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function ensurePlayerAnimFields(p) {
+    if (!p) return;
+    if (!p.anim) p.anim = { state: 'idle', timer: 0, swingProgress: 0, comboStep: 0, hitFlash: 0, runCycle: 0 };
+    if (p.moveSpeedNorm === undefined) p.moveSpeedNorm = 0;
+    if (p.walkPhase === undefined) p.walkPhase = p.anim.runCycle || 0;
+    if (p.animState === undefined) p.animState = p.anim.state || 'idle';
+    if (p.attackCombo === undefined) p.attackCombo = p.anim.comboStep || 0;
+    if (p.attackTimer === undefined) p.attackTimer = 0;
+    if (p.attackDuration === undefined) p.attackDuration = 0.28;
+    if (p.attackPhase === undefined) p.attackPhase = 0;
+    if (p.aimAngle === undefined) p.aimAngle = p.ry || 0;
+    if (p.torsoTwist === undefined) p.torsoTwist = 0;
+    if (p.hitFlinch === undefined) p.hitFlinch = 0;
+    if (p.dodgeDuration === undefined) p.dodgeDuration = 0.24;
+    if (p.dodgeRollProgress === undefined) p.dodgeRollProgress = 0;
+    if (p.comboResetTimer === undefined) p.comboResetTimer = 0;
+    if (p.moving === undefined) p.moving = false;
+    if (p._lastStepIndex === undefined) p._lastStepIndex = 0;
+  }
 
   // --------------------------------------------------------------------------
   // 15 Enemy Archetypes + 3 Multi-Phase Biome Bosses
@@ -267,12 +476,27 @@
         { subtype: 'portal_scroll', qty: 2 }
       ],
       anim: { state: 'idle', timer: 0, swingProgress: 0, comboStep: 0, hitFlash: 0, runCycle: 0 },
+      moveSpeedNorm: 0,
+      walkPhase: 0,
+      animState: 'idle',
+      attackCombo: 0,
+      attackTimer: 0,
+      attackDuration: 0.28,
+      attackPhase: 0,
+      aimAngle: 0,
+      torsoTwist: 0,
+      hitFlinch: 0,
+      comboResetTimer: 0,
+      moving: false,
+      _lastStepIndex: 0,
       buffs: { warcry: 0, avatar: 0, frenzy: 0, fortune: 0, conduit: 0, elixirPower: 0, elixirHaste: 0, tempest: 0, tempestTick: 0, phoenixCd: 0 },
       attackCd: 0,
       skillCooldowns: {},
       whirlwindTime: 0,
       whirlwindTick: 0,
       dodgeTimer: 0,
+      dodgeDuration: 0.24,
+      dodgeRollProgress: 0,
       dodgeCd: 0,
       dodgeDx: 0,
       dodgeDz: 0,
@@ -370,8 +594,30 @@
       poisonDmg: 0,
       dotTick: 0,
       hitFlash: 0,
-      anim: { state: 'idle', timer: 0, swing: 0, runCycle: Math.random() * 6 }
+      hitFlinch: 0,
+      vx: 0,
+      vz: 0,
+      moving: false,
+      moveSpeedNorm: 0,
+      walkPhase: Math.random() * 6,
+      animState: 'idle',
+      attackCombo: 0,
+      attackTimer: 0,
+      attackDuration: 0.34,
+      attackPhase: 0,
+      aimAngle: 0,
+      torsoTwist: 0,
+      dead: false,
+      dying: false,
+      deathTime: 0,
+      deathProgress: 0,
+      anim: { state: 'idle', timer: 0, swing: 0, swingProgress: 0, hitFlash: 0, runCycle: Math.random() * 6 }
     };
+    e.anim.runCycle = e.walkPhase;
+    e.aimAngle = e.ry;
+    if (e.isBoss && SOA.BossAI && SOA.BossAI.initBoss) {
+      SOA.BossAI.initBoss(e);
+    }
     S.enemies.push(e);
     return e;
   }
@@ -438,7 +684,7 @@
 
   function addItemToInventory(item) {
     if (!S.player || !item) return false;
-    if (S.player.inventory.length >= 28) {
+    if (S.player.inventory.length >= MAX_INVENTORY) {
       toast('Inventory is full! Visit town to sell or salvage.', '#ff7a66');
       return false;
     }
@@ -464,8 +710,8 @@
     return false;
   }
 
-  function pickupLoot(dropId) {
-    const idx = S.lootDrops.findIndex(d => d.id === dropId);
+  function pickupLoot(dropIdOrObj) {
+    const idx = resolveInvIndex(S.lootDrops, dropIdOrObj);
     if (idx === -1 || !S.player) return false;
     const d = S.lootDrops[idx];
     if (d.kind === 'gold') {
@@ -488,6 +734,7 @@
         SOA.Audio.play('potion');
         spawnFloatingText(d.x, 1.6, d.z, `+1 ${d.label}`, '#6fffa0', 0.9);
         S.lootDrops.splice(idx, 1);
+        SOA.Events.emit('ui_refresh');
         return true;
       }
       toast('Potion belt is full!', '#ff7a66');
@@ -499,6 +746,7 @@
         const col = SOA.RARITY[d.item.rarity]?.color || '#ffffff';
         spawnFloatingText(d.x, 1.7, d.z, d.item.name, col, 0.95);
         S.lootDrops.splice(idx, 1);
+        SOA.Events.emit('inventoryChanged');
         SOA.Events.emit('ui_refresh');
         return true;
       }
@@ -518,16 +766,38 @@
   }
 
   function damageEnemy(enemy, rawDmg, opts) {
-    if (!enemy || enemy.hp <= 0 || !S.player) return 0;
+    if (!enemy || enemy.hp <= 0 || enemy.dead || enemy.dying || !S.player) return 0;
     opts = opts || {};
-    const armorRed = enemy.armor / (enemy.armor + 95);
-    const dmg = Math.max(1, Math.round(rawDmg * (1 - armorRed)));
-    enemy.hp -= dmg;
-    enemy.hitFlash = 0.14;
-    enemy.aggro = true;
-
     const isCrit = !!opts.isCrit;
+    const isHeavy = !!opts.heavy;
     const el = opts.element || null;
+    let bossMult = 1.0;
+    if (enemy.isBoss && SOA.BossAI) {
+      bossMult = SOA.BossAI.getDamageMultiplier ? SOA.BossAI.getDamageMultiplier(enemy) : 1.0;
+      if (bossMult <= 0) {
+        if (SOA.BossAI.onBossDamaged) SOA.BossAI.onBossDamaged(enemy, 0, false, false, false);
+        return 0;
+      }
+    }
+    const armorRed = enemy.armor / (enemy.armor + 95);
+    const dmg = Math.max(1, Math.round(rawDmg * (1 - armorRed) * bossMult));
+    enemy.hp -= dmg;
+    enemy.hitFlash = 0.16;
+    if (enemy.anim) enemy.anim.hitFlash = 0.16;
+    enemy.aggro = true;
+    if (enemy.isBoss && SOA.BossAI && SOA.BossAI.onBossDamaged) {
+      SOA.BossAI.onBossDamaged(enemy, dmg, isHeavy, isCrit, !!opts.isDot);
+    }
+
+    if (!opts.isDot) {
+      enemy.hitFlinch = Math.min(1.0, Math.max(enemy.hitFlinch || 0, isCrit || isHeavy ? 1.0 : 0.68));
+      if ((isCrit || isHeavy) && hitstopCooldown <= 0) {
+        hitstopTimer = Math.max(hitstopTimer, 0.032);
+        hitstopCooldown = 0.14;
+        addShake(isHeavy ? 0.24 : 0.14);
+      }
+    }
+
     const col = isCrit ? '#ffe44d'
               : el === 'fire' ? '#ff7c32'
               : el === 'frost' ? '#7ce2ff'
@@ -539,14 +809,40 @@
     if (!opts.silent) {
       SOA.Audio.play(isCrit ? 'crit' : 'hit_flesh');
     }
-    // Spray dark-crimson arterial droplets + occasional blood splatter decal on hit
-    const bloodCol = S.biomeId === 'catacombs' ? [0.16, 0.56, 0.28] : [0.34, 0.02, 0.025];
-    burstParticles(enemy.x, 1.05 * enemy.scale, enemy.z, bloodCol, isCrit ? 12 : 6, 4.4, 0.44, 0.16, 11.5);
-    if (el) {
-      burstParticles(enemy.x, 1.15 * enemy.scale, enemy.z, elementColor(el), isCrit ? 8 : 4, 3.8, 0.34, 0.16, 8);
+
+    // Directional arterial blood spray + persistent splatter decals on hit
+    const bloodCol = S.biomeId === 'catacombs' ? [0.16, 0.56, 0.28] : [0.36, 0.02, 0.025];
+    const decalCol = S.biomeId === 'catacombs' ? [0.12, 0.42, 0.20] : [0.24, 0.015, 0.018];
+    const sprayDir = M.angle2D(S.player.x, S.player.z, enemy.x, enemy.z);
+    const sprayCount = isCrit ? 14 : (isHeavy ? 10 : 6);
+    for (let s = 0; s < sprayCount; s++) {
+      const spread = sprayDir + M.randRange(-0.75, 0.75);
+      const sp = M.randRange(2.4, isCrit ? 6.2 : 4.5);
+      addParticle({
+        x: enemy.x + M.randRange(-0.14, 0.14),
+        y: (0.95 + Math.random() * 0.35) * enemy.scale,
+        z: enemy.z + M.randRange(-0.14, 0.14),
+        vx: Math.sin(spread) * sp,
+        vy: M.randRange(1.5, 4.4),
+        vz: Math.cos(spread) * sp,
+        size: M.randRange(0.11, isCrit ? 0.20 : 0.16),
+        color: bloodCol,
+        life: M.randRange(0.32, 0.54),
+        gravity: 12.5,
+        glow: false,
+        additive: false
+      });
     }
-    if (isCrit && Math.random() < 0.65) {
-      addDecal('blood', enemy.x + M.randRange(-0.4, 0.4), enemy.z + M.randRange(-0.4, 0.4), M.randRange(0.75, 1.35), [0.24, 0.015, 0.018], 0.68);
+    if (el) {
+      burstParticles(enemy.x, 1.15 * enemy.scale, enemy.z, elementColor(el), isCrit ? 12 : 6, isCrit ? 5.2 : 4.0, 0.38, 0.15, el === 'fire' ? -1.2 : 8.0);
+      if (el === 'fire' && (isCrit || isHeavy) && Math.random() < 0.55) {
+        addDecal('scorch', enemy.x + M.randRange(-0.3, 0.3), enemy.z + M.randRange(-0.3, 0.3), M.randRange(0.85, 1.35), [0.15, 0.045, 0.02], 0.58);
+      } else if (el === 'frost' && (isCrit || isHeavy || Math.random() < 0.35)) {
+        addDecal('frost', enemy.x + M.randRange(-0.25, 0.25), enemy.z + M.randRange(-0.25, 0.25), M.randRange(0.85, 1.3), [0.34, 0.78, 1.0], 0.52);
+      }
+    }
+    if ((isCrit && Math.random() < 0.75) || (isHeavy && Math.random() < 0.55) || (!opts.isDot && Math.random() < 0.22)) {
+      addDecal('blood', enemy.x + Math.sin(sprayDir) * M.randRange(0.2, 0.65), enemy.z + Math.cos(sprayDir) * M.randRange(0.2, 0.65), M.randRange(0.70, 1.35), decalCol, 0.70);
     }
 
     // Lifesteal & Unique: Sanguine Fang crit heal
@@ -583,11 +879,12 @@
     // Unique: Sulfuron's Maw (heavy/crit hits trigger fiery shockwave)
     if (!opts.isProc && !opts.isDot && hasUnique('doomhammer') && (isCrit || opts.heavy)) {
       spawnAoE('ring', enemy.x, enemy.z, 3.6, [1.0, 0.42, 0.10], 0.38);
+      addDecal('scorch', enemy.x, enemy.z, 1.9, [0.15, 0.045, 0.02], 0.62);
       SOA.Audio.play('fire');
       addShake(0.28);
       for (let i = 0; i < S.enemies.length; i++) {
         const other = S.enemies[i];
-        if (other !== enemy && other.hp > 0 && M.dist2D(enemy.x, enemy.z, other.x, other.z) <= 3.6) {
+        if (other !== enemy && other.hp > 0 && !other.dead && M.dist2D(enemy.x, enemy.z, other.x, other.z) <= 3.6) {
           damageEnemy(other, rawDmg * 0.55, { element: 'fire', isProc: true, silent: true });
         }
       }
@@ -606,8 +903,10 @@
     const dmg = Math.max(1, Math.round(rawDmg * (1 - armorRed)));
     S.player.hp -= dmg;
     S.player.anim.hitFlash = 0.20;
+    S.player.hitFlinch = 1.0;
     SOA.Audio.play('player_hurt');
-    addShake(0.22);
+    addShake(0.24);
+    burstParticles(S.player.x, 1.15, S.player.z, [0.42, 0.03, 0.03], 7, 3.8, 0.36, 0.13, 11.5);
     spawnFloatingText(S.player.x, 2.3, S.player.z, `-${dmg}`, '#ff5555', 1.05);
 
     // Unique: Aegis of Dawn — blasts nearby foes with holy fire
@@ -615,14 +914,14 @@
       spawnAoE('ring', S.player.x, S.player.z, 4.0, [1.0, 0.72, 0.22], 0.32);
       const blastDmg = Math.max(8, Math.round(c.armor * 0.65));
       S.enemies.forEach(en => {
-        if (en.hp > 0 && M.dist2D(S.player.x, S.player.z, en.x, en.z) <= 4.0) {
+        if (en.hp > 0 && !en.dead && M.dist2D(S.player.x, S.player.z, en.x, en.z) <= 4.0) {
           damageEnemy(en, blastDmg, { element: 'fire', isProc: true, silent: true });
         }
       });
     }
 
     // Unique: Carapace of the Caldera — magma thorns burn attackers
-    if (hasUnique('heart_magma') && attacker && attacker.hp > 0) {
+    if (hasUnique('heart_magma') && attacker && attacker.hp > 0 && !attacker.dead) {
       damageEnemy(attacker, Math.max(10, Math.round(c.armor * 0.7)), { element: 'fire', isProc: true, silent: true });
     }
 
@@ -635,9 +934,10 @@
         SOA.Audio.play('level_up');
         addShake(0.55);
         spawnAoE('ring', S.player.x, S.player.z, 6.2, [1.0, 0.45, 0.12], 0.65);
+        addDecal('scorch', S.player.x, S.player.z, 3.2, [0.16, 0.05, 0.02], 0.62);
         burstParticles(S.player.x, 1.0, S.player.z, [1.0, 0.55, 0.16], 28, 7.5, 0.8, 0.3, 4);
         S.enemies.forEach(en => {
-          if (en.hp > 0 && M.dist2D(S.player.x, S.player.z, en.x, en.z) <= 6.2) {
+          if (en.hp > 0 && !en.dead && M.dist2D(S.player.x, S.player.z, en.x, en.z) <= 6.2) {
             damageEnemy(en, S.player.computed.dmgMax * 2.4, { element: 'fire', isProc: true });
           }
         });
@@ -646,6 +946,7 @@
       }
 
       S.player.hp = 0;
+      S.player.animState = 'dead';
       S.player.anim.state = 'dead';
       S.mode = 'dead';
       SOA.Events.emit('player_dead');
@@ -705,8 +1006,23 @@
   }
 
   function killEnemy(enemy) {
-    const idx = S.enemies.indexOf(enemy);
-    if (idx !== -1) S.enemies.splice(idx, 1);
+    if (!enemy || enemy.dead) return;
+    enemy.hp = 0;
+    enemy.dead = true;
+    enemy.dying = true;
+    enemy.deathTime = 0;
+    enemy.deathProgress = 0;
+    enemy.moving = false;
+    enemy.vx = 0;
+    enemy.vz = 0;
+    enemy.moveSpeedNorm = 0;
+    enemy.animState = 'dead';
+    if (enemy.anim) enemy.anim.state = 'dead';
+
+    // Keep enemy briefly (~1.4s) for smooth collapse animation in renderer
+    if (!Array.isArray(S.dyingEnemies)) S.dyingEnemies = [];
+    if (!S.dyingEnemies.includes(enemy)) S.dyingEnemies.push(enemy);
+    if (S.player && S.player.attackTarget === enemy) S.player.attackTarget = null;
 
     const biome = S.biomeId;
     S.player.statsSummary.kills++;
@@ -720,17 +1036,24 @@
       S.player.mp = Math.min(S.player.maxMp, S.player.mp + 12);
     }
 
-    // Death VFX + rich arterial blood decal
+    // Death VFX + rich arterial blood splatter decals
     const dCol = biome === 'catacombs' ? [0.12, 0.42, 0.22] : [0.24, 0.015, 0.018];
-    addDecal('blood', enemy.x, enemy.z, enemy.isBoss ? 2.8 : M.randRange(1.15, 1.85), dCol, 0.74);
-    burstParticles(enemy.x, 1.0, enemy.z, dCol, enemy.isBoss ? 26 : 12, enemy.isBoss ? 6.8 : 4.8, 0.62, enemy.isBoss ? 0.28 : 0.18, 12);
-    burstParticles(enemy.x, 1.0, enemy.z, enemy.accent, enemy.isBoss ? 24 : 10, enemy.isBoss ? 7.2 : 4.6, 0.56, enemy.isBoss ? 0.30 : 0.18, 8);
+    addDecal('blood', enemy.x, enemy.z, enemy.isBoss ? 3.0 : M.randRange(1.25, 1.95), dCol, 0.78);
+    if (enemy.isBoss || enemy.isElite) {
+      for (let k = 0; k < 2; k++) {
+        addDecal('blood', enemy.x + M.randRange(-1.1, 1.1), enemy.z + M.randRange(-1.1, 1.1), M.randRange(0.75, 1.25), dCol, 0.65);
+      }
+      hitstopTimer = Math.max(hitstopTimer, 0.036);
+    }
+    burstParticles(enemy.x, 1.0, enemy.z, dCol, enemy.isBoss ? 30 : 14, enemy.isBoss ? 7.2 : 5.0, 0.66, enemy.isBoss ? 0.28 : 0.18, 12.5);
+    burstParticles(enemy.x, 1.0, enemy.z, enemy.accent, enemy.isBoss ? 26 : 10, enemy.isBoss ? 7.4 : 4.6, 0.58, enemy.isBoss ? 0.30 : 0.18, 8);
 
     // Unique: Ashbringer hellfire death explosion
     if (hasUnique('ashbringer')) {
       spawnAoE('ring', enemy.x, enemy.z, 3.8, [1.0, 0.38, 0.08], 0.42);
+      addDecal('scorch', enemy.x, enemy.z, 2.0, [0.15, 0.045, 0.02], 0.64);
       S.enemies.forEach(other => {
-        if (other.hp > 0 && M.dist2D(enemy.x, enemy.z, other.x, other.z) <= 3.8) {
+        if (other !== enemy && other.hp > 0 && !other.dead && M.dist2D(enemy.x, enemy.z, other.x, other.z) <= 3.8) {
           damageEnemy(other, S.player.computed.dmgMax * 0.9, { element: 'fire', isProc: true, silent: true });
         }
       });
@@ -738,6 +1061,7 @@
 
     // Unique: Frostbite Bow ice splinter shatter on chilled/frozen foes
     if (hasUnique('frostbite_bow') && (enemy.freezeTimer > 0 || enemy.chillTimer > 0)) {
+      addDecal('frost', enemy.x, enemy.z, 1.85, [0.36, 0.80, 1.0], 0.58);
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         spawnPlayerProjectile(enemy.x, enemy.z, a, 12.5, S.player.computed.dmgMax * 0.65, [0.42, 0.88, 1.0], 'frost', false, 0.35, 0.55);
@@ -800,6 +1124,7 @@
   // Projectiles & AoE Effects
   // --------------------------------------------------------------------------
   function spawnPlayerProjectile(x, z, angle, speed, dmg, color, element, pierce, radius, life) {
+    const col = color || [1, 0.85, 0.4];
     S.projectiles.push({
       id: uid('proj'),
       fromPlayer: true,
@@ -808,8 +1133,10 @@
       vz: Math.cos(angle) * speed,
       ry: angle,
       dmg,
-      color: color || [1, 0.85, 0.4],
+      color: col,
       element: element || null,
+      lightColor: element === 'fire' ? [1.0, 0.45, 0.12] : element === 'frost' ? [0.42, 0.86, 1.0] : element === 'lightning' ? [0.65, 0.88, 1.0] : col,
+      lightRadius: element === 'fire' ? 6.5 : 4.5,
       pierce: !!pierce,
       hitIds: [],
       radius: radius || 0.36,
@@ -818,6 +1145,7 @@
   }
 
   function spawnEnemyProjectile(x, z, angle, speed, dmg, color, element, radius, life) {
+    const col = color || [1.0, 0.38, 0.14];
     S.projectiles.push({
       id: uid('eproj'),
       fromPlayer: false,
@@ -826,8 +1154,10 @@
       vz: Math.cos(angle) * speed,
       ry: angle,
       dmg,
-      color: color || [1.0, 0.38, 0.14],
+      color: col,
       element: element || null,
+      lightColor: col,
+      lightRadius: element === 'fire' ? 5.8 : 4.2,
       pierce: false,
       hitIds: [],
       radius: radius || 0.36,
@@ -855,6 +1185,7 @@
   // --------------------------------------------------------------------------
   function useSkill(skillIndex, targetX, targetZ) {
     if (!S.player || S.mode !== 'playing' || S.activeModal || S.paused) return false;
+    if (S.player.dodgeTimer > 0) return false;
     const cls = SOA.CLASSES[S.player.classId];
     const sk = cls.skills[skillIndex];
     if (!sk) return false;
@@ -868,6 +1199,7 @@
     const tz = targetZ !== undefined ? targetZ : S.mouse.worldZ;
     const aimAngle = M.angle2D(S.player.x, S.player.z, tx, tz);
     S.player.ry = aimAngle;
+    S.player.aimAngle = aimAngle;
     S.player.mp = Math.max(0, S.player.mp - sk.mana);
     S.player.skillCooldowns[sk.id] = getSkillMaxCooldown(sk.id);
     const rank = S.player.skillRanks[sk.id] || 1;
@@ -875,8 +1207,14 @@
     const spellMult = 1 + (S.player.computed.spellDmg || 0) / 100;
     const wpEl = getWeaponElement();
 
-    S.player.anim.state = sk.key === 'LMB' ? 'attack' : 'cast';
-    S.player.anim.timer = 0.28;
+    const isPrimary = skillIndex === 0;
+    const atkDur = isPrimary ? M.clamp(getSkillMaxCooldown(sk.id) * 0.86, 0.20, 0.34) : 0.30;
+    S.player.attackDuration = atkDur;
+    S.player.attackTimer = atkDur;
+    S.player.attackPhase = 0;
+    S.player.animState = isPrimary ? 'attack' : 'cast';
+    S.player.anim.state = S.player.animState;
+    S.player.anim.timer = atkDur;
     S.player.anim.swingProgress = 0;
 
     // Nightfall Repeater unique bonus venom bolt on LMB/RMB
@@ -890,13 +1228,32 @@
     switch (sk.id) {
       // ==================== WARRIOR ====================
       case 'w_cleave': {
-        S.player.anim.comboStep = (S.player.anim.comboStep + 1) % 3;
-        const isThird = S.player.anim.comboStep === 0;
-        const r = 3.0 + (isThird ? 0.65 : 0) + (rank - 1) * 0.15;
+        // 3-hit melee cadence: 0 = forehand slash, 1 = backhand cleave, 2 = heavy overhead slam!
+        const combo = S.player.comboResetTimer > 0 ? ((S.player.attackCombo + 1) % 3) : 0;
+        S.player.attackCombo = combo;
+        S.player.anim.comboStep = combo;
+        S.player.comboResetTimer = 1.85;
+        const isThird = combo === 2;
+        const r = 3.0 + (isThird ? 0.72 : (combo === 1 ? 0.25 : 0)) + (rank - 1) * 0.15;
         SOA.Audio.play(isThird ? 'heavy_hit' : 'slash');
-        addSlashArc(S.player.x, 1.1, S.player.z, aimAngle, r, wpEl ? elementColor(wpEl) : (isThird ? [1.0, 0.56, 0.20] : [1.0, 0.86, 0.55]), isThird ? Math.PI * 1.15 : Math.PI * 0.82, 0.22);
-        if (isThird) addShake(0.18);
-        hitArcEnemies(S.player.x, S.player.z, aimAngle, r, isThird ? 1.9 : 1.5, rankMult * (isThird ? 1.45 : 1.0), wpEl, isThird);
+        const arcCol = wpEl ? elementColor(wpEl)
+                     : isThird ? [1.0, 0.48, 0.16]
+                     : combo === 1 ? [1.0, 0.72, 0.36]
+                     : [1.0, 0.88, 0.58];
+        addSlashArc(
+          S.player.x, isThird ? 1.25 : (combo === 1 ? 1.02 : 1.12), S.player.z,
+          aimAngle + (combo === 1 ? -0.14 : 0.08), r, arcCol,
+          isThird ? Math.PI * 1.22 : Math.PI * 0.86, isThird ? 0.26 : 0.21
+        );
+        if (isThird) {
+          addShake(0.24);
+          const impX = S.player.x + Math.sin(aimAngle) * 1.7;
+          const impZ = S.player.z + Math.cos(aimAngle) * 1.7;
+          spawnAoE('ring', impX, impZ, 2.6, arcCol, 0.30);
+          addDecal('scorch', impX, impZ, 1.35, [0.14, 0.07, 0.04], 0.48);
+          burstParticles(impX, 0.5, impZ, arcCol, 14, 5.2, 0.42, 0.16, 9.5);
+        }
+        hitArcEnemies(S.player.x, S.player.z, aimAngle, r, isThird ? 1.95 : 1.55, rankMult * (isThird ? 1.45 : (combo === 1 ? 1.08 : 1.0)), wpEl, isThird);
         hitDestructiblesInRadius(S.player.x + Math.sin(aimAngle) * 1.5, S.player.z + Math.cos(aimAngle) * 1.5, 2.2);
         maybeBonusVenomBolt();
         break;
@@ -904,6 +1261,8 @@
       case 'w_whirlwind': {
         S.player.whirlwindTime = 1.15 + (rank - 1) * 0.15;
         S.player.whirlwindTick = 0;
+        S.player.animState = 'whirlwind';
+        S.player.anim.state = 'whirlwind';
         SOA.Audio.play('slash');
         addShake(0.15);
         break;
@@ -921,7 +1280,7 @@
         addDecal('scorch', dest.x, dest.z, slamR * 0.55, [0.16, 0.10, 0.06], 0.45);
         burstParticles(dest.x, 0.3, dest.z, [1.0, 0.58, 0.22], 18, 5.5, 0.55, 0.26, 10);
         S.enemies.slice().forEach(en => {
-          if (M.dist2D(dest.x, dest.z, en.x, en.z) <= slamR) {
+          if (en.hp > 0 && !en.dead && M.dist2D(dest.x, dest.z, en.x, en.z) <= slamR) {
             const { dmg, isCrit } = rollPlayerDamage(1.65 * rankMult);
             damageEnemy(en, dmg, { isCrit, element: wpEl, heavy: true });
             en.stunTimer = Math.max(en.stunTimer, 1.8);
@@ -938,6 +1297,7 @@
         const r = 5.4;
         spawnAoE('ring', S.player.x, S.player.z, r, [1.0, 0.78, 0.28], 0.48);
         S.enemies.slice().forEach(en => {
+          if (en.hp <= 0 || en.dead) return;
           const d = M.dist2D(S.player.x, S.player.z, en.x, en.z);
           if (d <= r) {
             const { dmg, isCrit } = rollPlayerDamage(0.9 * rankMult);
@@ -961,7 +1321,11 @@
           const { dmg } = rollPlayerDamage(1.85 * rankMult);
           spawnPlayerProjectile(S.player.x, S.player.z, a, 12.5, dmg, [1.0, 0.42, 0.10], 'fire', true, 0.78, 0.75);
         }
-        spawnAoE('ring', S.player.x + Math.sin(aimAngle) * 2.0, S.player.z + Math.cos(aimAngle) * 2.0, 3.2, [1.0, 0.42, 0.08], 0.36);
+        const sx = S.player.x + Math.sin(aimAngle) * 2.1;
+        const sz = S.player.z + Math.cos(aimAngle) * 2.1;
+        spawnAoE('ring', sx, sz, 3.2, [1.0, 0.42, 0.08], 0.36);
+        addDecal('scorch', sx, sz, 2.1, [0.16, 0.05, 0.02], 0.62);
+        burstParticles(sx, 0.5, sz, [1.0, 0.52, 0.12], 18, 5.8, 0.52, 0.18, -1.5);
         break;
       }
       case 'w_avatar': {
@@ -977,8 +1341,11 @@
 
       // ==================== ARCHER ====================
       case 'a_shot': {
-        S.player.anim.comboStep = (S.player.anim.comboStep + 1) % 3;
-        const isThird = S.player.anim.comboStep === 0;
+        const combo = S.player.comboResetTimer > 0 ? ((S.player.attackCombo + 1) % 3) : 0;
+        S.player.attackCombo = combo;
+        S.player.anim.comboStep = combo;
+        S.player.comboResetTimer = 1.85;
+        const isThird = combo === 2;
         SOA.Audio.play('bow');
         const col = wpEl ? elementColor(wpEl) : [0.55, 1.0, 0.75];
         if (isThird) {
@@ -1025,6 +1392,7 @@
         addLightning(S.player.x, 1.15, S.player.z, endX, 1.15, endZ, [0.75, 0.90, 1.0], 0.32, 0.28);
         spawnForkedSkyLightning(S.player.x + Math.sin(aimAngle) * 6.5, S.player.z + Math.cos(aimAngle) * 6.5, [0.75, 0.90, 1.0]);
         S.enemies.slice().forEach(en => {
+          if (en.hp <= 0 || en.dead) return;
           const d = pointToSegmentDist(en.x, en.z, S.player.x, S.player.z, endX, endZ);
           if (d <= en.radius + 0.85) {
             const { dmg, isCrit } = rollPlayerDamage(2.25 * rankMult);
@@ -1086,7 +1454,7 @@
           let best = null, bestD = c === 0 ? 11.5 : 7.0;
           for (let i = 0; i < S.enemies.length; i++) {
             const en = S.enemies[i];
-            if (en.hp <= 0 || hitSet.has(en.id)) continue;
+            if (!en || en.hp <= 0 || en.dead || hitSet.has(en.id)) continue;
             const d = c === 0 ? M.dist2D(tx, tz, en.x, en.z) : M.dist2D(curX, curZ, en.x, en.z);
             if (d < bestD && M.dist2D(S.player.x, S.player.z, en.x, en.z) < 13.5) {
               best = en; bestD = d;
@@ -1118,7 +1486,7 @@
         SOA.Audio.play('arcane');
         spawnAoE('ring', dest.x, dest.z, 3.6, [0.58, 0.74, 1.0], 0.38);
         S.enemies.slice().forEach(en => {
-          if (M.dist2D(dest.x, dest.z, en.x, en.z) <= 3.6) {
+          if (en.hp > 0 && !en.dead && M.dist2D(dest.x, dest.z, en.x, en.z) <= 3.6) {
             const { dmg, isCrit } = rollPlayerDamage(1.1 * rankMult * spellMult);
             damageEnemy(en, dmg, { isCrit, element: 'arcane' });
           }
@@ -1130,6 +1498,7 @@
         SOA.Audio.play('frost');
         addShake(0.30);
         spawnAoE('ring', S.player.x, S.player.z, r, [0.40, 0.86, 1.0], 0.48);
+        addDecal('frost', S.player.x, S.player.z, r * 0.65, [0.36, 0.80, 1.0], 0.56);
         burstParticles(S.player.x, 0.8, S.player.z, [0.72, 0.94, 1.0], 28, 6.8, 0.50, 0.12, 4);
         // Elongated radial ice-blue/white frost streak spikes
         for (let k = 0; k < 16; k++) {
@@ -1144,7 +1513,7 @@
           }
         }
         S.enemies.slice().forEach(en => {
-          if (M.dist2D(S.player.x, S.player.z, en.x, en.z) <= r) {
+          if (en.hp > 0 && !en.dead && M.dist2D(S.player.x, S.player.z, en.x, en.z) <= r) {
             const { dmg, isCrit } = rollPlayerDamage(1.45 * rankMult * spellMult);
             damageEnemy(en, dmg, { isCrit, element: 'frost' });
             en.freezeTimer = Math.max(en.freezeTimer, en.isBoss ? 1.1 : 2.6);
@@ -1179,7 +1548,7 @@
 
   function hitArcEnemies(x, z, angle, range, arcRad, dmgMult, element, heavy) {
     S.enemies.slice().forEach(en => {
-      if (en.hp <= 0) return;
+      if (en.hp <= 0 || en.dead) return;
       const d = M.dist2D(x, z, en.x, en.z);
       if (d > range + en.radius) return;
       const ea = M.angle2D(x, z, en.x, en.z);
@@ -1343,6 +1712,71 @@
     }
   }
 
+  // Smart Interact / Loot Pickup (F key) — picks up nearest loot or interacts with nearest NPC/chest/shrine/portal/stairs within range
+  function interactNearest(maxRange) {
+    if (!S.player || S.mode !== 'playing' || S.activeModal || S.paused) return false;
+    const range = maxRange || 3.8;
+    const px = S.player.x, pz = S.player.z;
+    let bestTarget = null;
+    let bestScore = Infinity;
+
+    const consider = (target, dist, priorityBias) => {
+      if (dist > range) return;
+      const score = dist + (priorityBias || 0);
+      if (score < bestScore) {
+        bestScore = score;
+        bestTarget = target;
+      }
+    };
+
+    // 1) Loot drops (slight priority boost so spamming F scoops loot first)
+    for (let i = 0; i < S.lootDrops.length; i++) {
+      const l = S.lootDrops[i];
+      if (!l) continue;
+      consider(l, M.dist2D(px, pz, l.x, l.z), -0.65);
+    }
+    // 2) Unopened chests & Town Stash
+    for (let i = 0; i < S.chests.length; i++) {
+      const c = S.chests[i];
+      if (!c) continue;
+      if (!c.opened || c.type === 'stash' || c.role === 'stash') {
+        consider(c, M.dist2D(px, pz, c.x, c.z), -0.2);
+      }
+    }
+    // 3) Unused Shrines
+    for (let i = 0; i < S.shrines.length; i++) {
+      const sh = S.shrines[i];
+      if (sh && !sh.used) consider(sh, M.dist2D(px, pz, sh.x, sh.z), -0.2);
+    }
+    // 4) NPCs
+    for (let i = 0; i < S.npcs.length; i++) {
+      const n = S.npcs[i];
+      if (n) consider(n, M.dist2D(px, pz, n.x, n.z), 0);
+    }
+    // 5) Stairs / Waypoint / Town Portal
+    if (S.map) {
+      if (S.map.stairsDown) {
+        consider({ interactType: 'stairs_down', name: 'Descend', x: S.map.stairsDown.x, z: S.map.stairsDown.z }, M.dist2D(px, pz, S.map.stairsDown.x, S.map.stairsDown.z), 0.15);
+      }
+      if (S.map.stairsUp) {
+        consider({ interactType: 'stairs_up', name: 'Ascend', x: S.map.stairsUp.x, z: S.map.stairsUp.z }, M.dist2D(px, pz, S.map.stairsUp.x, S.map.stairsUp.z), 0.15);
+      }
+      if (S.map.waypoint) {
+        consider({ interactType: 'waypoint', name: 'Waypoint', x: S.map.waypoint.x, z: S.map.waypoint.z }, M.dist2D(px, pz, S.map.waypoint.x, S.map.waypoint.z), 0.1);
+      }
+      if (S.floor === 0 && S.townPortal && S.map.spawn) {
+        const tpx = S.map.spawn.x + 2.5, tpz = S.map.spawn.z;
+        consider({ interactType: 'town_portal', name: 'Town Portal', x: tpx, z: tpz }, M.dist2D(px, pz, tpx, tpz), 0.05);
+      }
+    }
+
+    if (bestTarget) {
+      interactWith(bestTarget);
+      return true;
+    }
+    return false;
+  }
+
   // --------------------------------------------------------------------------
   // Zone Travel & Town Portal
   // --------------------------------------------------------------------------
@@ -1364,9 +1798,11 @@
       S.map = map;
       S.floor = f;
       S.biomeId = map.biomeId;
-      S.enemies = map._enemies || [];
+      map._enemies = (map._enemies || []).filter(e => e && !e.dead && e.hp > 0);
+      S.enemies = map._enemies;
     }
 
+    S.dyingEnemies = [];
     S.props = map.props;
     S.npcs = map.npcs;
     S.chests = map.chests;
@@ -1381,6 +1817,7 @@
     S.floatingTexts = [];
     S.bossActive = null;
     S.activeModal = null;
+    inputBuffer = null;
 
     if (S.player) {
       S.player.x = customX !== undefined ? customX : map.spawn.x;
@@ -1482,48 +1919,83 @@
     return true;
   }
 
-  function equipItem(itemId) {
+  function equipItem(idOrIdx) {
     if (!S.player) return false;
-    const idx = S.player.inventory.findIndex(i => i && i.id === itemId);
+    const idx = resolveInvIndex(S.player.inventory, idOrIdx);
     if (idx === -1) return false;
     const item = S.player.inventory[idx];
+    if (!item) return false;
+
     if (item.slot === 'consumable') {
-      addConsumableToBelt(item.subtype, item.qty || 1);
+      if (!addConsumableToBelt(item.subtype, item.qty || 1)) {
+        toast('Potion belt is full!', '#ff7a66');
+        return false;
+      }
       S.player.inventory.splice(idx, 1);
+      SOA.Audio.play('potion');
+      toast(`Added ${item.name} to belt`, '#6fffa0');
+      saveGame();
+      SOA.Events.emit('inventoryChanged');
       SOA.Events.emit('ui_refresh');
       return true;
     }
-    const prev = S.player.equipped[item.slot] || null;
-    S.player.equipped[item.slot] = item;
-    S.player.inventory.splice(idx, 1);
-    if (prev) S.player.inventory.push(prev);
+
+    const slot = item.slot;
+    if (!slot || !SOA.SLOTS.includes(slot)) return false;
+
+    const prev = S.player.equipped[slot] || null;
+    S.player.equipped[slot] = item;
+    if (prev) {
+      // Swap cleanly in-place so the previous item stays in the clicked slot
+      S.player.inventory[idx] = prev;
+    } else {
+      S.player.inventory.splice(idx, 1);
+    }
+
     SOA.Items.computePlayerStats(S.player);
-    SOA.Audio.play('ui_click');
+    S.player.hp = M.clamp(S.player.hp, 0, S.player.maxHp);
+    S.player.mp = M.clamp(S.player.mp, 0, S.player.maxMp);
+
+    playEquipSfx(slot);
+    const rCol = (SOA.RARITY[item.rarity] && SOA.RARITY[item.rarity].color) || '#f2d99b';
+    toast(`Equipped ${item.name}`, rCol);
     saveGame();
+    SOA.Events.emit('equipment_changed', { slot, item, previous: prev });
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
 
   function unequipSlot(slot) {
-    if (!S.player || !S.player.equipped[slot]) return false;
-    if (S.player.inventory.length >= 28) {
+    if (!S.player || !slot || !S.player.equipped[slot]) return false;
+    if (S.player.inventory.length >= MAX_INVENTORY) {
       toast('Inventory is full!', '#ff7a66');
       return false;
     }
-    S.player.inventory.push(S.player.equipped[slot]);
+    const item = S.player.equipped[slot];
+    S.player.inventory.push(item);
     S.player.equipped[slot] = null;
     SOA.Items.computePlayerStats(S.player);
-    SOA.Audio.play('ui_click');
+    S.player.hp = M.clamp(S.player.hp, 0, S.player.maxHp);
+    S.player.mp = M.clamp(S.player.mp, 0, S.player.maxMp);
+
+    playEquipSfx(slot);
+    toast(`Unequipped ${item.name}`, '#d6cbb6');
+    saveGame();
+    SOA.Events.emit('equipment_changed', { slot, item: null, previous: item });
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
 
-  function dropItem(itemId) {
+  function dropItem(idOrIdx) {
     if (!S.player) return false;
-    const idx = S.player.inventory.findIndex(i => i && i.id === itemId);
+    const idx = resolveInvIndex(S.player.inventory, idOrIdx);
     if (idx === -1) return false;
     const [item] = S.player.inventory.splice(idx, 1);
     spawnLootDrop(S.player.x, S.player.z, 'item', item);
+    saveGame();
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
@@ -1532,7 +2004,8 @@
     if (!S.player) return 0;
     let totalGold = 0, totalShards = 0, count = 0;
     S.player.inventory = S.player.inventory.filter(it => {
-      if (it.rarity === 'common' || it.rarity === 'magic') {
+      if (!it) return false;
+      if (it.slot !== 'consumable' && (it.rarity === 'common' || it.rarity === 'magic')) {
         const sv = SOA.Items.getSalvageValue(it);
         totalGold += sv.gold;
         totalShards += sv.shards;
@@ -1546,6 +2019,8 @@
       S.player.ashShards += totalShards;
       SOA.Audio.play('forge');
       toast(`Salvaged ${count} items: +${totalGold}g, +${totalShards} Ash Shards`, '#ffd857');
+      saveGame();
+      SOA.Events.emit('inventoryChanged');
       SOA.Events.emit('ui_refresh');
     } else {
       toast('No Common or Magic items to salvage.', '#c8c4bc');
@@ -1553,12 +2028,13 @@
     return count;
   }
 
-  function buyItem(merchant, itemId) {
-    const stock = S.merchantStock[merchant];
+  function buyItem(merchant, idOrIdx) {
+    const stock = S.merchantStock && S.merchantStock[merchant];
     if (!stock || !S.player) return false;
-    const idx = stock.findIndex(i => i.id === itemId);
+    const idx = resolveInvIndex(stock, idOrIdx);
     if (idx === -1) return false;
     const item = stock[idx];
+    if (!item) return false;
     if (S.player.gold < item.value) {
       toast('Not enough Gold!', '#ff7a66');
       return false;
@@ -1570,10 +2046,13 @@
       }
       S.player.gold -= item.value;
       SOA.Audio.play('coin');
+      toast(`Bought ${item.name}`, '#6fffa0');
+      saveGame();
+      SOA.Events.emit('inventoryChanged');
       SOA.Events.emit('ui_refresh');
       return true;
     }
-    if (S.player.inventory.length >= 28) {
+    if (S.player.inventory.length >= MAX_INVENTORY) {
       toast('Inventory is full!', '#ff7a66');
       return false;
     }
@@ -1581,38 +2060,51 @@
     S.player.inventory.push(item);
     stock.splice(idx, 1);
     SOA.Audio.play('coin');
+    toast(`Bought ${item.name}`, (SOA.RARITY[item.rarity] && SOA.RARITY[item.rarity].color) || '#ffd857');
+    saveGame();
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
 
-  function sellItem(itemId) {
+  function sellItem(idOrIdx) {
     if (!S.player) return false;
-    const idx = S.player.inventory.findIndex(i => i && i.id === itemId);
+    const idx = resolveInvIndex(S.player.inventory, idOrIdx);
     if (idx === -1) return false;
     const [item] = S.player.inventory.splice(idx, 1);
     const val = Math.max(5, Math.round((item.value || 15) * 0.45));
     S.player.gold += val;
     SOA.Audio.play('coin');
     toast(`Sold ${item.name} for ${val}g`, '#ffd857');
+    saveGame();
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
 
-  function gambleItem() {
-    const cost = 180 + (S.player ? S.player.level * 45 : 0);
+  function gambleItem(preferredSlot) {
+    const cost = Math.round(180 + (S.player ? S.player.level * 65 : 0));
     if (!S.player || S.player.gold < cost) {
       toast(`Need ${cost} Gold to gamble!`, '#ff7a66');
       return null;
     }
-    if (S.player.inventory.length >= 28) {
+    if (S.player.inventory.length >= MAX_INVENTORY) {
       toast('Inventory is full!', '#ff7a66');
       return null;
     }
     S.player.gold -= cost;
-    const item = SOA.Items.generateItem(S.player.level + 1, { magicFind: 120, minRarity: 'rare' });
+    const validSlot = (typeof preferredSlot === 'string' && SOA.SLOTS.includes(preferredSlot)) ? preferredSlot : undefined;
+    const item = SOA.Items.generateItem(S.player.level + 1, {
+      slot: validSlot,
+      classId: S.player.classId,
+      magicFind: 120,
+      minRarity: 'rare'
+    });
     S.player.inventory.push(item);
     SOA.Audio.play(item.rarity === 'legendary' ? 'legendary_drop' : 'forge');
     toast(`Forged Mystery Item: ${item.name}!`, SOA.RARITY[item.rarity]?.color || '#ffd857');
+    saveGame();
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return item;
   }
@@ -1620,6 +2112,10 @@
   function temperEquipped(slot) {
     const item = S.player && S.player.equipped[slot];
     if (!item) return false;
+    if ((item.temper || 0) >= 10) {
+      toast(`${item.name} is already at Max Temper (+10)!`, '#ffd857');
+      return false;
+    }
     const cost = SOA.Items.getTemperCost(item);
     if (S.player.gold < cost.gold || S.player.ashShards < cost.shards) {
       toast(`Need ${cost.gold}g and ${cost.shards} Ash Shards!`, '#ff7a66');
@@ -1629,9 +2125,12 @@
     S.player.ashShards -= cost.shards;
     SOA.Items.temperItem(item);
     SOA.Items.computePlayerStats(S.player);
+    S.player.hp = M.clamp(S.player.hp, 0, S.player.maxHp);
+    S.player.mp = M.clamp(S.player.mp, 0, S.player.maxMp);
     SOA.Audio.play('forge');
     toast(`Tempered ${item.name} to +${item.temper}!`, '#ffaa44');
     saveGame();
+    SOA.Events.emit('equipment_changed', { slot, item });
     SOA.Events.emit('ui_refresh');
     return true;
   }
@@ -1648,29 +2147,46 @@
     S.player.ashShards -= cost.shards;
     SOA.Items.reforgeItem(item);
     SOA.Items.computePlayerStats(S.player);
+    S.player.hp = M.clamp(S.player.hp, 0, S.player.maxHp);
+    S.player.mp = M.clamp(S.player.mp, 0, S.player.maxMp);
     SOA.Audio.play('forge');
     toast(`Reforged into ${item.name}!`, '#c77dff');
     saveGame();
+    SOA.Events.emit('equipment_changed', { slot, item });
     SOA.Events.emit('ui_refresh');
     return true;
   }
 
-  function moveToStash(itemId) {
-    if (!S.player || S.stash.length >= 28) return false;
-    const idx = S.player.inventory.findIndex(i => i && i.id === itemId);
+  function moveToStash(idOrIdx) {
+    if (!S.player) return false;
+    if (S.stash.length >= MAX_STASH) {
+      toast('Stash vault is full!', '#ff7a66');
+      return false;
+    }
+    const idx = resolveInvIndex(S.player.inventory, idOrIdx);
     if (idx === -1) return false;
-    S.stash.push(S.player.inventory.splice(idx, 1)[0]);
-    SOA.Audio.play('ui_click');
+    const [item] = S.player.inventory.splice(idx, 1);
+    S.stash.push(item);
+    playEquipSfx(item.slot);
+    saveGame();
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
 
-  function takeFromStash(itemId) {
-    if (!S.player || S.player.inventory.length >= 28) return false;
-    const idx = S.stash.findIndex(i => i && i.id === itemId);
+  function takeFromStash(idOrIdx) {
+    if (!S.player) return false;
+    if (S.player.inventory.length >= MAX_INVENTORY) {
+      toast('Inventory is full!', '#ff7a66');
+      return false;
+    }
+    const idx = resolveInvIndex(S.stash, idOrIdx);
     if (idx === -1) return false;
-    S.player.inventory.push(S.stash.splice(idx, 1)[0]);
-    SOA.Audio.play('ui_click');
+    const [item] = S.stash.splice(idx, 1);
+    S.player.inventory.push(item);
+    playEquipSfx(item.slot);
+    saveGame();
+    SOA.Events.emit('inventoryChanged');
     SOA.Events.emit('ui_refresh');
     return true;
   }
@@ -1729,20 +2245,142 @@
   }
 
   // --------------------------------------------------------------------------
+  // Screen-Aligned Isometric Keyboard Movement Vector & Input Buffer Helpers
+  // Camera eye sits at (+14.5, +17.8, +14.5) looking at target (0, 0.8, 0):
+  //   Screen UP    = (-X, -Z) / sqrt(2)
+  //   Screen DOWN  = (+X, +Z) / sqrt(2)
+  //   Screen LEFT  = (-X, +Z) / sqrt(2)
+  //   Screen RIGHT = (+X, -Z) / sqrt(2)
+  // --------------------------------------------------------------------------
+  function getKeyboardMoveVector() {
+    const mode = getControlMode();
+    const useWASD = mode === 'hybrid' || mode === 'wasd';
+    let mx = 0, mz = 0;
+    if (S.keys['ArrowUp']    || (useWASD && S.keys['KeyW'])) { mx -= INV_SQRT2; mz -= INV_SQRT2; }
+    if (S.keys['ArrowDown']  || (useWASD && S.keys['KeyS'])) { mx += INV_SQRT2; mz += INV_SQRT2; }
+    if (S.keys['ArrowLeft']  || (useWASD && S.keys['KeyA'])) { mx -= INV_SQRT2; mz += INV_SQRT2; }
+    if (S.keys['ArrowRight'] || (useWASD && S.keys['KeyD'])) { mx += INV_SQRT2; mz -= INV_SQRT2; }
+    const len = Math.hypot(mx, mz);
+    if (len > 0.001) {
+      return { x: mx / len, z: mz / len, active: true };
+    }
+    return { x: 0, z: 0, active: false };
+  }
+
+  function queueOrExecuteSkill(skillIndex, tx, tz) {
+    const p = S.player;
+    if (!p || S.mode !== 'playing' || S.activeModal || S.paused) return false;
+    if (p.dodgeTimer <= 0 && useSkill(skillIndex, tx, tz)) {
+      inputBuffer = null;
+      return true;
+    }
+    const cls = SOA.CLASSES[p.classId];
+    const sk = cls && cls.skills[skillIndex];
+    if (!sk || p.mp < sk.mana) return false;
+    const cd = getSkillCooldown(sk.id);
+    if (p.dodgeTimer > 0 || cd <= INPUT_BUFFER_MS / 1000 || p.attackTimer > 0) {
+      inputBuffer = {
+        kind: 'skill',
+        skillIndex,
+        x: tx !== undefined ? tx : S.mouse.worldX,
+        z: tz !== undefined ? tz : S.mouse.worldZ,
+        expiresAt: performance.now() + INPUT_BUFFER_MS
+      };
+    }
+    return false;
+  }
+
+  function queueOrExecuteDodge() {
+    const p = S.player;
+    if (!p || S.mode !== 'playing' || S.activeModal || S.paused) return false;
+    if (triggerDodge()) {
+      inputBuffer = null;
+      return true;
+    }
+    if (p.dodgeCd <= INPUT_BUFFER_MS / 1000 || p.dodgeTimer > 0) {
+      inputBuffer = {
+        kind: 'dodge',
+        expiresAt: performance.now() + INPUT_BUFFER_MS
+      };
+    }
+    return false;
+  }
+
+  function playFootstepForPosition(x, z) {
+    if (!S.map) return;
+    const tx = Math.floor(x / (SOA.TILE_SIZE || 2.0));
+    const tz = Math.floor(z / (SOA.TILE_SIZE || 2.0));
+    const tile = W.getTile(S.map, tx, tz);
+    let sfx = 'footstep_stone';
+    let dustCol = [0.55, 0.52, 0.48];
+    if (tile === SOA.TILES.GRASS) {
+      sfx = 'footstep_grass';
+      dustCol = [0.34, 0.48, 0.28];
+    } else if (tile === SOA.TILES.WATER || S.biomeId === 'catacombs') {
+      sfx = 'footstep_mud';
+      dustCol = [0.24, 0.46, 0.34];
+    } else if (S.biomeId === 'molten') {
+      dustCol = [0.52, 0.34, 0.24];
+    }
+    playSfxSafe(sfx, null, { volume: 0.40 });
+    if (Math.random() < 0.65) {
+      addParticle({
+        x: x + M.randRange(-0.18, 0.18),
+        y: 0.12,
+        z: z + M.randRange(-0.18, 0.18),
+        vx: M.randRange(-0.45, 0.45),
+        vy: M.randRange(0.4, 1.0),
+        vz: M.randRange(-0.45, 0.45),
+        size: M.randRange(0.08, 0.14),
+        color: dustCol,
+        alpha: 0.34,
+        life: 0.28,
+        gravity: 2.2,
+        glow: false,
+        additive: false
+      });
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // Update Loops (Player, Enemies, Bosses, Projectiles, AoEs, Particles, Loot)
   // --------------------------------------------------------------------------
   function updatePlayer(dt) {
     const p = S.player;
     if (!p || p.hp <= 0) return;
+    ensurePlayerAnimFields(p);
+
+    const prevX = p.x, prevZ = p.z;
 
     // Cooldowns & timers
-    if (p.invulnTimer > 0) p.invulnTimer -= dt;
-    if (p.dodgeCd > 0) p.dodgeCd -= dt;
-    if (p.anim.hitFlash > 0) p.anim.hitFlash -= dt;
-    if (p.anim.timer > 0) p.anim.timer -= dt;
+    if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+    if (p.dodgeCd > 0) p.dodgeCd = Math.max(0, p.dodgeCd - dt);
+    if (p.anim.hitFlash > 0) p.anim.hitFlash = Math.max(0, p.anim.hitFlash - dt);
+    if (p.hitFlinch > 0) p.hitFlinch = Math.max(0, p.hitFlinch - dt * 5.2);
+    if (p.comboResetTimer > 0) {
+      p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
+      if (p.comboResetTimer === 0) {
+        p.attackCombo = 0;
+        p.anim.comboStep = 0;
+      }
+    }
+    if (p.attackTimer > 0) {
+      p.attackTimer = Math.max(0, p.attackTimer - dt);
+      const dur = p.attackDuration || 0.28;
+      p.attackPhase = M.clamp(1 - p.attackTimer / dur, 0, 1);
+      p.anim.timer = p.attackTimer;
+      p.anim.swingProgress = p.attackTimer > 0 ? p.attackPhase : 0;
+    } else {
+      p.attackPhase = 0;
+      p.anim.timer = 0;
+      p.anim.swingProgress = 0;
+    }
     for (const k of Object.keys(p.skillCooldowns)) {
       if (p.skillCooldowns[k] > 0) p.skillCooldowns[k] = Math.max(0, p.skillCooldowns[k] - dt);
     }
+
+    // Track cursor aim angle smoothly
+    p.aimAngle = M.angle2D(p.x, p.z, S.mouse.worldX, S.mouse.worldZ);
 
     // Buff decay
     let recompute = false;
@@ -1764,7 +2402,7 @@
 
     // Active Whirlwind spin
     if (p.whirlwindTime > 0) {
-      p.whirlwindTime -= dt;
+      p.whirlwindTime = Math.max(0, p.whirlwindTime - dt);
       p.whirlwindTick -= dt;
       p.ry += dt * 18;
       if (p.whirlwindTick <= 0) {
@@ -1772,7 +2410,7 @@
         SOA.Audio.play('slash');
         addSlashArc(p.x, 1.05, p.z, p.ry, 3.2, [1.0, 0.78, 0.36], Math.PI * 1.4, 0.18);
         S.enemies.slice().forEach(en => {
-          if (M.dist2D(p.x, p.z, en.x, en.z) <= 3.3 + en.radius) {
+          if (en.hp > 0 && !en.dead && M.dist2D(p.x, p.z, en.x, en.z) <= 3.3 + en.radius) {
             const { dmg, isCrit } = rollPlayerDamage(0.88);
             damageEnemy(en, dmg, { isCrit, element: getWeaponElement() });
           }
@@ -1786,7 +2424,7 @@
       p.buffs.tempestTick = (p.buffs.tempestTick || 0) - dt;
       if (p.buffs.tempestTick <= 0) {
         p.buffs.tempestTick = 0.42;
-        const targets = S.enemies.filter(e => e.hp > 0 && M.dist2D(p.x, p.z, e.x, e.z) <= 8.5);
+        const targets = S.enemies.filter(e => e.hp > 0 && !e.dead && M.dist2D(p.x, p.z, e.x, e.z) <= 8.5);
         if (targets.length > 0) {
           const t = M.pick(targets);
           addLightning(t.x, 11, t.z, t.x, 0.7, t.z, [0.55, 0.84, 1.0], 0.22, 0.24);
@@ -1802,7 +2440,7 @@
       conduitTickTimer -= dt;
       if (conduitTickTimer <= 0) {
         conduitTickTimer = 0.55;
-        const near = S.enemies.filter(e => e.hp > 0 && M.dist2D(p.x, p.z, e.x, e.z) <= 7.5);
+        const near = S.enemies.filter(e => e.hp > 0 && !e.dead && M.dist2D(p.x, p.z, e.x, e.z) <= 7.5);
         if (near.length > 0) {
           const t = M.pick(near);
           addLightning(p.x, 1.5, p.z, t.x, 1.0, t.z, [0.46, 0.86, 1.0], 0.22, 0.24);
@@ -1818,7 +2456,7 @@
         auraTickTimer = 0.75;
         const burn = Math.max(8, Math.round(p.computed.dmgMax * 0.42));
         S.enemies.forEach(e => {
-          if (e.hp > 0 && M.dist2D(p.x, p.z, e.x, e.z) <= 4.0) {
+          if (e.hp > 0 && !e.dead && M.dist2D(p.x, p.z, e.x, e.z) <= 4.0) {
             damageEnemy(e, burn, { element: 'fire', isDot: true, silent: true });
           }
         });
@@ -1828,112 +2466,196 @@
 
     // Dodge roll override
     if (p.dodgeTimer > 0) {
-      p.dodgeTimer -= dt;
+      p.dodgeTimer = Math.max(0, p.dodgeTimer - dt);
+      const dur = p.dodgeDuration || 0.24;
+      p.dodgeRollProgress = M.clamp(1 - p.dodgeTimer / dur, 0, 1);
       const spd = 16.5 * (1 + (p.computed.dodgeBonus || 0) / 100);
       const res = W.resolveMovement(S.map, p.x, p.z, p.dodgeDx * spd * dt, p.dodgeDz * spd * dt, p.radius);
       p.x = res.x; p.z = res.z;
+      p.vx = (p.x - prevX) / Math.max(0.001, dt);
+      p.vz = (p.z - prevZ) / Math.max(0.001, dt);
+      p.moving = true;
+      p.moveSpeedNorm = 1.0;
+      p.animState = 'dodge';
       p.anim.state = 'dodge';
-      if (Math.random() < 0.7) {
-        addParticle({ x: p.x, y: 0.5, z: p.z, color: [0.8, 0.85, 0.95], size: 0.26, life: 0.25, alpha: 0.45 });
+      if (Math.random() < 0.75) {
+        addParticle({ x: p.x, y: 0.5, z: p.z, color: [0.8, 0.86, 0.96], size: 0.24, life: 0.24, alpha: 0.45 });
       }
       W.revealFog(S.map, p.x, p.z, 9);
       return;
+    } else {
+      p.dodgeRollProgress = 0;
     }
 
-    // Compute movement input: Arrow keys (isometric aligned)
-    let mx = 0, mz = 0;
-    if (S.keys['ArrowUp'])    { mx -= 0.7071; mz -= 0.7071; }
-    if (S.keys['ArrowDown'])  { mx += 0.7071; mz += 0.7071; }
-    if (S.keys['ArrowLeft'])  { mx -= 0.7071; mz += 0.7071; }
-    if (S.keys['ArrowRight']) { mx += 0.7071; mz -= 0.7071; }
+    // Drain 180ms input buffer on frame 0 of recovery!
+    if (inputBuffer) {
+      if (performance.now() > inputBuffer.expiresAt) {
+        inputBuffer = null;
+      } else if (inputBuffer.kind === 'dodge') {
+        if (triggerDodge()) {
+          inputBuffer = null;
+          return;
+        }
+      } else if (inputBuffer.kind === 'skill') {
+        const useLiveAim = !S.settings || S.settings.smartCast !== false;
+        const bx = useLiveAim ? S.mouse.worldX : inputBuffer.x;
+        const bz = useLiveAim ? S.mouse.worldZ : inputBuffer.z;
+        if (useSkill(inputBuffer.skillIndex, bx, bz)) {
+          inputBuffer = null;
+        }
+      }
+    }
 
-    const forceAttack = S.keys['ShiftLeft'] || S.keys['ShiftRight'] || S.keys['KeyA'];
+    const mode = getControlMode();
+    const kb = getKeyboardMoveVector();
+    let mx = kb.x, mz = kb.z;
+
+    const forceAttack = !!(S.keys['ShiftLeft'] || S.keys['ShiftRight'] || (mode === 'classic' && S.keys['KeyA']));
+
     if (S.mouse.downLeft && !S.activeModal && !S.paused) {
-      if (forceAttack) {
-        p.moveTarget = null;
-        useSkill(0, S.mouse.worldX, S.mouse.worldZ);
-      } else if (S.mouse.hoveredEntity) {
-        p.attackTarget = S.mouse.hoveredEntity;
-        p.interactTarget = null;
-        p.moveTarget = null;
-      } else if (S.mouse.hoveredLoot) {
-        p.interactTarget = S.mouse.hoveredLoot;
-        p.attackTarget = null;
-      } else if (S.mouse.hoveredInteractable) {
-        p.interactTarget = S.mouse.hoveredInteractable;
-        p.attackTarget = null;
+      if (mode === 'wasd') {
+        // Twin-stick WASD mode: LMB always attacks toward cursor without walking (except interacting in safe town)
+        if (!forceAttack && S.floor === 0 && (S.mouse.hoveredInteractable || S.mouse.hoveredLoot)) {
+          p.interactTarget = S.mouse.hoveredLoot || S.mouse.hoveredInteractable;
+          p.attackTarget = null;
+        } else {
+          p.moveTarget = null;
+          p.attackTarget = null;
+          p.interactTarget = null;
+          queueOrExecuteSkill(0, S.mouse.worldX, S.mouse.worldZ);
+        }
       } else {
-        p.moveTarget = { x: S.mouse.worldX, z: S.mouse.worldZ };
-        p.attackTarget = null;
-        p.interactTarget = null;
+        // Hybrid & Classic modes: seamless click/hold LMB
+        if (forceAttack) {
+          p.moveTarget = null;
+          p.attackTarget = null;
+          p.interactTarget = null;
+          queueOrExecuteSkill(0, S.mouse.worldX, S.mouse.worldZ);
+        } else if (S.mouse.hoveredEntity) {
+          p.attackTarget = S.mouse.hoveredEntity;
+          p.interactTarget = null;
+          p.moveTarget = null;
+        } else if (S.mouse.hoveredLoot) {
+          p.interactTarget = S.mouse.hoveredLoot;
+          p.attackTarget = null;
+        } else if (S.mouse.hoveredInteractable) {
+          p.interactTarget = S.mouse.hoveredInteractable;
+          p.attackTarget = null;
+        } else if (!kb.active) {
+          p.moveTarget = { x: S.mouse.worldX, z: S.mouse.worldZ };
+          p.attackTarget = null;
+          p.interactTarget = null;
+        }
       }
     }
 
     if (S.mouse.downRight && !S.activeModal && !S.paused) {
-      useSkill(1, S.mouse.worldX, S.mouse.worldZ);
+      queueOrExecuteSkill(1, S.mouse.worldX, S.mouse.worldZ);
+    }
+
+    // WASD / Arrow movement immediately overrides click-to-move smoothly
+    if (kb.active) {
+      p.moveTarget = null;
+      p.attackTarget = null;
+      p.interactTarget = null;
     }
 
     // Process interact target
     if (p.interactTarget) {
       const it = p.interactTarget;
       const dist = M.dist2D(p.x, p.z, it.x, it.z);
-      if (dist <= 2.35) {
+      if (dist <= 2.45) {
         p.interactTarget = null;
         p.moveTarget = null;
         interactWith(it);
-      } else {
+      } else if (mode !== 'wasd' || S.floor === 0) {
         p.moveTarget = { x: it.x, z: it.z };
+      } else {
+        p.interactTarget = null;
       }
     }
 
     // Process attack target (pursue into range & attack)
     if (p.attackTarget) {
       const en = p.attackTarget;
-      if (en.hp <= 0 || !S.enemies.includes(en)) {
+      if (!en || en.hp <= 0 || en.dead || !S.enemies.includes(en)) {
         p.attackTarget = null;
       } else {
-        const atkRange = S.player.classId === 'warrior' ? 2.65 + en.radius : 8.5;
+        const atkRange = S.player.classId === 'warrior' ? 2.75 + en.radius : 8.8;
         const d = M.dist2D(p.x, p.z, en.x, en.z);
         if (d <= atkRange) {
           p.moveTarget = null;
-          useSkill(0, en.x, en.z);
+          queueOrExecuteSkill(0, en.x, en.z);
         } else {
           p.moveTarget = { x: en.x, z: en.z };
         }
       }
     }
 
-    // Apply movement vector
-    if (mx !== 0 || mz !== 0) {
-      p.moveTarget = null;
-      p.attackTarget = null;
-      p.interactTarget = null;
-      const len = Math.hypot(mx, mz);
-      mx /= len; mz /= len;
-    } else if (p.moveTarget) {
+    // Resolve click-to-move direction when keyboard isn't steering
+    if (!kb.active && p.moveTarget) {
       const dx = p.moveTarget.x - p.x;
       const dz = p.moveTarget.z - p.z;
       const d = Math.hypot(dx, dz);
-      if (d > 0.35) {
-        mx = dx / d; mz = dz / d;
+      if (d > 0.30) {
+        mx = dx / d;
+        mz = dz / d;
       } else {
         p.moveTarget = null;
       }
     }
 
+    const maxSpd = p.computed.worldMoveSpeed || 6.4;
     if (mx !== 0 || mz !== 0) {
-      const spd = p.computed.worldMoveSpeed || 6.4;
-      const res = W.resolveMovement(S.map, p.x, p.z, mx * spd * dt, mz * spd * dt, p.radius);
+      const res = W.resolveMovement(S.map, p.x, p.z, mx * maxSpd * dt, mz * maxSpd * dt, p.radius);
       p.x = res.x; p.z = res.z;
-      if (p.whirlwindTime <= 0 && p.anim.timer <= 0) {
-        p.ry = Math.atan2(mx, mz);
+      if (p.whirlwindTime <= 0 && p.attackTimer <= 0) {
+        const targetAng = Math.atan2(mx, mz);
+        const turnDiff = shortestAngleDiff(p.ry, targetAng);
+        p.ry += turnDiff * Math.min(1, dt * 18);
       }
-      if (p.anim.timer <= 0) p.anim.state = 'run';
-      p.anim.runCycle += dt * spd * 1.45;
       W.revealFog(S.map, p.x, p.z, 9);
-    } else if (p.anim.timer <= 0) {
-      p.anim.state = 'idle';
     }
+
+    // Compute smooth displacement telemetry & animation state
+    const dispX = p.x - prevX;
+    const dispZ = p.z - prevZ;
+    const actualSpd = Math.hypot(dispX, dispZ) / Math.max(0.001, dt);
+    p.vx = dispX / Math.max(0.001, dt);
+    p.vz = dispZ / Math.max(0.001, dt);
+    const targetNorm = M.clamp(actualSpd / Math.max(1.0, maxSpd), 0, 1);
+    p.moveSpeedNorm = M.lerp(p.moveSpeedNorm, targetNorm, 1 - Math.exp(-16 * dt));
+    p.moving = p.moveSpeedNorm > 0.08;
+
+    if (p.moveSpeedNorm > 0.04) {
+      p.walkPhase += dt * actualSpd * 1.45;
+      p.anim.runCycle = p.walkPhase;
+      const stepIdx = Math.floor(p.walkPhase / Math.PI);
+      if (p.moveSpeedNorm > 0.25 && stepIdx !== p._lastStepIndex) {
+        p._lastStepIndex = stepIdx;
+        playFootstepForPosition(p.x, p.z);
+      }
+    }
+
+    // Smooth torso twist toward mouse aim during combat / twin-stick aiming
+    const twistTarget = (p.whirlwindTime <= 0 && (p.attackTimer > 0 || mode === 'wasd' || S.mouse.hoveredEntity))
+      ? M.clamp(shortestAngleDiff(p.ry, p.aimAngle), -0.65, 0.65)
+      : 0;
+    p.torsoTwist = M.lerp(p.torsoTwist, twistTarget, 1 - Math.exp(-14 * dt));
+
+    // Authoritative animState synced to p.anim.state
+    if (p.whirlwindTime > 0) {
+      p.animState = 'whirlwind';
+    } else if (p.attackTimer > 0) {
+      p.animState = p.anim.state === 'cast' ? 'cast' : 'attack';
+    } else if (p.hitFlinch > 0.55 && !p.moving) {
+      p.animState = 'hit';
+    } else if (p.moving) {
+      p.animState = 'run';
+    } else {
+      p.animState = 'idle';
+    }
+    p.anim.state = p.animState;
   }
 
   function updateEnemies(dt) {
@@ -1943,8 +2665,45 @@
 
     for (let i = S.enemies.length - 1; i >= 0; i--) {
       const en = S.enemies[i];
-      if (!en || en.hp <= 0) continue;
-      if (en.hitFlash > 0) en.hitFlash -= dt;
+      if (!en) {
+        S.enemies.splice(i, 1);
+        continue;
+      }
+
+      // Smooth 1.4s death collapse animation for slain enemies
+      if (en.dead || en.dying || en.hp <= 0) {
+        en.dead = true;
+        en.dying = true;
+        en.deathTime = (en.deathTime || 0) + dt;
+        en.deathProgress = M.clamp(en.deathTime / 1.4, 0, 1);
+        en.y = -en.deathProgress * 0.22;
+        en.animState = 'dead';
+        if (en.anim) en.anim.state = 'dead';
+        en.hitFlinch = Math.max(0, (en.hitFlinch || 0) - dt * 4);
+        en.hitFlash = Math.max(0, (en.hitFlash || 0) - dt);
+        if (en.deathTime >= 1.4) {
+          S.enemies.splice(i, 1);
+          if (Array.isArray(S.dyingEnemies)) {
+            const di = S.dyingEnemies.indexOf(en);
+            if (di !== -1) S.dyingEnemies.splice(di, 1);
+          }
+        }
+        continue;
+      }
+
+      const prevX = en.x, prevZ = en.z;
+      if (en.hitFlash > 0) en.hitFlash = Math.max(0, en.hitFlash - dt);
+      if (en.anim && en.anim.hitFlash > 0) en.anim.hitFlash = Math.max(0, en.anim.hitFlash - dt);
+      if (en.hitFlinch > 0) en.hitFlinch = Math.max(0, en.hitFlinch - dt * 5.0);
+      if (en.attackTimer > 0) {
+        en.attackTimer = Math.max(0, en.attackTimer - dt);
+        const adur = en.attackDuration || 0.34;
+        en.attackPhase = M.clamp(1 - en.attackTimer / adur, 0, 1);
+        if (en.anim) en.anim.swingProgress = en.attackTimer > 0 ? en.attackPhase : 0;
+      } else {
+        en.attackPhase = 0;
+        if (en.anim) en.anim.swingProgress = 0;
+      }
 
       // DoTs (Burn / Poison)
       en.dotTick += dt;
@@ -1953,28 +2712,65 @@
         if (en.burnTimer > 0) {
           en.burnTimer -= 0.55;
           damageEnemy(en, en.burnDmg, { element: 'fire', isDot: true, silent: true });
-          if (en.hp <= 0) continue;
+          if (en.hp <= 0 || en.dead) continue;
         }
         if (en.poisonTimer > 0) {
           en.poisonTimer -= 0.55;
           damageEnemy(en, en.poisonDmg, { element: 'poison', isDot: true, silent: true });
-          if (en.hp <= 0) continue;
+          if (en.hp <= 0 || en.dead) continue;
         }
       }
 
-      if (en.stunTimer > 0) { en.stunTimer -= dt; continue; }
-      if (en.freezeTimer > 0) { en.freezeTimer -= dt; continue; }
+      if (en.isBoss && SOA.BossAI && SOA.BossAI.updateBoss) {
+        const bDist = M.dist2D(en.x, en.z, p.x, p.z);
+        if (bDist <= 22) S.bossActive = en;
+        if (SOA.BossAI.updateBoss(en, dt, {
+          damagePlayer,
+          spawnParticles: addParticle,
+          spawnFloatingText,
+          spawnDecal: addDecal,
+          spawnSlashArc: addSlashArc,
+          spawnLightning: addLightning,
+          addCameraShake: addShake,
+          spawnMinion: spawnEnemy,
+          toast,
+          clampToWalkable: (x, z, r) => W.resolveMovement(S.map, x, z, 0, 0, r)
+        })) continue;
+      }
+
+      if (en.stunTimer > 0) {
+        en.stunTimer -= dt;
+        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-12 * dt));
+        en.animState = 'hit';
+        if (en.anim) en.anim.state = 'hit';
+        continue;
+      }
+      if (en.freezeTimer > 0) {
+        en.freezeTimer -= dt;
+        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moveSpeedNorm = 0;
+        continue;
+      }
       if (en.chillTimer > 0) en.chillTimer -= dt;
       if (en.rootTimer > 0) en.rootTimer -= dt;
 
       const dist = M.dist2D(en.x, en.z, p.x, p.z);
       if (dist <= en.aggroRange) en.aggro = true;
-      if (!en.aggro) continue;
+      if (!en.aggro) {
+        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-10 * dt));
+        en.animState = 'idle';
+        if (en.anim) en.anim.state = 'idle';
+        continue;
+      }
 
       if (en.isBoss && dist <= 18) S.bossActive = en;
 
       const ang = M.angle2D(en.x, en.z, p.x, p.z);
-      en.ry = ang;
+      en.aimAngle = ang;
+      en.ry += shortestAngleDiff(en.ry, ang) * Math.min(1, dt * 12);
+      en.torsoTwist = M.clamp(shortestAngleDiff(en.ry, ang), -0.5, 0.5);
       const spdMult = en.chillTimer > 0 ? 0.55 : 1.0;
 
       // Boss multi-phase mechanics
@@ -2003,10 +2799,8 @@
           en.specialCd = en.bossPhase >= 2 ? 2.9 : 4.2;
           const roll = Math.random();
           if (roll < 0.45) {
-            // Telegraph ground slam around player
             spawnAoE('telegraph', p.x, p.z, 3.6, [1.0, 0.22, 0.14], 0.95, { dmg: Math.round(en.dmg * 1.45), el: en.projEl });
           } else if (roll < 0.8) {
-            // Radial nova volley
             const count = 8 + en.bossPhase * 3;
             SOA.Audio.play(en.projEl === 'poison' ? 'poison' : 'fire');
             for (let k = 0; k < count; k++) {
@@ -2014,7 +2808,6 @@
               spawnEnemyProjectile(en.x, en.z, a, 8.8, Math.round(en.dmg * 0.95), en.projColor, en.projEl, 0.44, 2.2);
             }
           } else {
-            // Sky pillar / lightning strike on player
             addLightning(p.x, 12, p.z, p.x, 0.4, p.z, en.accent, 0.32, 0.34);
             SOA.Audio.play('lightning');
             damagePlayer(Math.round(en.dmg * 1.2), en);
@@ -2028,15 +2821,12 @@
         const step = en.speed * spdMult * dt;
         const res = W.resolveMovement(S.map, en.x, en.z, Math.sin(ang) * step, Math.cos(ang) * step, en.radius);
         en.x = res.x; en.z = res.z;
-        en.anim.state = 'run';
-        en.anim.runCycle += dt * en.speed * 1.5;
-      } else {
-        en.anim.state = 'idle';
       }
 
-      // Soft separation between enemies so packs look natural
+      // Soft separation between live enemies so packs look natural
       for (let j = i - 1; j >= 0; j--) {
         const o = S.enemies[j];
+        if (!o || o.dead || o.hp <= 0) continue;
         const dx = en.x - o.x, dz = en.z - o.z;
         const minD = en.radius + o.radius;
         const d2 = dx * dx + dz * dz;
@@ -2049,12 +2839,32 @@
         }
       }
 
+      // Smooth enemy velocity & walk phase telemetry
+      const eDisp = Math.hypot(en.x - prevX, en.z - prevZ);
+      const eSpd = eDisp / Math.max(0.001, dt);
+      en.vx = (en.x - prevX) / Math.max(0.001, dt);
+      en.vz = (en.z - prevZ) / Math.max(0.001, dt);
+      const eNorm = M.clamp(eSpd / Math.max(1.0, en.speed || 3.5), 0, 1);
+      en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, eNorm, 1 - Math.exp(-14 * dt));
+      en.moving = en.moveSpeedNorm > 0.1;
+      if (en.moveSpeedNorm > 0.05) {
+        en.walkPhase = (en.walkPhase || 0) + dt * eSpd * 1.45;
+        if (en.anim) en.anim.runCycle = en.walkPhase;
+      }
+
       // Attack
       en.attackCd -= dt;
       if (en.attackCd <= 0 && dist <= en.range + 0.55) {
         en.attackCd = en.maxAttackCd;
-        en.anim.state = 'attack';
-        en.anim.swing = 1.0;
+        en.attackCombo = ((en.attackCombo || 0) + 1) % 3;
+        en.attackDuration = 0.34;
+        en.attackTimer = 0.34;
+        en.attackPhase = 0;
+        if (en.anim) {
+          en.anim.state = 'attack';
+          en.anim.swing = 1.0;
+          en.anim.swingProgress = 0;
+        }
         if (en.ai === 'ranged' || en.ai === 'skirmish' || (en.ai === 'boss' && dist > 3.6)) {
           spawnEnemyProjectile(en.x, en.z, ang, 10.5, en.dmg, en.projColor, en.projEl, 0.38, 1.9);
           SOA.Audio.play(en.projEl === 'poison' ? 'poison' : en.projEl === 'frost' ? 'frost' : 'fire', { volume: 0.45 });
@@ -2067,7 +2877,10 @@
           }
         }
       }
-      if (en.anim.swing > 0) en.anim.swing = Math.max(0, en.anim.swing - dt * 4);
+      if (en.anim && en.anim.swing > 0) en.anim.swing = Math.max(0, en.anim.swing - dt * 4);
+
+      en.animState = en.attackTimer > 0 ? 'attack' : (en.hitFlinch > 0.55 ? 'hit' : (en.moving ? 'run' : 'idle'));
+      if (en.anim) en.anim.state = en.animState;
     }
   }
 
@@ -2079,7 +2892,7 @@
       pr.z += pr.vz * dt;
 
       if (pr.element === 'frost' || pr.element === 'arcane') {
-        // Sleek crisp cyan-white crystalline streak motes (0.09-0.15, never fat opaque circles!)
+        // Sleek crisp cyan-white crystalline streak motes (0.09-0.15)
         const mistCol = pr.element === 'frost' ? [0.74, 0.95, 1.0] : [0.70, 0.86, 1.0];
         addParticle({
           x: pr.x + M.randRange(-0.10, 0.10), y: pr.y + M.randRange(-0.08, 0.10), z: pr.z + M.randRange(-0.10, 0.10),
@@ -2091,12 +2904,25 @@
           vx: -pr.vx * 0.16 + M.randRange(-0.7, 0.7), vy: M.randRange(-0.2, 0.4), vz: -pr.vz * 0.16 + M.randRange(-0.7, 0.7),
           color: [0.92, 0.98, 1.0], size: 0.10, life: 0.24, alpha: 0.92, glow: true, additive: true
         });
+      } else if (pr.element === 'fire') {
+        // Fiery fireball ember trail + rising sparks
+        addParticle({
+          x: pr.x + M.randRange(-0.14, 0.14), y: pr.y + M.randRange(-0.1, 0.14), z: pr.z + M.randRange(-0.14, 0.14),
+          vx: -pr.vx * 0.14 + M.randRange(-0.9, 0.9), vy: M.randRange(0.5, 2.1), vz: -pr.vz * 0.14 + M.randRange(-0.9, 0.9),
+          color: Math.random() < 0.45 ? [1.0, 0.84, 0.28] : [1.0, 0.38, 0.08],
+          size: M.randRange(0.10, 0.19), life: 0.30, alpha: 0.88, gravity: -1.6, glow: true, additive: true
+        });
       } else if (Math.random() < 0.65) {
         addParticle({ x: pr.x, y: pr.y, z: pr.z, color: pr.color, size: 0.15, life: 0.20, alpha: 0.70, glow: true, additive: true });
       }
 
       if (pr.life <= 0 || !W.isWalkable(S.map, pr.x, pr.z, 0.16)) {
-        burstParticles(pr.x, pr.y, pr.z, pr.color, 5, 2.5, 0.25, 0.14, 2);
+        burstParticles(pr.x, pr.y, pr.z, pr.color, pr.element === 'fire' ? 10 : 5, pr.element === 'fire' ? 3.8 : 2.5, 0.30, 0.14, pr.element === 'fire' ? -0.8 : 2.5);
+        if (pr.element === 'fire') {
+          addDecal('scorch', pr.x, pr.z, 1.05, [0.14, 0.045, 0.02], 0.52);
+        } else if (pr.element === 'frost') {
+          addDecal('frost', pr.x, pr.z, 0.95, [0.36, 0.80, 1.0], 0.44);
+        }
         S.projectiles.splice(i, 1);
         continue;
       }
@@ -2106,11 +2932,14 @@
         let removed = false;
         for (let j = S.enemies.length - 1; j >= 0; j--) {
           const en = S.enemies[j];
-          if (en.hp <= 0 || pr.hitIds.includes(en.id)) continue;
+          if (!en || en.hp <= 0 || en.dead || pr.hitIds.includes(en.id)) continue;
           if (M.dist2D(pr.x, pr.z, en.x, en.z) <= pr.radius + en.radius) {
             pr.hitIds.push(en.id);
             const isCrit = Math.random() * 100 < (S.player.computed.critChance || 10);
             damageEnemy(en, pr.dmg, { isCrit, element: pr.element, isProjectile: true });
+            if (pr.element === 'fire') {
+              addDecal('scorch', en.x, en.z, 1.15, [0.15, 0.045, 0.02], 0.52);
+            }
             if (!pr.pierce) {
               S.projectiles.splice(i, 1);
               removed = true;
@@ -2121,7 +2950,10 @@
         if (removed) continue;
       } else if (S.player && M.dist2D(pr.x, pr.z, S.player.x, S.player.z) <= pr.radius + S.player.radius) {
         damagePlayer(pr.dmg, null);
-        burstParticles(pr.x, pr.y, pr.z, pr.color, 6, 2.8, 0.28, 0.16, 4);
+        burstParticles(pr.x, pr.y, pr.z, pr.color, 8, 3.2, 0.30, 0.16, 4);
+        if (pr.element === 'fire') {
+          addDecal('scorch', pr.x, pr.z, 1.0, [0.15, 0.045, 0.02], 0.48);
+        }
         S.projectiles.splice(i, 1);
       }
     }
@@ -2136,7 +2968,7 @@
         if (a.tick <= 0) {
           a.tick = 0.6;
           S.enemies.slice().forEach(en => {
-            if (en.hp > 0 && M.dist2D(a.x, a.z, en.x, en.z) <= a.radius) {
+            if (en.hp > 0 && !en.dead && M.dist2D(a.x, a.z, en.x, en.z) <= a.radius) {
               damageEnemy(en, a.dmg || 14, { element: a.el || 'poison', isDot: true, silent: true });
               if (a.root && !en.isBoss) en.rootTimer = Math.max(en.rootTimer, 1.0);
             }
@@ -2153,7 +2985,7 @@
           addLightning(rx + 0.8, 11, rz - 0.8, rx, 0.2, rz, a.color, 0.16, 0.14);
           burstParticles(rx, 0.4, rz, a.color, 5, 3.0, 0.3, 0.16, 6);
           S.enemies.slice().forEach(en => {
-            if (en.hp > 0 && M.dist2D(rx, rz, en.x, en.z) <= 1.85) {
+            if (en.hp > 0 && !en.dead && M.dist2D(rx, rz, en.x, en.z) <= 1.85) {
               damageEnemy(en, a.dmg || 18, { element: 'arcane', silent: true });
             }
           });
@@ -2167,7 +2999,7 @@
           addDecal('scorch', a.x, a.z, a.radius * 0.72, [0.12, 0.04, 0.02], 0.65);
           burstParticles(a.x, 0.6, a.z, [1.0, 0.46, 0.12], 26, 6.8, 0.68, 0.30, 8);
           S.enemies.slice().forEach(en => {
-            if (en.hp > 0 && M.dist2D(a.x, a.z, en.x, en.z) <= a.radius) {
+            if (en.hp > 0 && !en.dead && M.dist2D(a.x, a.z, en.x, en.z) <= a.radius) {
               damageEnemy(en, a.dmg || 60, { isCrit: Math.random() < 0.35, element: 'fire', heavy: true });
             }
           });
@@ -2205,10 +3037,13 @@
           }
         }
       }
-      // Auto-pickup gold coins & ash shards when walking nearby!
-      if (d.grounded && S.player && (d.kind === 'gold' || d.kind === 'shards')) {
-        if (M.dist2D(S.player.x, S.player.z, d.x, d.z) <= 2.2) {
-          pickupLoot(d.id);
+      // Auto-pickup gold coins (when setting enabled) & ash shards when walking nearby!
+      if (d.grounded && S.player) {
+        const autoGold = !S.settings || S.settings.autoPickupGold !== false;
+        if ((d.kind === 'gold' && autoGold) || d.kind === 'shards') {
+          if (M.dist2D(S.player.x, S.player.z, d.x, d.z) <= 2.4) {
+            pickupLoot(d.id);
+          }
         }
       }
     }
@@ -2258,6 +3093,11 @@
       S.camera.x = M.lerp(S.camera.x, S.player.x, lerpT);
       S.camera.z = M.lerp(S.camera.z, S.player.z, lerpT);
     }
+    const tz = M.clamp(S.camera.targetZoom !== undefined ? S.camera.targetZoom : (S.camera.zoom || 1.0), 0.50, 1.45);
+    S.camera.targetZoom = tz;
+    const zoomLerp = 1 - Math.exp(-10.5 * dt);
+    S.camera.zoom = M.lerp(S.camera.zoom || 1.0, tz, zoomLerp);
+
     if (S.camera.shake > 0) {
       S.camera.shakeX = M.randRange(-1, 1) * S.camera.shake * 0.65;
       S.camera.shakeY = M.randRange(-1, 1) * S.camera.shake * 0.65;
@@ -2279,7 +3119,7 @@
       // Fallback approximate isometric ground projection
       const nx = (S.mouse.x / Math.max(1, global.innerWidth)) * 2 - 1;
       const ny = (S.mouse.y / Math.max(1, global.innerHeight)) * 2 - 1;
-      const span = 14 / (S.camera.zoom || 1);
+      const span = 14 * (S.camera.zoom || 1);
       S.mouse.worldX = S.camera.x + (nx * span + ny * span * 0.9);
       S.mouse.worldZ = S.camera.z + (-nx * span + ny * span * 0.9);
     }
@@ -2289,11 +3129,11 @@
     S.mouse.hoveredLoot = null;
     S.mouse.hoveredInteractable = null;
 
-    // Enemies
+    // Enemies (skip dead/dying)
     let bestD = 1.65;
     for (let i = 0; i < S.enemies.length; i++) {
       const en = S.enemies[i];
-      if (en.hp <= 0) continue;
+      if (!en || en.hp <= 0 || en.dead || en.dying) continue;
       const d = M.dist2D(wx, wz, en.x, en.z) - en.radius * 0.6;
       if (d < bestD) { bestD = d; S.mouse.hoveredEntity = en; }
     }
@@ -2345,20 +3185,26 @@
       S.mouse.y = e.clientY;
     });
 
-    const canvas = document.getElementById('gl-canvas') || global;
     const isGameCanvas = (t) => t && (t.id === 'gl-canvas' || t.id === 'overlay-canvas' || t.id === 'game-root');
 
     global.addEventListener('mousedown', e => {
       if (!isGameCanvas(e.target)) return;
-      if (S.mode !== 'playing' || S.activeModal) return;
+      if (S.mode !== 'playing' || S.activeModal || S.paused) return;
       S.mouse.x = e.clientX;
       S.mouse.y = e.clientY;
       updateHover();
       if (e.button === 0) {
         S.mouse.downLeft = true;
+        const mode = getControlMode();
+        const forceAtk = !!(S.keys['ShiftLeft'] || S.keys['ShiftRight'] || (mode === 'classic' && S.keys['KeyA']));
+        if (mode === 'wasd' && (forceAtk || S.floor !== 0 || (!S.mouse.hoveredInteractable && !S.mouse.hoveredLoot))) {
+          queueOrExecuteSkill(0, S.mouse.worldX, S.mouse.worldZ);
+        } else if (forceAtk) {
+          queueOrExecuteSkill(0, S.mouse.worldX, S.mouse.worldZ);
+        }
       } else if (e.button === 2) {
         S.mouse.downRight = true;
-        useSkill(1, S.mouse.worldX, S.mouse.worldZ);
+        queueOrExecuteSkill(1, S.mouse.worldX, S.mouse.worldZ);
       }
     });
 
@@ -2367,28 +3213,54 @@
       if (e.button === 2) S.mouse.downRight = false;
     });
 
+    global.addEventListener('blur', () => {
+      for (const k of Object.keys(S.keys)) S.keys[k] = false;
+      S.mouse.downLeft = false;
+      S.mouse.downRight = false;
+      S.showAllLootLabels = false;
+      inputBuffer = null;
+    });
+
     global.addEventListener('contextmenu', e => {
       if (isGameCanvas(e.target)) e.preventDefault();
     });
 
+    // Smooth Mouse Wheel Zoom (scroll UP = zoom IN closer toward 0.50; scroll DOWN = zoom OUT toward 1.45)
     global.addEventListener('wheel', e => {
-      if (S.activeModal) return;
-      S.camera.zoom = M.clamp(S.camera.zoom * (e.deltaY > 0 ? 0.92 : 1.09), 0.65, 1.55);
+      if (S.activeModal || S.mode !== 'playing') return;
+      if (e.target && e.target.closest && e.target.closest('.modal-window')) return;
+      const cur = S.camera.targetZoom !== undefined ? S.camera.targetZoom : (S.camera.zoom || 1.0);
+      const factor = e.deltaY > 0 ? 1.09 : 0.915;
+      S.camera.targetZoom = M.clamp(cur * factor, 0.50, 1.45);
     }, { passive: true });
 
     global.addEventListener('keydown', e => {
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
       S.keys[e.code] = true;
       if (e.code === 'AltLeft' || e.code === 'AltRight') S.showAllLootLabels = true;
       if (S.mode !== 'playing') return;
 
       if (e.code === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         if (S.activeModal) {
           S.activeModal = null;
+          S.paused = false;
+          SOA.Audio.play('ui_click');
           SOA.Events.emit('modal_change', null);
         } else {
-          S.paused = !S.paused;
-          SOA.Events.emit('pause_change', S.paused);
+          S.activeModal = 'controls';
+          SOA.Audio.play('ui_click');
+          SOA.Events.emit('modal_change', 'controls');
         }
+        return;
+      }
+
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        toggleModal('waypoints');
         return;
       }
 
@@ -2399,18 +3271,35 @@
 
       if (S.activeModal || S.paused) return;
 
-      if (e.code === 'KeyQ') useSkill(2);
-      else if (e.code === 'KeyW') useSkill(3);
-      else if (e.code === 'KeyE') useSkill(4);
-      else if (e.code === 'KeyR') useSkill(5);
-      else if (e.code === 'Digit1') useBeltSlot(0);
-      else if (e.code === 'Digit2') useBeltSlot(1);
-      else if (e.code === 'Digit3') useBeltSlot(2);
-      else if (e.code === 'Digit4') useBeltSlot(3);
-      else if (e.code === 'KeyT') openTownPortal();
-      else if (e.code === 'Space') {
+      const mode = getControlMode();
+      if (mode === 'classic') {
+        if (e.code === 'KeyQ') queueOrExecuteSkill(2);
+        else if (e.code === 'KeyW') queueOrExecuteSkill(3);
+        else if (e.code === 'KeyE') queueOrExecuteSkill(4);
+        else if (e.code === 'KeyR') queueOrExecuteSkill(5);
+      } else {
+        // Hybrid & WASD modes: W/A/S/D move, skills bound cleanly to Q / E / R / C
+        if (e.code === 'KeyQ') queueOrExecuteSkill(2);
+        else if (e.code === 'KeyE') queueOrExecuteSkill(3);
+        else if (e.code === 'KeyR') queueOrExecuteSkill(4);
+        else if (e.code === 'KeyC') queueOrExecuteSkill(5);
+      }
+
+      if (e.code === 'KeyF') {
+        interactNearest(3.8);
+      } else if (e.code === 'Digit1') {
+        useBeltSlot(0);
+      } else if (e.code === 'Digit2') {
+        useBeltSlot(1);
+      } else if (e.code === 'Digit3') {
+        useBeltSlot(2);
+      } else if (e.code === 'Digit4') {
+        useBeltSlot(3);
+      } else if (e.code === 'KeyT') {
+        openTownPortal();
+      } else if (e.code === 'Space') {
         e.preventDefault();
-        triggerDodge();
+        queueOrExecuteDodge();
       }
     });
 
@@ -2428,17 +3317,43 @@
 
   function triggerDodge() {
     const p = S.player;
-    if (!p || p.dodgeCd > 0 || p.dodgeTimer > 0) return;
-    let dx = S.mouse.worldX - p.x;
-    let dz = S.mouse.worldZ - p.z;
-    const len = Math.hypot(dx, dz) || 1;
-    p.dodgeDx = dx / len;
-    p.dodgeDz = dz / len;
-    p.dodgeTimer = 0.22;
-    p.dodgeCd = 1.65;
-    p.invulnTimer = 0.30;
+    if (!p || p.hp <= 0 || p.dodgeCd > 0 || p.dodgeTimer > 0) return false;
+
+    // Directional Dodge Roll: rolls in WASD/Arrow movement direction if moving, otherwise toward mouse cursor
+    const kb = getKeyboardMoveVector();
+    let dx, dz;
+    if (kb.active) {
+      dx = kb.x;
+      dz = kb.z;
+    } else {
+      dx = S.mouse.worldX - p.x;
+      dz = S.mouse.worldZ - p.z;
+      const len = Math.hypot(dx, dz);
+      if (len > 0.05) {
+        dx /= len;
+        dz /= len;
+      } else {
+        dx = Math.sin(p.ry || 0);
+        dz = Math.cos(p.ry || 0);
+      }
+    }
+
+    p.dodgeDx = dx;
+    p.dodgeDz = dz;
+    p.dodgeDuration = 0.24;
+    p.dodgeTimer = 0.24;
+    p.dodgeRollProgress = 0;
+    p.dodgeCd = 1.55;
+    p.invulnTimer = 0.32;
+    p.moveTarget = null;
+    p.attackTarget = null;
+    p.interactTarget = null;
     p.ry = Math.atan2(p.dodgeDx, p.dodgeDz);
+    p.animState = 'dodge';
+    if (p.anim) p.anim.state = 'dodge';
+    burstParticles(p.x, 0.35, p.z, [0.76, 0.82, 0.90], 8, 3.4, 0.30, 0.16, 6.0);
     SOA.Audio.play('dodge');
+    return true;
   }
 
   // --------------------------------------------------------------------------
@@ -2475,6 +3390,7 @@
       if (!data || !data.player) return false;
       floorCache = Object.create(null);
       S.player = data.player;
+      ensurePlayerAnimFields(S.player);
       S.unlockedFloors = data.unlockedFloors || [0, 1];
       S.quests = data.quests || SOA.Items.getInitialQuests();
       S.stash = data.stash || [];
@@ -2717,16 +3633,22 @@
     S.dt = dt;
     S.time += dt;
 
+    if (hitstopCooldown > 0) hitstopCooldown = Math.max(0, hitstopCooldown - dt);
     updateAmbientAtmosphere(dt);
 
     if (S.mode === 'playing' && !S.paused) {
       updateHover();
-      updatePlayer(dt);
-      updateEnemies(dt);
-      updateProjectiles(dt);
-      updateAoEs(dt);
-      updateLootDrops(dt);
-      updateVFX(dt);
+      if (hitstopTimer > 0) {
+        hitstopTimer = Math.max(0, hitstopTimer - dt);
+        updateVFX(dt * 0.25);
+      } else {
+        updatePlayer(dt);
+        updateEnemies(dt);
+        updateProjectiles(dt);
+        updateAoEs(dt);
+        updateLootDrops(dt);
+        updateVFX(dt);
+      }
 
       saveTimer += dt;
       if (saveTimer >= 20) {
@@ -2776,7 +3698,12 @@
   }
 
   function init() {
+    loadSettings();
+    S.dyingEnemies = S.dyingEnemies || [];
+    if (S.camera.targetZoom === undefined) S.camera.targetZoom = S.camera.zoom || 1.0;
+
     SOA.Audio.init();
+    applyAudioSettings();
     if (SOA.Renderer && typeof SOA.Renderer.init === 'function') {
       SOA.Renderer.init();
     }
@@ -2834,8 +3761,9 @@
             W.revealFog(S.map, np.x, np.z, 14);
             S.camera.x = np.x - 0.5; S.camera.z = np.z + 0.4;
             S.camera.zoom = 1.0;
+            S.camera.targetZoom = 1.0;
             // Ensure at least 5 foes are right inside the grand nave framing
-            const naveNear = S.enemies.filter(e => M.dist2D(np.x, np.z, e.x, e.z) < 8.5);
+            const naveNear = S.enemies.filter(e => !e.dead && M.dist2D(np.x, np.z, e.x, e.z) < 8.5);
             const extras = ['skeleton_warrior', 'fallen_cultist', 'ghoul', 'bone_archer', 'dark_knight'];
             for (let k = naveNear.length; k < 6; k++) {
               spawnEnemy(extras[k % extras.length], np.x + M.randRange(0.8, 4.4), np.z + M.randRange(-2.6, 2.2), 1, { isElite: k === 5 });
@@ -2872,6 +3800,7 @@
             S.camera.x = (S.player.x + boss.x) * 0.5;
             S.camera.z = (S.player.z + boss.z) * 0.5;
             S.camera.zoom = 1.05;
+            S.camera.targetZoom = 1.05;
             S.bossActive = boss;
           }
         }
@@ -2912,6 +3841,12 @@
     claimQuest,
     pickupLoot,
     interactWith,
+    interactNearest,
+    triggerDodge,
+    toggleModal,
+    setControlMode,
+    setSetting,
+    getSkillKeyLabel,
     spawnFloatingText,
     addParticle,
     addLightning,

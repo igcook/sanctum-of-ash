@@ -74,9 +74,9 @@
   }
 
   // --------------------------------------------------------------------------
-  // 2x Retina Painterly Chiaroscuro Limestone Orb Statues (Canvas2D)
-  // Zero cartoon outlines — directional lighting, AO crevices, 30+ carved
-  // angel feathers, limestone pitting grain & colored orb bounce reflections
+  // 2x Retina D2R-Grade Weathered Basalt & Tarnished Bronze Orb Statues
+  // Deep chiaroscuro charcoal-basalt stone, realistic classical angel profile,
+  // menacing chiseled gargoyle (no cartoon eyes), bronze armlets & orb rim glow
   // --------------------------------------------------------------------------
   function makeSculptRNG(seed) {
     let s = seed >>> 0;
@@ -91,7 +91,7 @@
   function paintStoneForm(ctx, pathFn, x0, y0, x1, y1, stops, rimCol, shadowOpts) {
     ctx.save();
     if (shadowOpts) {
-      ctx.shadowColor = shadowOpts.color || 'rgba(8,6,10,0.62)';
+      ctx.shadowColor = shadowOpts.color || 'rgba(4,3,6,0.78)';
       ctx.shadowBlur = shadowOpts.blur || 10;
       ctx.shadowOffsetX = shadowOpts.ox || 0;
       ctx.shadowOffsetY = shadowOpts.oy || 4;
@@ -110,115 +110,61 @@
       pathFn(ctx);
       ctx.clip();
       ctx.strokeStyle = rimCol;
-      ctx.lineWidth = 2.6;
-      ctx.translate(1.2, 1.2);
+      ctx.lineWidth = 2.2;
+      ctx.translate(1.0, 1.0);
       ctx.stroke();
       ctx.restore();
     }
   }
 
-  function paintFeather(ctx, ox, oy, len, wid, angle, curve, tone) {
-    ctx.save();
-    ctx.translate(ox, oy);
-    ctx.rotate(angle);
-
-    // Recessed cast shadow under each feather overlap
-    ctx.save();
-    ctx.translate(0, wid * 0.32);
-    ctx.beginPath();
-    ctx.moveTo(0, -wid * 0.28);
-    ctx.quadraticCurveTo(len * 0.45, -wid * 0.72 + curve * 0.4, len, curve);
-    ctx.quadraticCurveTo(len * 0.55, wid * 0.65 + curve * 0.6, 0, wid * 0.42);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(10, 8, 13, 0.55)';
-    ctx.fill();
-    ctx.restore();
-
-    // Sculpted asymmetric tapered stone plume
-    ctx.beginPath();
-    ctx.moveTo(0, -wid * 0.36);
-    ctx.bezierCurveTo(len * 0.32, -wid * 0.78 + curve * 0.15, len * 0.74, -wid * 0.44 + curve * 0.65, len, curve);
-    ctx.bezierCurveTo(len * 0.72, wid * 0.62 + curve * 0.8, len * 0.30, wid * 0.56 + curve * 0.25, 0, wid * 0.36);
-    ctx.closePath();
-
-    const g = ctx.createLinearGradient(0, -wid * 0.65, len * 0.2, wid * 0.65);
-    const lHi = tone === 'bright' ? '#ded6c9' : tone === 'mid' ? '#bcb4a8' : '#857e78';
-    const lMd = tone === 'bright' ? '#9e968b' : tone === 'mid' ? '#7a746f' : '#514c4d';
-    const lLo = tone === 'bright' ? '#585352' : tone === 'mid' ? '#3d393b' : '#252226';
-    g.addColorStop(0.0, lHi);
-    g.addColorStop(0.36, lMd);
-    g.addColorStop(0.84, lLo);
-    g.addColorStop(1.0, '#19161b');
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    // Delicate chiselled feather barbs along plume width
-    ctx.save();
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(20, 16, 20, 0.26)';
-    ctx.lineWidth = 1.05;
-    for (let t = 0.14; t < 0.90; t += 0.105) {
-      const qx = len * t;
-      const qy = curve * t * t;
-      ctx.beginPath();
-      ctx.moveTo(qx, qy);
-      ctx.lineTo(qx + len * 0.085, qy - wid * 0.75);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(qx, qy);
-      ctx.lineTo(qx + len * 0.075, qy + wid * 0.70);
-      ctx.stroke();
-    }
-    // Raised central rachis / quill catching overhead light
-    ctx.beginPath();
-    ctx.moveTo(2, 0);
-    ctx.quadraticCurveTo(len * 0.48, curve * 0.35 - 1.5, len * 0.96, curve);
-    ctx.strokeStyle = tone === 'bright' ? 'rgba(248, 242, 232, 0.78)' : tone === 'mid' ? 'rgba(222, 214, 200, 0.52)' : 'rgba(162, 155, 146, 0.32)';
-    ctx.lineWidth = tone === 'bright' ? 2.4 : 1.7;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.restore();
-  }
-
-  function applyLimestoneFinish(ctx, W, H, seed, bounceRGBA, bx, by, br) {
+  function applyBasaltFinish(ctx, W, H, seed, bounceRGBA, rimEdgeRGBA, bx, by, br, rimOffsetX) {
     const rng = makeSculptRNG(seed);
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
-    // Colored bounce light glaze reflected from the glowing glass orb!
-    const bg = ctx.createRadialGradient(bx, by, br * 0.06, bx, by, br);
+    // 1. Directional colored rim bounce from the adjacent glowing orb
+    const bg = ctx.createRadialGradient(bx, by, br * 0.14, bx, by, br);
     bg.addColorStop(0.0, bounceRGBA);
-    bg.addColorStop(0.55, bounceRGBA.replace(/[\d.]+\)$/, '0.09)'));
+    bg.addColorStop(0.45, rimEdgeRGBA);
     bg.addColorStop(1.0, 'rgba(0,0,0,0)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle limestone erosion pitting, mineral speckles & mica flecks
-    for (let i = 0; i < 2400; i++) {
+    // 2. Subtle overhead cathedral moonlight cool falloff (top-down sculptural volume)
+    const topLight = ctx.createLinearGradient(0, 0, 0, H);
+    topLight.addColorStop(0.0, 'rgba(175, 178, 186, 0.10)');
+    topLight.addColorStop(0.42, 'rgba(0, 0, 0, 0)');
+    topLight.addColorStop(1.0, 'rgba(4, 3, 6, 0.36)');
+    ctx.fillStyle = topLight;
+    ctx.fillRect(0, 0, W, H);
+
+    // 3. Multi-scale weathered charcoal-basalt pitting & pale mineral dust flecks
+    for (let i = 0; i < 3200; i++) {
       const px = rng() * W;
       const py = rng() * H;
-      const sz = 0.7 + rng() * 1.9;
-      if (rng() < 0.58) {
-        ctx.fillStyle = `rgba(18, 15, 20, ${(0.04 + rng() * 0.14).toFixed(3)})`;
+      const sz = 0.7 + rng() * 2.1;
+      const roll = rng();
+      if (roll < 0.62) {
+        ctx.fillStyle = `rgba(6, 5, 8, ${(0.08 + rng() * 0.22).toFixed(3)})`;
+      } else if (roll < 0.90) {
+        ctx.fillStyle = `rgba(118, 114, 108, ${(0.04 + rng() * 0.09).toFixed(3)})`;
       } else {
-        ctx.fillStyle = `rgba(232, 224, 210, ${(0.03 + rng() * 0.09).toFixed(3)})`;
+        ctx.fillStyle = `rgba(176, 168, 154, ${(0.04 + rng() * 0.08).toFixed(3)})`;
       }
       ctx.fillRect(px, py, sz, sz * (0.7 + rng() * 0.6));
     }
 
-    // Fine cathedral weathering hairlines
-    ctx.strokeStyle = 'rgba(20, 17, 22, 0.18)';
-    ctx.lineWidth = 0.85;
-    for (let c = 0; c < 18; c++) {
+    // 4. Aged cathedral weathering hairline fissures
+    ctx.strokeStyle = 'rgba(5, 4, 7, 0.34)';
+    ctx.lineWidth = 0.9;
+    for (let c = 0; c < 22; c++) {
       let cx = 24 + rng() * (W - 48);
-      let cy = 30 + rng() * (H - 60);
+      let cy = 36 + rng() * (H - 64);
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       for (let s = 0; s < 5; s++) {
-        cx += (rng() - 0.5) * 18;
-        cy += rng() * 14 + 3;
+        cx += (rng() - 0.5) * 16 + (rimOffsetX || 0) * 0.4;
+        cy += rng() * 13 + 3;
         ctx.lineTo(cx, cy);
       }
       ctx.stroke();
@@ -233,9 +179,9 @@
     const H = canvas.height; // 408
     ctx.clearRect(0, 0, W, H);
 
-    // 1. Cohesive Sculpted Limestone Wing (ZERO teardrop blob & ZERO bunny-ear plumes!)
-    // Built exclusively from 3 scalloped, downward-cascading overlapping stone feather tiers
-    const paintPlume = (x0, y0, x1, y1, w, tone, bend) => {
+    // 1. Folded Gothic Cathedral Stone Wing (sweeping downward gracefully behind her shoulder)
+    // Dark charcoal-basalt layered feather tiers with deep crevices & chiseled stone quills
+    const paintBasaltPlume = (x0, y0, x1, y1, w, tone, bend) => {
       ctx.save();
       const dx = x1 - x0, dy = y1 - y0;
       const len = Math.hypot(dx, dy) || 1;
@@ -243,130 +189,133 @@
       const mx = (x0 + x1) / 2 + nx * (bend || 0);
       const my = (y0 + y1) / 2 + ny * (bend || 0);
 
-      // Deep dark-stone recess shadow directly beneath EVERY feather edge
+      // Deep crevice shadow beneath overlapping feather
       ctx.beginPath();
-      ctx.moveTo(x0 - 2, y0 + 4);
-      ctx.quadraticCurveTo(mx + nx * w * 0.96 - 3, my + ny * w * 0.96 + 5, x1 - 3, y1 + 5);
-      ctx.quadraticCurveTo(mx - nx * w * 0.52 - 1, my - ny * w * 0.52 + 4, x0 + 1, y0 + 3);
+      ctx.moveTo(x0 - 2, y0 + 5);
+      ctx.quadraticCurveTo(mx + nx * w * 0.92 - 2, my + ny * w * 0.92 + 5, x1 - 2, y1 + 5);
+      ctx.quadraticCurveTo(mx - nx * w * 0.48, my - ny * w * 0.48 + 4, x0 + 1, y0 + 3);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(16, 13, 18, 0.62)';
+      ctx.fillStyle = 'rgba(5, 4, 7, 0.78)';
       ctx.fill();
 
-      // Overlapping scalloped stone feather body
+      // Chiseled basalt feather form
       ctx.beginPath();
       ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo(mx + nx * w * 0.78, my + ny * w * 0.78, x1, y1);
-      ctx.quadraticCurveTo(mx - nx * w * 0.58, my - ny * w * 0.58, x0, y0);
+      ctx.quadraticCurveTo(mx + nx * w * 0.76, my + ny * w * 0.76, x1, y1);
+      ctx.quadraticCurveTo(mx - nx * w * 0.56, my - ny * w * 0.56, x0, y0);
       ctx.closePath();
-      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      const g = ctx.createLinearGradient(x0, y0 - 8, x1, y1 + 6);
       if (tone === 'hi') {
-        g.addColorStop(0.0, '#ded7ca'); g.addColorStop(0.45, '#b8b0a3'); g.addColorStop(1.0, '#6c6664');
+        g.addColorStop(0.0, '#6c6866');
+        g.addColorStop(0.38, '#464345');
+        g.addColorStop(0.82, '#242226');
+        g.addColorStop(1.0, '#121015');
       } else if (tone === 'mid') {
-        g.addColorStop(0.0, '#bfb8ab'); g.addColorStop(0.48, '#989188'); g.addColorStop(1.0, '#555052');
+        g.addColorStop(0.0, '#555253');
+        g.addColorStop(0.45, '#343236');
+        g.addColorStop(1.0, '#141217');
       } else {
-        g.addColorStop(0.0, '#8d8780'); g.addColorStop(0.50, '#686362'); g.addColorStop(1.0, '#484446');
+        g.addColorStop(0.0, '#3c393c');
+        g.addColorStop(0.50, '#232126');
+        g.addColorStop(1.0, '#0f0e12');
       }
       ctx.fillStyle = g;
       ctx.fill();
 
-      // Subtle sculpted barbs & central quill highlight
+      // Carved stone barbs & subtle moonlit quill edge
       ctx.save();
       ctx.clip();
       ctx.beginPath();
-      ctx.moveTo(x0 + dx * 0.06, y0 + dy * 0.06);
-      ctx.quadraticCurveTo(mx + nx * w * 0.12, my + ny * w * 0.12, x1 - dx * 0.06, y1 - dy * 0.06);
-      ctx.strokeStyle = tone === 'hi' ? 'rgba(250, 245, 236, 0.64)' : tone === 'mid' ? 'rgba(226, 218, 204, 0.42)' : 'rgba(170, 162, 152, 0.28)';
-      ctx.lineWidth = 1.7;
+      ctx.moveTo(x0 + dx * 0.05, y0 + dy * 0.05);
+      ctx.quadraticCurveTo(mx + nx * w * 0.14, my + ny * w * 0.14, x1 - dx * 0.06, y1 - dy * 0.06);
+      ctx.strokeStyle = tone === 'hi'
+        ? 'rgba(164, 158, 150, 0.44)'
+        : tone === 'mid'
+          ? 'rgba(128, 123, 118, 0.28)'
+          : 'rgba(92, 88, 86, 0.18)';
+      ctx.lineWidth = 1.6;
       ctx.lineCap = 'round';
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(20, 16, 20, 0.22)';
+      ctx.strokeStyle = 'rgba(6, 5, 8, 0.42)';
       ctx.lineWidth = 0.9;
-      for (let t = 0.18; t < 0.86; t += 0.14) {
+      for (let t = 0.16; t < 0.88; t += 0.13) {
         const px = x0 + dx * t;
         const py = y0 + dy * t;
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(px + nx * w * 0.65 + dx * 0.06, py + ny * w * 0.65 + dy * 0.06);
+        ctx.lineTo(px + nx * w * 0.68 + dx * 0.05, py + ny * w * 0.68 + dy * 0.05);
         ctx.stroke();
       }
       ctx.restore();
-
       ctx.restore();
     };
 
-    // Tier 3 (10 long primary feathers sweeping downward along tight Ref #3 crescent x=48..145, y=340)
-    const tier3 = [
-      [148, 128, 52,  218, 22, 'lo',  -12],
-      [144, 146, 48,  248, 23, 'mid', -11],
-      [142, 164, 52,  276, 23, 'lo',  -10],
-      [140, 182, 60,  302, 23, 'mid',  -9],
-      [142, 198, 72,  322, 22, 'lo',   -8],
-      [146, 212, 86,  334, 22, 'mid',  -7],
-      [152, 224, 102, 340, 21, 'lo',   -6],
-      [158, 234, 118, 340, 20, 'lo',   -5],
-      [164, 242, 132, 336, 19, 'lo',   -4],
-      [168, 248, 145, 328, 18, 'lo',   -3]
-    ];
-    for (let i = 0; i < tier3.length; i++) paintPlume(...tier3[i]);
-
-    // Tier 2 (9 overlapping mid-wing secondary plumes curving out from shoulder crest)
-    const tier2 = [
-      [156, 112, 66,  180, 22, 'mid', -10],
-      [154, 126, 62,  208, 22, 'hi',  -10],
-      [152, 142, 68,  234, 22, 'mid',  -9],
-      [152, 158, 78,  256, 21, 'hi',   -8],
-      [154, 174, 92,  272, 21, 'mid',  -7],
-      [158, 188, 108, 282, 20, 'hi',   -6],
-      [162, 200, 124, 286, 19, 'mid',  -5],
-      [166, 210, 138, 284, 18, 'mid',  -4],
-      [172, 218, 150, 276, 17, 'lo',   -3]
-    ];
-    for (let i = 0; i < tier2.length; i++) paintPlume(...tier2[i]);
-
-    // Tier 1 (8 sunlit upper covert plumes hugging shoulder arch around x=162, y=104)
-    const tier1 = [
-      [162, 102, 92,  136, 19, 'hi',  -7],
-      [164, 112, 86,  156, 19, 'hi',  -7],
-      [166, 124, 90,  178, 19, 'hi',  -6],
-      [168, 138, 100, 196, 18, 'mid', -6],
-      [170, 150, 114, 210, 18, 'hi',  -5],
-      [172, 162, 128, 218, 17, 'hi',  -4],
-      [176, 172, 142, 222, 16, 'mid', -3],
-      [180, 180, 154, 220, 15, 'mid', -2]
-    ];
-    for (let i = 0; i < tier1.length; i++) paintPlume(...tier1[i]);
-
-    // 2. Sculpted stone halo arc recessed softly behind head
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(212, 84, 38, 14, -0.22, Math.PI * 1.06, Math.PI * 1.98);
-    ctx.strokeStyle = 'rgba(222, 214, 200, 0.56)';
-    ctx.lineWidth = 5.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Classical Draped Stone Body & Flowing Gown
+    // Dark recessed wing back-silhouette (anchors feather gaps in deep shadow)
     paintStoneForm(ctx, c => {
-      c.moveTo(132, 356);
-      c.bezierCurveTo(138, 286, 148, 210, 168, 164);
-      c.bezierCurveTo(186, 130, 218, 130, 238, 152);
-      c.bezierCurveTo(254, 178, 262, 230, 266, 356);
+      c.moveTo(164, 134);
+      c.bezierCurveTo(118, 116, 74, 148, 66, 212);
+      c.bezierCurveTo(60, 272, 78, 336, 128, 366);
+      c.lineTo(176, 356);
       c.closePath();
-    }, 152, 142, 266, 356, [
-      [0.0, '#dcd5c9'],
-      [0.28, '#a69e94'],
-      [0.64, '#625d5b'],
-      [1.0, '#2e2a2d']
-    ], 'rgba(244, 238, 226, 0.30)', { blur: 12, ox: 4, oy: 6 });
+    }, 68, 126, 174, 364, [[0, '#2a282c'], [0.55, '#17151a'], [1, '#0b0a0e']], null, { blur: 14, ox: -3, oy: 6 });
 
-    // Sculptural vertical cloth drapery folds
+    // Tier 3: Long sweeping lower primary stone plumes hugging her flank
+    const tier3 = [
+      [152, 166, 70,  234, 19, 'lo',  -11],
+      [150, 182, 66,  264, 20, 'mid', -10],
+      [148, 198, 68,  292, 20, 'lo',   -9],
+      [148, 214, 76,  318, 20, 'mid',  -8],
+      [150, 228, 88,  340, 19, 'lo',   -7],
+      [154, 240, 102, 356, 19, 'mid',  -6],
+      [158, 250, 118, 364, 18, 'lo',   -5],
+      [164, 258, 134, 366, 17, 'lo',   -4]
+    ];
+    for (let i = 0; i < tier3.length; i++) paintBasaltPlume(...tier3[i]);
+
+    // Tier 2: Mid-wing secondary carved feathers
+    const tier2 = [
+      [158, 146, 78,  196, 19, 'mid', -10],
+      [158, 158, 76,  222, 19, 'hi',   -9],
+      [158, 172, 82,  248, 19, 'mid',  -8],
+      [158, 188, 92,  270, 18, 'hi',   -7],
+      [160, 202, 104, 288, 18, 'mid',  -6],
+      [164, 216, 118, 302, 17, 'mid',  -5],
+      [168, 228, 134, 310, 16, 'lo',   -4]
+    ];
+    for (let i = 0; i < tier2.length; i++) paintBasaltPlume(...tier2[i]);
+
+    // Tier 1: Compact sculpted upper covert arch curving smoothly off the shoulder
+    const tier1 = [
+      [164, 132, 96,  148, 16, 'hi',  -7],
+      [166, 140, 92,  166, 16, 'hi',  -6],
+      [168, 150, 96,  186, 16, 'mid', -6],
+      [170, 162, 106, 204, 15, 'hi',  -5],
+      [172, 174, 118, 220, 15, 'mid', -4],
+      [176, 184, 132, 232, 14, 'mid', -3]
+    ];
+    for (let i = 0; i < tier1.length; i++) paintBasaltPlume(...tier1[i]);
+
+    // 2. Draped Classical Basalt Torso & Flowing Robes (hugs left contour of crimson orb)
+    paintStoneForm(ctx, c => {
+      c.moveTo(126, 372);
+      c.bezierCurveTo(132, 298, 142, 216, 164, 166);
+      c.bezierCurveTo(180, 140, 210, 138, 228, 156);
+      c.bezierCurveTo(240, 184, 236, 248, 242, 372);
+      c.closePath();
+    }, 148, 142, 240, 368, [
+      [0.0, '#625e5e'],
+      [0.26, '#3e3b3f'],
+      [0.64, '#211f24'],
+      [1.0, '#0f0d12']
+    ], 'rgba(155, 148, 140, 0.20)', { blur: 14, ox: 4, oy: 6 });
+
+    // Sculpted vertical chiaroscuro cloth drapery ridges & valleys
     const folds = [
-      [[168, 182, 156, 250, 148, 354, 174, 354, 180, 260, 186, 186], '#e2dbd0', '#504b4c', 0.65],
-      [[188, 178, 182, 258, 178, 354, 204, 354, 204, 254, 206, 180], '#4d484a', '#242024', 0.58],
-      [[208, 174, 208, 256, 208, 354, 236, 354, 232, 250, 224, 174], '#d6cec2', '#524d4e', 0.60],
-      [[232, 186, 240, 256, 242, 354, 262, 354, 258, 246, 246, 184], '#807974', '#282428', 0.62]
+      [[164, 192, 152, 260, 142, 370, 166, 370, 174, 268, 182, 194], '#686464', '#222025', 0.78],
+      [[182, 186, 176, 266, 170, 370, 194, 370, 198, 262, 200, 188], '#17151a', '#0a090d', 0.72],
+      [[198, 184, 198, 264, 196, 370, 220, 370, 220, 258, 216, 184], '#5c5859', '#1e1c21', 0.74],
+      [[216, 192, 222, 264, 224, 370, 240, 370, 238, 256, 230, 190], '#343136', '#110f14', 0.76]
     ];
     folds.forEach(([pts, hi, lo, op]) => {
       ctx.save();
@@ -377,127 +326,178 @@
         c.lineTo(pts[6], pts[7]);
         c.quadraticCurveTo(pts[8], pts[9], pts[10], pts[11]);
         c.closePath();
-      }, pts[0], pts[1], pts[6], pts[7], [[0, hi], [0.55, lo], [1, '#1d1a1e']]);
+      }, pts[0], pts[1], pts[6], pts[7], [[0, hi], [0.52, lo], [1, '#09080c']]);
       ctx.restore();
     });
 
-    // 4. Neck & Flowing S-Curved Carved Stone Hair Locks
+    // Subtle draped diagonal mantle sash across chest
     paintStoneForm(ctx, c => {
-      c.moveTo(194, 122); c.lineTo(226, 120); c.lineTo(230, 158); c.lineTo(186, 158); c.closePath();
-    }, 190, 120, 230, 158, [[0, '#d0c8bc'], [0.55, '#86807b'], [1, '#3b3739']]);
-
-    paintStoneForm(ctx, c => {
-      c.moveTo(194, 86);
-      c.bezierCurveTo(166, 112, 156, 148, 166, 184);
-      c.bezierCurveTo(148, 168, 146, 132, 174, 88);
+      c.moveTo(162, 176);
+      c.bezierCurveTo(186, 188, 212, 206, 234, 224);
+      c.lineTo(232, 244);
+      c.bezierCurveTo(206, 224, 180, 208, 156, 198);
       c.closePath();
-    }, 154, 88, 194, 182, [[0, '#dcd5c9'], [0.55, '#968f87'], [1, '#444042']]);
+    }, 160, 176, 234, 244, [[0, '#6a6564'], [0.5, '#3b383c'], [1, '#1a181d']]);
 
+    // 3. Neck & Flowing Cascading Stone Hair Waves
     paintStoneForm(ctx, c => {
-      c.moveTo(202, 82);
-      c.bezierCurveTo(182, 110, 176, 142, 188, 174);
-      c.bezierCurveTo(170, 160, 168, 122, 192, 82);
-      c.closePath();
-    }, 174, 82, 202, 174, [[0, '#e6dfd3'], [0.55, '#a29a90'], [1, '#4e494b']]);
+      c.moveTo(186, 128); c.lineTo(212, 126); c.lineTo(216, 158); c.lineTo(178, 158); c.closePath();
+    }, 184, 126, 216, 158, [[0, '#5a5658'], [0.55, '#302d32'], [1, '#141217']]);
 
-    // 5. Refined Greek Classical 3/4 Marble Profile Facing Right
+    // Back cascading hair wave over shoulder
     paintStoneForm(ctx, c => {
-      c.moveTo(192, 102);
-      c.bezierCurveTo(192, 74, 214, 62, 234, 72);
-      c.bezierCurveTo(244, 78, 246, 90, 246, 98);
-      c.lineTo(255, 110); // refined straight Greek nose bridge
-      c.lineTo(247, 114);
-      c.lineTo(249, 119); // delicate upper lip
-      c.lineTo(246, 123); // lips part
-      c.lineTo(248, 128); // soft classical chin
-      c.bezierCurveTo(242, 138, 222, 140, 208, 132);
-      c.bezierCurveTo(196, 122, 192, 112, 192, 102);
+      c.moveTo(182, 92);
+      c.bezierCurveTo(156, 118, 148, 154, 158, 198);
+      c.bezierCurveTo(166, 192, 172, 176, 178, 158);
+      c.bezierCurveTo(172, 134, 180, 110, 194, 96);
       c.closePath();
-    }, 196, 68, 252, 136, [
-      [0.0, '#eae3d7'],
-      [0.36, '#c2bab0'],
-      [0.72, '#807975'],
-      [1.0, '#3e3a3c']
-    ], 'rgba(250, 245, 236, 0.36)', { blur: 8, ox: 2, oy: 4 });
+    }, 152, 92, 190, 198, [[0, '#5e5a5a'], [0.45, '#323034'], [1, '#131116']]);
 
-    // Sculpted crown hair waves
+    // 4. Refined Classical Gothic Stone Maiden Head (3/4 downcast serene profile — natural proportion)
     paintStoneForm(ctx, c => {
-      c.moveTo(186, 106);
-      c.bezierCurveTo(186, 72, 210, 56, 238, 66);
-      c.bezierCurveTo(248, 70, 248, 82, 240, 86);
-      c.bezierCurveTo(228, 76, 212, 80, 202, 102);
+      c.moveTo(184, 110);
+      c.bezierCurveTo(184, 86, 200, 76, 218, 82);
+      c.bezierCurveTo(228, 86, 231, 96, 231, 104);
+      c.quadraticCurveTo(236, 111, 237, 114); // delicate refined nose
+      c.quadraticCurveTo(234, 117, 232, 118);
+      c.quadraticCurveTo(234, 121, 231, 124); // soft lips
+      c.quadraticCurveTo(232, 128, 228, 132); // gentle rounded chin
+      c.bezierCurveTo(222, 139, 206, 141, 195, 134);
+      c.bezierCurveTo(186, 127, 184, 119, 184, 110);
       c.closePath();
-    }, 188, 60, 244, 102, [[0, '#e3dcd0'], [0.55, '#999188'], [1, '#443f41']]);
+    }, 188, 78, 236, 138, [
+      [0.0, '#787370'],
+      [0.34, '#565252'],
+      [0.72, '#302d31'],
+      [1.0, '#161419']
+    ], 'rgba(175, 168, 158, 0.24)', { blur: 9, ox: 2, oy: 4 });
 
-    // Soft serene closed eyelid, brow & delicate lips
+    // Sculpted face planes (soft shadowed eye hollow, downcast lid, cheek highlight — ZERO cartoon lines!)
     ctx.save();
-    const eyeSh = ctx.createRadialGradient(234, 98, 1, 234, 98, 12);
-    eyeSh.addColorStop(0, 'rgba(42, 37, 39, 0.46)');
-    eyeSh.addColorStop(1, 'rgba(42, 37, 39, 0)');
-    ctx.fillStyle = eyeSh;
-    ctx.fillRect(220, 84, 28, 28);
-    ctx.strokeStyle = 'rgba(46, 40, 42, 0.62)';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath(); ctx.moveTo(226, 95); ctx.quadraticCurveTo(235, 92, 243, 95); ctx.stroke();
+    const eyeHollow = ctx.createRadialGradient(220, 106, 1, 220, 106, 10);
+    eyeHollow.addColorStop(0, 'rgba(10, 9, 13, 0.72)');
+    eyeHollow.addColorStop(0.6, 'rgba(18, 16, 20, 0.34)');
+    eyeHollow.addColorStop(1, 'rgba(18, 16, 20, 0)');
+    ctx.fillStyle = eyeHollow;
+    ctx.fillRect(208, 95, 24, 22);
+
+    // Subtle lit brow & cheekbone relief
+    const cheekHi = ctx.createRadialGradient(212, 116, 1, 212, 116, 11);
+    cheekHi.addColorStop(0, 'rgba(155, 148, 140, 0.28)');
+    cheekHi.addColorStop(1, 'rgba(155, 148, 140, 0)');
+    ctx.fillStyle = cheekHi;
+    ctx.fillRect(200, 104, 24, 24);
+
+    // Delicate downcast stone eyelid crease & shadowed lip parting
+    ctx.strokeStyle = 'rgba(12, 10, 14, 0.68)';
     ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(228, 101); ctx.quadraticCurveTo(234, 103.5, 241, 101); ctx.stroke();
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(239, 121); ctx.quadraticCurveTo(244, 123, 247, 121); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(214, 106); ctx.quadraticCurveTo(220, 109, 226, 106.5); ctx.stroke();
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(225, 122.5); ctx.quadraticCurveTo(229, 124, 232, 122.5); ctx.stroke();
     ctx.restore();
 
-    // 6. Ref #3 Exact Embrace: Upper arm reaches UP to 10:30-11:30 top-left orb rim (ZERO center crossing!)
+    // Sculpted wavy stone hair crown & temple lock
     paintStoneForm(ctx, c => {
-      c.moveTo(198, 152);
-      c.bezierCurveTo(226, 134, 260, 118, 294, 112);
-      c.bezierCurveTo(310, 110, 324, 112, 330, 118);
-      c.bezierCurveTo(328, 126, 316, 128, 302, 128);
-      c.bezierCurveTo(274, 132, 244, 148, 222, 168);
+      c.moveTo(178, 114);
+      c.bezierCurveTo(176, 82, 196, 68, 222, 76);
+      c.bezierCurveTo(232, 80, 232, 90, 224, 92);
+      c.bezierCurveTo(212, 85, 200, 90, 194, 108);
+      c.bezierCurveTo(190, 126, 192, 148, 178, 174);
+      c.bezierCurveTo(166, 160, 168, 134, 178, 114);
       c.closePath();
-    }, 200, 110, 328, 166, [
-      [0.0, '#e5ded2'],
-      [0.42, '#b5ada1'],
-      [0.82, '#746e6b'],
-      [1.0, '#3e3a3c']
-    ], 'rgba(250, 245, 236, 0.36)', { blur: 8, ox: 2, oy: 4 });
+    }, 174, 72, 228, 170, [[0, '#6e6a68'], [0.46, '#3e3b3f'], [1, '#161419']], 'rgba(165, 158, 150, 0.22)');
 
-    // Lower hand cradling 7:30-8:30 bottom-left bezel (keeps center orb 100% open!)
-    paintStoneForm(ctx, c => {
-      c.moveTo(192, 292);
-      c.bezierCurveTo(224, 308, 258, 328, 290, 342);
-      c.bezierCurveTo(302, 346, 310, 352, 306, 358);
-      c.bezierCurveTo(298, 362, 282, 356, 264, 346);
-      c.bezierCurveTo(234, 332, 208, 318, 186, 308);
-      c.closePath();
-    }, 188, 294, 308, 358, [
-      [0.0, '#d2cac0'],
-      [0.45, '#928b84'],
-      [1.0, '#3a3638']
-    ], 'rgba(244, 238, 226, 0.28)', { blur: 8, ox: 2, oy: 4 });
-
-    // Delicate fingertips resting atop 10:30-11:30 & beneath 7:30-8:30 rims
+    // Chiseled hair strand grooves
     ctx.save();
-    ctx.strokeStyle = '#e6dfd3';
+    ctx.strokeStyle = 'rgba(8, 7, 11, 0.56)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(186, 86); ctx.bezierCurveTo(176, 108, 174, 134, 168, 162);
+    ctx.moveTo(196, 80); ctx.bezierCurveTo(184, 100, 184, 126, 178, 154);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Graceful Upper Arm & Hand Resting Atop Crimson Orb Rim (10:30–11:40)
+    paintStoneForm(ctx, c => {
+      c.moveTo(190, 160);
+      c.bezierCurveTo(220, 146, 256, 124, 294, 114);
+      c.bezierCurveTo(312, 110, 326, 110, 336, 115);
+      c.bezierCurveTo(334, 122, 322, 124, 306, 125);
+      c.bezierCurveTo(274, 130, 242, 152, 214, 178);
+      c.closePath();
+    }, 192, 112, 334, 174, [
+      [0.0, '#726d6a'],
+      [0.40, '#4a4749'],
+      [0.78, '#282529'],
+      [1.0, '#131116']
+    ], 'rgba(182, 174, 164, 0.24)', { blur: 8, ox: 2, oy: 4 });
+
+    // Antique tarnished bronze bicep band (signature D2R detail!)
+    paintStoneForm(ctx, c => {
+      c.moveTo(212, 148);
+      c.lineTo(222, 143);
+      c.lineTo(234, 162);
+      c.lineTo(224, 168);
+      c.closePath();
+    }, 212, 144, 234, 166, [[0, '#9c7d48'], [0.45, '#5e4624'], [1, '#261a0e']]);
+
+    // Delicate stone fingers curving softly along top of orb bezel
+    ctx.save();
     ctx.lineCap = 'round';
-    ctx.lineWidth = 3.6;
-    [[314, 114, 336, 120], [312, 118, 332, 128], [292, 344, 314, 350], [286, 348, 308, 356]].forEach(([x1, y1, x2, y2]) => {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo((x1 + x2) / 2 + 2, (y1 + y2) / 2 - 2, x2, y2);
-      ctx.stroke();
+    [[316, 112, 338, 116, 3.2], [314, 116, 336, 122, 2.8], [308, 120, 328, 127, 2.5]].forEach(([x1, y1, x2, y2, lw]) => {
+      ctx.strokeStyle = 'rgba(6, 5, 8, 0.72)';
+      ctx.lineWidth = lw + 2;
+      ctx.beginPath(); ctx.moveTo(x1, y1 + 1.5); ctx.quadraticCurveTo((x1 + x2) / 2 + 2, (y1 + y2) / 2 - 1, x2, y2 + 1.5); ctx.stroke();
+      ctx.strokeStyle = '#7c7672';
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 + 2, (y1 + y2) / 2 - 2, x2, y2); ctx.stroke();
     });
     ctx.restore();
 
-    // 7. Chiseled Cathedral Limestone Plinth Base
+    // 6. Lower Arm & Hand Cradling Bottom-Left Orb Rim (7:15–8:15)
     paintStoneForm(ctx, c => {
-      c.moveTo(86, 354); c.lineTo(294, 354); c.lineTo(312, 376); c.lineTo(68, 376); c.closePath();
-    }, 86, 354, 86, 376, [[0, '#aca49a'], [0.45, '#6c6662'], [1, '#2c282b']], 'rgba(235,228,214,0.22)', { blur: 10, oy: 4 });
+      c.moveTo(182, 274);
+      c.bezierCurveTo(210, 304, 248, 336, 286, 354);
+      c.bezierCurveTo(302, 360, 314, 366, 312, 372);
+      c.bezierCurveTo(302, 376, 282, 368, 260, 356);
+      c.bezierCurveTo(226, 338, 198, 316, 174, 294);
+      c.closePath();
+    }, 178, 276, 312, 374, [
+      [0.0, '#625e5e'],
+      [0.48, '#383539'],
+      [1.0, '#141217']
+    ], 'rgba(155, 148, 140, 0.18)', { blur: 8, ox: 2, oy: 4 });
+
+    // Lower bronze wrist cuff
+    paintStoneForm(ctx, c => {
+      c.moveTo(244, 326);
+      c.lineTo(254, 332);
+      c.lineTo(246, 348);
+      c.lineTo(236, 342);
+      c.closePath();
+    }, 236, 326, 254, 348, [[0, '#8d6f3d'], [0.5, '#4e391c'], [1, '#1e140b']]);
+
+    // Lower fingertips cradling beneath bezel
+    ctx.save();
+    ctx.lineCap = 'round';
+    [[292, 358, 316, 366, 3.0], [284, 362, 308, 372, 2.7]].forEach(([x1, y1, x2, y2, lw]) => {
+      ctx.strokeStyle = '#6c6764';
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 + 2, (y1 + y2) / 2 - 1, x2, y2); ctx.stroke();
+    });
+    ctx.restore();
+
+    // 7. Heavy Chiseled Basalt & Dark Iron Plinth Base
+    paintStoneForm(ctx, c => {
+      c.moveTo(82, 368); c.lineTo(298, 368); c.lineTo(314, 386); c.lineTo(66, 386); c.closePath();
+    }, 82, 368, 82, 386, [[0, '#504c4c'], [0.45, '#2b282c'], [1, '#110f14']], 'rgba(150,142,134,0.18)', { blur: 10, oy: 4 });
 
     paintStoneForm(ctx, c => {
-      c.moveTo(64, 376); c.lineTo(318, 376); c.lineTo(326, 400); c.lineTo(54, 400); c.closePath();
-    }, 64, 376, 64, 400, [[0, '#5e5857'], [0.55, '#353134'], [1, '#161317']], 'rgba(182,174,164,0.16)');
+      c.moveTo(60, 386); c.lineTo(320, 386); c.lineTo(326, 404); c.lineTo(52, 404); c.closePath();
+    }, 60, 386, 60, 404, [[0, '#2e2b2f'], [0.55, '#19171b'], [1, '#09080c']], 'rgba(110,104,98,0.12)');
 
-    // 8. Limestone pitting grain & warm ruby bounce light glaze
-    applyLimestoneFinish(ctx, W, H, 1337, 'rgba(225, 52, 34, 0.22)', 334, 240, 160);
+    // 8. Weathered Basalt Grain & Warm Crimson Orb Rim-Bounce Glaze
+    applyBasaltFinish(ctx, W, H, 1337, 'rgba(224, 38, 22, 0.34)', 'rgba(165, 22, 16, 0.12)', 346, 246, 178, 1);
   }
 
   function paintDemonStatue(canvas) {
@@ -507,258 +507,273 @@
     const H = canvas.height; // 408
     ctx.clearRect(0, 0, W, H);
 
-    // 1. Compact Sculpted Bat-Wings Folding Cleanly along Outer-Right Edge
+    // 1. Folded Sculpted Basalt Gargoyle Bat-Wing (arching tightly along outer right edge)
     paintStoneForm(ctx, c => {
-      c.moveTo(186, 152);
-      c.bezierCurveTo(222, 92, 266, 36, 314, 34);
-      c.bezierCurveTo(306, 70, 318, 102, 330, 130);
-      c.bezierCurveTo(306, 128, 290, 146, 286, 174);
-      c.bezierCurveTo(304, 184, 310, 214, 294, 246);
-      c.bezierCurveTo(272, 238, 254, 252, 244, 280);
-      c.bezierCurveTo(222, 262, 200, 244, 180, 228);
+      c.moveTo(186, 166);
+      c.bezierCurveTo(222, 114, 266, 94, 304, 114);
+      c.bezierCurveTo(304, 152, 314, 186, 318, 224);
+      c.bezierCurveTo(296, 220, 282, 238, 276, 268);
+      c.bezierCurveTo(288, 286, 286, 318, 266, 348);
+      c.bezierCurveTo(242, 334, 218, 326, 192, 334);
+      c.bezierCurveTo(186, 286, 182, 224, 186, 166);
       c.closePath();
-    }, 192, 46, 326, 274, [
-      [0.0, '#7c7777'],
-      [0.34, '#494549'],
-      [0.72, '#282529'],
-      [1.0, '#141216']
-    ], 'rgba(205, 198, 192, 0.18)', { blur: 12, ox: -4, oy: 6 });
+    }, 188, 108, 316, 344, [
+      [0.0, '#4a474b'],
+      [0.34, '#2b292e'],
+      [0.72, '#17151a'],
+      [1.0, '#0a090d']
+    ], 'rgba(138, 132, 128, 0.16)', { blur: 14, ox: -4, oy: 6 });
 
-    // Subtle membrane highlights & carved finger bone struts
-    [[[202, 144, 244, 92, 302, 46, 274, 114, 234, 148], '#656062', '#221f23'],
-     [[202, 168, 246, 142, 314, 132, 274, 168, 226, 190], '#5a5557', '#1f1c20']].forEach(([p, hi, lo]) => {
+    // Concave sculpted bat-wing leather membranes
+    [
+      [[198, 168, 246, 128, 296, 124, 276, 184, 228, 210], '#3b383d', '#121015'],
+      [[200, 206, 248, 188, 306, 216, 268, 254, 218, 264], '#333036', '#100e13'],
+      [[198, 250, 238, 250, 270, 310, 238, 318, 204, 304], '#2a272d', '#0d0c10']
+    ].forEach(([p, hi, lo]) => {
       ctx.save();
-      ctx.globalAlpha = 0.7;
+      ctx.globalAlpha = 0.85;
       paintStoneForm(ctx, c => {
         c.moveTo(p[0], p[1]);
         c.quadraticCurveTo(p[2], p[3], p[4], p[5]);
         c.quadraticCurveTo(p[6], p[7], p[8], p[9]);
         c.closePath();
-      }, p[0], p[1], p[4], p[5], [[0, lo], [0.5, hi], [1, lo]]);
+      }, p[0], p[1], p[4], p[5], [[0, lo], [0.48, hi], [1, lo]]);
       ctx.restore();
     });
 
+    // Chiseled bony bat-wing ribs & spine claw
     ctx.save();
     ctx.lineCap = 'round';
-    [[[188, 146, 246, 86, 310, 38], 5.6, '#c8c1b8'],
-     [[194, 162, 254, 134, 326, 128], 4.6, '#aaa39d'],
-     [[190, 192, 240, 186, 290, 238], 3.8, '#8d8784']].forEach(([p, w, col]) => {
-      ctx.strokeStyle = 'rgba(12, 10, 14, 0.6)';
-      ctx.lineWidth = w + 3;
-      ctx.beginPath(); ctx.moveTo(p[0], p[1] + 2); ctx.quadraticCurveTo(p[2], p[3] + 2, p[4], p[5] + 2); ctx.stroke();
+    [
+      [[188, 164, 248, 106, 302, 116], 5.6, '#6e6a68'],
+      [[194, 178, 256, 162, 314, 220], 4.4, '#5a5656'],
+      [[192, 212, 244, 226, 274, 270], 3.8, '#4a4648'],
+      [[190, 248, 234, 274, 262, 342], 3.4, '#3e3a3d']
+    ].forEach(([p, w, col]) => {
+      ctx.strokeStyle = 'rgba(5, 4, 7, 0.80)';
+      ctx.lineWidth = w + 3.2;
+      ctx.beginPath(); ctx.moveTo(p[0], p[1] + 2.5); ctx.quadraticCurveTo(p[2], p[3] + 2.5, p[4], p[5] + 2.5); ctx.stroke();
       ctx.strokeStyle = col;
       ctx.lineWidth = w;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[2], p[3], p[4], p[5]); ctx.stroke();
     });
     ctx.restore();
 
-    // 2. Curled Gargoyle Tail
+    // 2. Far Swept-Back Curved Ram Horn (behind skull)
     paintStoneForm(ctx, c => {
-      c.moveTo(222, 324);
-      c.bezierCurveTo(268, 312, 286, 280, 274, 250);
-      c.lineTo(290, 242); c.lineTo(266, 230); c.lineTo(256, 256);
-      c.bezierCurveTo(264, 278, 250, 298, 214, 308);
+      c.moveTo(154, 92);
+      c.bezierCurveTo(158, 52, 178, 24, 206, 18);
+      c.bezierCurveTo(188, 38, 178, 62, 172, 96);
       c.closePath();
-    }, 220, 230, 280, 326, [[0, '#968f8b'], [0.55, '#524e50'], [1, '#201d21']]);
+    }, 154, 18, 204, 96, [[0, '#5a5656'], [0.55, '#2c292d'], [1, '#121015']]);
 
-    // 3. Long Curved Ridged Ram Horns (Far Horn arching up & left)
+    // 3. Muscular Basalt Torso, Hunched Back & Chiseled Ribcage
     paintStoneForm(ctx, c => {
-      c.moveTo(154, 86);
-      c.bezierCurveTo(136, 36, 98, 8, 56, 18);
-      c.bezierCurveTo(84, 32, 108, 56, 126, 92);
+      c.moveTo(118, 372);
+      c.bezierCurveTo(116, 298, 118, 218, 134, 166);
+      c.bezierCurveTo(150, 140, 182, 138, 206, 158);
+      c.bezierCurveTo(222, 182, 224, 242, 226, 372);
       c.closePath();
-    }, 60, 14, 152, 92, [[0, '#968f8a'], [0.55, '#4e4a4c'], [1, '#201d21']]);
+    }, 214, 146, 116, 370, [
+      [0.0, '#625e5e'],
+      [0.30, '#3e3b3f'],
+      [0.68, '#211f24'],
+      [1.0, '#0e0c11']
+    ], 'rgba(155, 148, 142, 0.20)', { blur: 14, ox: -4, oy: 6 });
 
-    // 4. Lean Muscular Torso, Deltoids & Anatomical Ribcage
+    // Sculpted Pectoral & Clavicle Planes
     paintStoneForm(ctx, c => {
-      c.moveTo(106, 354);
-      c.bezierCurveTo(102, 288, 108, 210, 130, 162);
-      c.bezierCurveTo(148, 132, 180, 130, 206, 152);
-      c.bezierCurveTo(226, 174, 230, 230, 232, 354);
+      c.moveTo(126, 192);
+      c.bezierCurveTo(142, 170, 174, 168, 196, 188);
+      c.lineTo(188, 222);
+      c.bezierCurveTo(164, 220, 140, 218, 122, 212);
       c.closePath();
-    }, 218, 144, 106, 354, [
-      [0.0, '#c6bfb6'],
-      [0.32, '#888280'],
-      [0.68, '#4a4649'],
-      [1.0, '#1e1b1f']
-    ], 'rgba(225, 218, 208, 0.24)', { blur: 14, ox: -4, oy: 6 });
+    }, 124, 170, 196, 222, [[0, '#686464'], [0.52, '#3a373b'], [1, '#18161b']]);
 
-    // Chiseled Collarbone & Pectorals
-    paintStoneForm(ctx, c => {
-      c.moveTo(122, 192);
-      c.bezierCurveTo(138, 166, 170, 164, 196, 184);
-      c.lineTo(188, 218);
-      c.bezierCurveTo(164, 216, 138, 216, 118, 210);
-      c.closePath();
-    }, 122, 168, 196, 218, [[0, '#d0c9c0'], [0.55, '#767172'], [1, '#2e2b2e']]);
-
-    // Recessed Anatomical Ribcage Grooves
+    // Deeply Recessed Gargoyle Ribcage & Sternum Grooves
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(18, 15, 20, 0.68)';
-    ctx.lineWidth = 4.2;
-    ctx.beginPath(); ctx.moveTo(154, 214); ctx.lineTo(154, 324); ctx.stroke();
-    [234, 256, 278, 300].forEach((ry, idx) => {
-      const w = 34 - idx * 3;
-      ctx.lineWidth = 3.8;
-      ctx.strokeStyle = 'rgba(18, 15, 20, 0.66)';
-      ctx.beginPath(); ctx.moveTo(154 - w, ry + 6); ctx.quadraticCurveTo(154 - w * 0.4, ry - 4, 152, ry + 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(154 + w, ry + 6); ctx.quadraticCurveTo(154 + w * 0.4, ry - 4, 156, ry + 2); ctx.stroke();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = 'rgba(214, 206, 196, 0.34)';
-      ctx.beginPath(); ctx.moveTo(154 - w + 2, ry + 2); ctx.quadraticCurveTo(154 - w * 0.4, ry - 7, 152, ry - 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(154 + w - 2, ry + 2); ctx.quadraticCurveTo(154 + w * 0.4, ry - 7, 156, ry - 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(6, 5, 8, 0.78)';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath(); ctx.moveTo(154, 218); ctx.lineTo(154, 332); ctx.stroke();
+    [238, 260, 282, 304].forEach((ry, idx) => {
+      const w = 30 - idx * 3;
+      ctx.lineWidth = 3.4;
+      ctx.strokeStyle = 'rgba(7, 6, 10, 0.76)';
+      ctx.beginPath(); ctx.moveTo(154 - w, ry + 5); ctx.quadraticCurveTo(154 - w * 0.4, ry - 4, 152, ry + 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(154 + w, ry + 5); ctx.quadraticCurveTo(154 + w * 0.4, ry - 4, 156, ry + 2); ctx.stroke();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(145, 138, 132, 0.24)';
+      ctx.beginPath(); ctx.moveTo(154 - w + 2, ry + 1.5); ctx.quadraticCurveTo(154 - w * 0.4, ry - 6.5, 152, ry - 1.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(154 + w - 2, ry + 1.5); ctx.quadraticCurveTo(154 + w * 0.4, ry - 6.5, 156, ry - 1.5); ctx.stroke();
     });
     ctx.restore();
 
-    // 5. Sharp Swept-Back Bat Ear
+    // 4. Swept-Back Pointed Gargoyle Bat Ear
     paintStoneForm(ctx, c => {
-      c.moveTo(176, 108); c.lineTo(222, 74); c.lineTo(202, 122); c.closePath();
-    }, 178, 76, 220, 120, [[0, '#b5aea7'], [1, '#302c2f']]);
+      c.moveTo(170, 114); c.lineTo(214, 86); c.lineTo(192, 128); c.closePath();
+    }, 172, 88, 212, 126, [[0, '#5a5656'], [1, '#18161b']]);
 
-    // 6. Menacing Angular Gothic Gargoyle Head in 3/4 Left Profile
-    // (Sharp brow, sunken cheeks, aquiline nose, clenched fanged jaw, pointed chin beard)
+    // 5. Menacing Chiseled Gothic Gargoyle Head (3/4 Left Profile — Sculpted Shadow Planes, ZERO Googly Eyes!)
     paintStoneForm(ctx, c => {
-      c.moveTo(132, 78);
-      c.bezierCurveTo(150, 68, 174, 76, 184, 96);
-      c.bezierCurveTo(190, 114, 182, 134, 166, 146);
-      c.lineTo(148, 164); // pointed carved stone chin beard!
-      c.lineTo(136, 148);
-      c.lineTo(118, 142); // angular jaw line
-      c.lineTo(110, 128); // clenched fanged mouth corner
-      c.lineTo(116, 120);
-      c.lineTo(106, 114); // narrow aquiline demon nose tip
-      c.lineTo(118, 98);  // sharp cheek-brow step
-      c.bezierCurveTo(122, 86, 126, 80, 132, 78);
+      c.moveTo(134, 84);
+      c.bezierCurveTo(152, 74, 174, 82, 182, 100);
+      c.bezierCurveTo(186, 116, 178, 136, 164, 148);
+      c.lineTo(148, 162); // chiseled pointed chin / stone beard
+      c.lineTo(138, 148);
+      c.lineTo(122, 144); // clenched angular jaw
+      c.lineTo(116, 132); // snarling lip corner
+      c.lineTo(122, 124);
+      c.lineTo(113, 118); // narrow aquiline demon nose
+      c.lineTo(122, 104); // sharp recessed orbital step
+      c.bezierCurveTo(124, 92, 128, 86, 134, 84);
       c.closePath();
-    }, 110, 74, 184, 160, [
-      [0.0, '#d6cfc6'],
-      [0.36, '#908a88'],
-      [0.72, '#4d494c'],
-      [1.0, '#221f23']
-    ], 'rgba(235, 228, 218, 0.28)', { blur: 9, ox: -2, oy: 4 });
+    }, 116, 80, 182, 160, [
+      [0.0, '#726d6a'],
+      [0.36, '#484549'],
+      [0.72, '#262429'],
+      [1.0, '#110f14']
+    ], 'rgba(165, 158, 150, 0.22)', { blur: 9, ox: -2, oy: 4 });
 
-    // Angular deeply shadowed eye sockets & sharp frowning V-brow ridge (NO round sunglasses!)
+    // Sculpted angular brow overhang & narrow recessed shadow slit (replaces flat black dots!)
     ctx.save();
-    const sLeft = ctx.createRadialGradient(124, 104, 1, 124, 104, 13);
-    sLeft.addColorStop(0, 'rgba(8, 6, 10, 0.96)');
-    sLeft.addColorStop(0.65, 'rgba(18, 15, 20, 0.72)');
-    sLeft.addColorStop(1, 'rgba(18, 15, 20, 0)');
-    ctx.fillStyle = sLeft;
-    ctx.fillRect(108, 90, 32, 28);
-
-    const sRight = ctx.createRadialGradient(152, 106, 1, 152, 106, 12);
-    sRight.addColorStop(0, 'rgba(8, 6, 10, 0.92)');
-    sRight.addColorStop(1, 'rgba(18, 15, 20, 0)');
-    ctx.fillStyle = sRight;
-    ctx.fillRect(138, 92, 28, 26);
-
-    // Chiseled sharp brow ridge angled down sharply to nose bridge
+    // Recessed dark shadow triangle tucked directly under angular brow ridge
     ctx.beginPath();
-    ctx.moveTo(116, 94);
-    ctx.lineTo(136, 104);
-    ctx.lineTo(164, 92);
-    ctx.strokeStyle = '#e0d9ce';
-    ctx.lineWidth = 3.0;
+    ctx.moveTo(120, 102);
+    ctx.lineTo(138, 108);
+    ctx.lineTo(156, 102);
+    ctx.lineTo(146, 114);
+    ctx.lineTo(134, 114);
+    ctx.lineTo(122, 111);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(7, 6, 10, 0.86)';
+    ctx.fill();
+
+    // Sharp chiseled brow ridge catching overhead moonlight
+    ctx.beginPath();
+    ctx.moveTo(119, 101);
+    ctx.lineTo(138, 107);
+    ctx.lineTo(160, 99);
+    ctx.strokeStyle = '#847e79';
+    ctx.lineWidth = 2.6;
     ctx.lineJoin = 'miter';
     ctx.stroke();
 
-    // Sunken angular cheek shadow & fanged snarl jaw line
-    ctx.strokeStyle = 'rgba(18, 14, 20, 0.85)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(112, 129);
-    ctx.lineTo(128, 132);
-    ctx.lineTo(146, 128);
-    ctx.stroke();
-    // Subtle carved stone fangs
-    ctx.fillStyle = '#d6cfc4';
-    ctx.beginPath(); ctx.moveTo(118, 130); ctx.lineTo(120, 137); ctx.lineTo(123, 130); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(132, 130); ctx.lineTo(134, 136); ctx.lineTo(137, 129); ctx.fill();
-    // Carved beard ridges
-    ctx.strokeStyle = 'rgba(30, 26, 30, 0.6)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(140, 142); ctx.lineTo(146, 160); ctx.moveTo(148, 140); ctx.lineTo(150, 158); ctx.stroke();
+    // Gaunt hollowed cheekbone crease
+    ctx.strokeStyle = 'rgba(8, 7, 11, 0.72)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(152, 118); ctx.quadraticCurveTo(142, 126, 134, 132); ctx.stroke();
+
+    // Snarling clenched mouth crevice & subtle carved stone fangs
+    ctx.strokeStyle = 'rgba(7, 6, 10, 0.88)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(118, 132); ctx.lineTo(132, 134); ctx.lineTo(146, 130); ctx.stroke();
+    ctx.fillStyle = '#7c7671';
+    ctx.beginPath(); ctx.moveTo(123, 132.5); ctx.lineTo(125, 138); ctx.lineTo(127.5, 133); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(134, 132.5); ctx.lineTo(136, 137.5); ctx.lineTo(138.5, 132); ctx.fill();
+
+    // Chiseled stone chin-beard grooves
+    ctx.strokeStyle = 'rgba(10, 9, 14, 0.65)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(142, 144); ctx.lineTo(147, 159); ctx.moveTo(150, 142); ctx.lineTo(150, 157); ctx.stroke();
     ctx.restore();
 
-    // 7. Near Long Sweeping Ridged Ram Horn (Forefront relief arcing outward & up!)
+    // 6. Near Sweeping Ridged Ram Horn (sweeping dramatically back & up like D2R!)
     paintStoneForm(ctx, c => {
-      c.moveTo(156, 86);
-      c.bezierCurveTo(168, 34, 212, 4, 264, 14);
-      c.bezierCurveTo(234, 34, 224, 62, 204, 88);
-      c.bezierCurveTo(188, 104, 168, 102, 156, 86);
+      c.moveTo(158, 92);
+      c.bezierCurveTo(176, 52, 212, 26, 256, 30);
+      c.bezierCurveTo(230, 48, 216, 70, 198, 96);
+      c.bezierCurveTo(184, 108, 168, 106, 158, 92);
       c.closePath();
-    }, 158, 10, 256, 98, [
-      [0.0, '#e0d9ce'],
-      [0.42, '#99928d'],
-      [0.82, '#4c484a'],
-      [1.0, '#221f22']
-    ], 'rgba(246, 240, 228, 0.34)', { blur: 8, ox: -2, oy: 4 });
+    }, 160, 28, 250, 104, [
+      [0.0, '#78726e'],
+      [0.42, '#4a4649'],
+      [0.80, '#252328'],
+      [1.0, '#110f14']
+    ], 'rgba(170, 164, 156, 0.24)', { blur: 8, ox: -2, oy: 4 });
 
-    // Growth ridges along curved ram horn
+    // Chiseled horn rings
     ctx.save();
-    ctx.strokeStyle = 'rgba(26, 22, 26, 0.65)';
-    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = 'rgba(8, 7, 11, 0.72)';
+    ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
-    [[172, 68, 200, 76], [182, 50, 212, 58], [198, 32, 228, 40], [218, 18, 242, 26]].forEach(([x1, y1, x2, y2]) => {
+    [[172, 76, 196, 84], [184, 60, 210, 68], [200, 44, 224, 52], [218, 34, 238, 40]].forEach(([x1, y1, x2, y2]) => {
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     });
     ctx.restore();
 
-    // 8. Chiseled Spined Shoulder Mantle
+    // 7. Muscular Deltoid & Spined Shoulder Crest
     paintStoneForm(ctx, c => {
-      c.moveTo(176, 150); c.lineTo(206, 128); c.lineTo(214, 156); c.lineTo(236, 154); c.lineTo(218, 186); c.lineTo(192, 190); c.closePath();
-    }, 178, 130, 232, 188, [[0, '#c8c0b6'], [0.6, '#625d5e'], [1, '#242024']]);
+      c.moveTo(168, 154); c.lineTo(202, 138); c.lineTo(212, 166); c.lineTo(222, 190); c.lineTo(186, 196); c.closePath();
+    }, 170, 140, 220, 194, [[0, '#625e5e'], [0.55, '#343136'], [1, '#141217']]);
 
-    // 9. Ref #3 Exact Claw Grip: Upper claw hooks 12:30-1:30 top-right rim (ZERO center crossing!)
+    // 8. Upper Clawed Arm Gripping Top-Right Sapphire Orb Rim (12:20–1:30)
     paintStoneForm(ctx, c => {
-      c.moveTo(154, 150);
-      c.bezierCurveTo(124, 130, 90, 114, 58, 108);
-      c.bezierCurveTo(42, 106, 28, 108, 22, 114);
-      c.bezierCurveTo(26, 122, 38, 124, 52, 124);
-      c.bezierCurveTo(80, 128, 110, 146, 132, 166);
+      c.moveTo(156, 158);
+      c.bezierCurveTo(126, 142, 92, 122, 56, 114);
+      c.bezierCurveTo(38, 110, 24, 110, 16, 115);
+      c.bezierCurveTo(18, 122, 30, 124, 46, 126);
+      c.bezierCurveTo(78, 132, 110, 152, 136, 178);
       c.closePath();
-    }, 24, 106, 152, 164, [
-      [0.0, '#d8d1c7'],
-      [0.42, '#96908c'],
-      [0.82, '#504c4e'],
-      [1.0, '#262326']
-    ], 'rgba(238, 230, 220, 0.30)', { blur: 8, ox: -2, oy: 4 });
+    }, 18, 112, 156, 174, [
+      [0.0, '#6c6866'],
+      [0.42, '#454246'],
+      [0.80, '#242227'],
+      [1.0, '#110f14']
+    ], 'rgba(165, 158, 150, 0.22)', { blur: 8, ox: -2, oy: 4 });
 
-    // Lower clawed hand grips 4:30-5:30 lower-right bezel (keeps center orb 100% open!)
+    // Antique Tarnished Bronze Bicep Armlet (matching D2R's Demon!)
     paintStoneForm(ctx, c => {
-      c.moveTo(160, 294);
-      c.bezierCurveTo(128, 310, 94, 330, 62, 344);
-      c.bezierCurveTo(50, 348, 44, 354, 48, 360);
-      c.bezierCurveTo(58, 364, 74, 356, 92, 346);
-      c.bezierCurveTo(120, 332, 144, 318, 166, 308);
+      c.moveTo(134, 148);
+      c.lineTo(122, 142);
+      c.lineTo(112, 162);
+      c.lineTo(124, 168);
       c.closePath();
-    }, 46, 296, 164, 360, [[0, '#c0b9b0'], [0.55, '#6e696a'], [1, '#262326']]);
+    }, 112, 142, 134, 168, [[0, '#9c7c46'], [0.48, '#5a4220'], [1, '#24180c']]);
 
-    // Sharp Carved Stone Claws hooking top-right & bottom-right bezel edges
+    // Sharp Carved Stone Talons Hooking Top-Right Rim
     ctx.save();
-    ctx.strokeStyle = '#dcd5ca';
     ctx.lineCap = 'round';
-    ctx.lineWidth = 4.2;
-    [[36, 110, 14, 118], [40, 115, 18, 126], [62, 344, 38, 350], [68, 348, 46, 358]].forEach(([x1, y1, x2, y2]) => {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo((x1 + x2) / 2 - 2, (y1 + y2) / 2 - 2, x2, y2);
-      ctx.stroke();
+    [[34, 112, 12, 117, 3.6], [38, 116, 16, 124, 3.1], [44, 121, 24, 129, 2.7]].forEach(([x1, y1, x2, y2, lw]) => {
+      ctx.strokeStyle = 'rgba(5, 4, 8, 0.78)';
+      ctx.lineWidth = lw + 2;
+      ctx.beginPath(); ctx.moveTo(x1, y1 + 1.5); ctx.quadraticCurveTo((x1 + x2) / 2 - 2, (y1 + y2) / 2 - 1, x2, y2 + 1.5); ctx.stroke();
+      ctx.strokeStyle = '#78726d';
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 - 2, (y1 + y2) / 2 - 2, x2, y2); ctx.stroke();
     });
     ctx.restore();
 
-    // 10. Chiseled Cathedral Limestone Plinth Base
+    // 9. Lower Clawed Arm Gripping Bottom-Right Sapphire Orb Rim (4:45–5:45)
     paintStoneForm(ctx, c => {
-      c.moveTo(60, 354); c.lineTo(276, 354); c.lineTo(294, 376); c.lineTo(42, 376); c.closePath();
-    }, 60, 354, 60, 376, [[0, '#9c958d'], [0.45, '#5e595a'], [1, '#242124']], 'rgba(220,212,202,0.20)', { blur: 10, oy: 4 });
+      c.moveTo(164, 276);
+      c.bezierCurveTo(136, 306, 100, 336, 64, 354);
+      c.bezierCurveTo(48, 360, 38, 366, 40, 372);
+      c.bezierCurveTo(50, 376, 70, 368, 92, 356);
+      c.bezierCurveTo(124, 338, 150, 316, 174, 294);
+      c.closePath();
+    }, 40, 278, 172, 374, [[0, '#5a5658'], [0.52, '#322f34'], [1, '#131116']], 'rgba(145, 138, 132, 0.18)', { blur: 8, ox: -2, oy: 4 });
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    [[60, 358, 36, 366, 3.3], [68, 362, 44, 372, 2.9]].forEach(([x1, y1, x2, y2, lw]) => {
+      ctx.strokeStyle = '#6c6765';
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 - 2, (y1 + y2) / 2 - 1, x2, y2); ctx.stroke();
+    });
+    ctx.restore();
+
+    // 10. Heavy Chiseled Basalt Plinth Base
+    paintStoneForm(ctx, c => {
+      c.moveTo(56, 368); c.lineTo(274, 368); c.lineTo(290, 386); c.lineTo(40, 386); c.closePath();
+    }, 56, 368, 56, 386, [[0, '#4c484a'], [0.45, '#272429'], [1, '#0f0d12']], 'rgba(140,134,128,0.16)', { blur: 10, oy: 4 });
 
     paintStoneForm(ctx, c => {
-      c.moveTo(36, 376); c.lineTo(298, 376); c.lineTo(308, 400); c.lineTo(28, 400); c.closePath();
-    }, 36, 376, 36, 400, [[0, '#544f50'], [0.55, '#2f2b2f'], [1, '#141216']], 'rgba(170,164,158,0.14)');
+      c.moveTo(34, 386); c.lineTo(296, 386); c.lineTo(304, 404); c.lineTo(26, 404); c.closePath();
+    }, 34, 386, 34, 404, [[0, '#2a272c'], [0.55, '#171519'], [1, '#09080c']], 'rgba(105,100,96,0.12)');
 
-    // 11. Limestone pitting grain & cool sapphire bounce light glaze
-    applyLimestoneFinish(ctx, W, H, 4242, 'rgba(64, 128, 255, 0.24)', 18, 240, 160);
+    // 11. Weathered Basalt Grain & Cool Sapphire Orb Rim-Bounce Glaze
+    applyBasaltFinish(ctx, W, H, 4242, 'rgba(48, 118, 255, 0.38)', 'rgba(26, 68, 195, 0.14)', 6, 246, 178, -1);
   }
 
   // --------------------------------------------------------------------------
@@ -1158,6 +1173,138 @@
   }
 
   // --------------------------------------------------------------------------
+  // Modern Controls & Settings Helpers (Synced with SOA.State.settings)
+  // --------------------------------------------------------------------------
+  const SETTINGS_STORAGE_KEY = 'soa_settings_v1';
+
+  function getSettings() {
+    if (!SOA.State.settings) {
+      SOA.State.settings = {
+        controlMode: 'hybrid',
+        autoPickupGold: true,
+        smartCast: true,
+        foliageDensity: 'high',
+        showControlHints: true,
+        masterVolume: 0.78,
+        musicVolume: 0.55
+      };
+    }
+    return SOA.State.settings;
+  }
+
+  function loadPersistedSettings() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        Object.assign(getSettings(), parsed);
+      }
+    } catch (_) {}
+  }
+
+  function persistSettings() {
+    const st = getSettings();
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(st));
+      }
+    } catch (_) {}
+    if (SOA.Game && typeof SOA.Game.saveSettings === 'function') {
+      try { SOA.Game.saveSettings(st); } catch (_) {}
+    }
+  }
+
+  function getControlMode() {
+    const st = getSettings();
+    const m = st.controlMode || 'hybrid';
+    return (m === 'wasd' || m === 'classic') ? m : 'hybrid';
+  }
+
+  function getSkillKeyLabel(idx, fallbackSkill) {
+    if (SOA.Game && typeof SOA.Game.getSkillKeyLabel === 'function') {
+      try {
+        const lbl = SOA.Game.getSkillKeyLabel(idx);
+        if (lbl) return lbl;
+      } catch (_) {}
+    }
+    const mode = getControlMode();
+    const classicKeys = ['LMB', 'RMB', 'Q', 'W', 'E', 'R'];
+    const modernKeys = ['LMB', 'RMB', 'Q', 'E', 'R', 'C'];
+    const table = mode === 'classic' ? classicKeys : modernKeys;
+    return table[idx] || (fallbackSkill && fallbackSkill.key) || '';
+  }
+
+  function applyAudioVolumes() {
+    const st = getSettings();
+    if (!SOA.Audio) return;
+    if (typeof SOA.Audio.setMasterVolume === 'function') {
+      try { SOA.Audio.setMasterVolume(st.masterVolume); } catch (_) {}
+    }
+    if (typeof SOA.Audio.setMusicVolume === 'function') {
+      try { SOA.Audio.setMusicVolume(st.musicVolume); } catch (_) {}
+    }
+    if (st.masterVolume <= 0.005 && typeof SOA.Audio.setMuted === 'function') {
+      SOA.Audio.setMuted(true);
+    } else if (st.masterVolume > 0.005 && SOA.Audio.isMuted && SOA.Audio.isMuted()) {
+      SOA.Audio.setMuted(false);
+    }
+  }
+
+  function clearSlotHighlight() {
+    if (!els.modalWindow) return;
+    els.modalWindow.querySelectorAll('.equip-slot.slot-target-highlight').forEach(el => {
+      el.classList.remove('slot-target-highlight');
+    });
+  }
+
+  function highlightEquipSlot(slotName) {
+    clearSlotHighlight();
+    if (!slotName || !els.modalWindow) return;
+    const slotEl = els.modalWindow.querySelector(`.equip-slot[data-slot="${slotName}"]`);
+    if (slotEl) slotEl.classList.add('slot-target-highlight');
+  }
+
+  function updateControlHintStrip() {
+    if (!els.controlHintStrip || !els.controlHintText) return;
+    const st = getSettings();
+    const visible = SOA.State.mode === 'playing' && !SOA.State.activeModal && st.showControlHints !== false;
+    els.controlHintStrip.classList.toggle('hidden', !visible);
+    if (!visible) return;
+    const mode = getControlMode();
+    if (mode === 'classic') {
+      els.controlHintText.innerHTML =
+        `<span class="ch-k">Click</span> Move/Atk <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Shift+LMB</span> Stand <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Q/W/E/R</span> Skills <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Space</span> Dodge <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">F</span> Loot <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Scroll</span> Zoom <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">I</span> Gear <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">?</span> Controls`;
+    } else if (mode === 'wasd') {
+      els.controlHintText.innerHTML =
+        `<span class="ch-k">WASD</span> Move <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">LMB</span> Aim Attack <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">RMB/Q/E/R/C</span> Skills <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Space</span> Dodge <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">F</span> Interact/Loot <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Scroll</span> Zoom <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">I</span> Gear <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">?</span> Controls`;
+    } else {
+      els.controlHintText.innerHTML =
+        `<span class="ch-k">WASD / Click</span> Move <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Q/E/R/C</span> Skills <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Space</span> Dodge <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">F</span> Loot/Interact <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">Scroll</span> Zoom <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">I</span> Inventory <span class="ch-sep">•</span> ` +
+        `<span class="ch-k">?</span> Controls`;
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // Build Persistent HUD & Root DOM Structure
   // --------------------------------------------------------------------------
   function buildDOM() {
@@ -1207,6 +1354,10 @@
             <div class="target-bar-fill" id="target-bar-fill"></div>
             <div class="target-bar-text" id="target-bar-text">0 / 0</div>
           </div>
+          <div class="target-poise-frame hidden" id="target-poise-frame">
+            <div class="target-poise-fill" id="target-poise-fill"></div>
+            <span class="target-poise-label" id="target-poise-label">POISE</span>
+          </div>
           <div class="target-affixes" id="target-affixes"></div>
         </div>
 
@@ -1228,8 +1379,13 @@
 
         <!-- Bottom Iconic Ornate Orb Action Bar -->
         <div id="hud-bottom">
+          <!-- Subtle Dismissible Control Hint Strip -->
+          <div id="control-hint-strip" class="control-hint-strip hidden">
+            <span id="control-hint-text"></span>
+            <button class="control-hint-dismiss" id="btn-dismiss-hints" title="Hide control hints (re-enable in Controls & Settings)">×</button>
+          </div>
           <div class="hud-bar-assembly">
-            <!-- Left Health Orb + 2x Retina Sculpted Limestone Winged Angel -->
+            <!-- Left Health Orb + 2x Retina Sculpted Basalt Winged Angel -->
             <div class="orb-unit left" id="hp-orb-unit" title="Life">
               <canvas class="orb-statue-canvas angel" id="angel-statue-canvas" width="352" height="408"></canvas>
               <div class="orb-ring">
@@ -1241,7 +1397,7 @@
               </div>
             </div>
 
-            <!-- Center Chiseled Gothic Stone Deck -->
+            <!-- Center Chiseled Gothic Stone & Riveted Bronze Deck -->
             <div class="hud-center">
               <span class="hud-rivet tl"></span>
               <span class="hud-rivet tr"></span>
@@ -1264,7 +1420,7 @@
                   <button class="qmenu-btn" data-modal="quests" title="Quests (J)">J<span class="qmenu-badge hidden" id="badge-quests">!</span></button>
                   <button class="qmenu-btn" data-modal="waypoints" title="Waypoints & Map (M)">M</button>
                   <button class="qmenu-btn" id="btn-hud-portal" title="Open Town Portal (T)">T</button>
-                  <button class="qmenu-btn" data-modal="controls" title="Controls Guide (?)">?</button>
+                  <button class="qmenu-btn" data-modal="controls" title="Controls & Settings (? / Esc)">⚙</button>
                   <button class="qmenu-btn" id="btn-hud-mute" title="Toggle Audio Mute">🔊</button>
                 </div>
               </div>
@@ -1276,7 +1432,7 @@
               </div>
             </div>
 
-            <!-- Right Mana Orb + 2x Retina Sculpted Limestone Horned Gargoyle -->
+            <!-- Right Mana Orb + 2x Retina Sculpted Basalt Horned Gargoyle -->
             <div class="orb-unit right" id="mp-orb-unit" title="Mana">
               <canvas class="orb-statue-canvas demon" id="demon-statue-canvas" width="352" height="408"></canvas>
               <div class="orb-ring">
@@ -1314,6 +1470,9 @@
     els.hudRoot = document.getElementById('hud-root');
 
     els.targetWrap = document.getElementById('target-bar-wrap');
+    els.targetPoiseFrame = document.getElementById('target-poise-frame');
+    els.targetPoiseFill = document.getElementById('target-poise-fill');
+    els.targetPoiseLabel = document.getElementById('target-poise-label');
     els.targetName = document.getElementById('target-name');
     els.targetLvl = document.getElementById('target-lvl');
     els.targetSub = document.getElementById('target-subtitle');
@@ -1326,6 +1485,10 @@
     els.minimapAreaSub = document.getElementById('minimap-area-sub');
     els.minimapFrame = document.getElementById('minimap-frame');
     els.buffsRow = document.getElementById('buffs-row');
+
+    els.controlHintStrip = document.getElementById('control-hint-strip');
+    els.controlHintText = document.getElementById('control-hint-text');
+    els.btnDismissHints = document.getElementById('btn-dismiss-hints');
 
     els.levelBadge = document.getElementById('hud-level-badge');
     els.xpFill = document.getElementById('xp-bar-fill');
@@ -1391,8 +1554,8 @@
       const cls = SOA.CLASSES[id];
       if (!cls) return '';
       const bs = cls.baseStats;
-      const skillsHtml = cls.skills.map(sk =>
-        `<div class="class-skill-mini" title="${escapeHtml(sk.name + ' (' + sk.key + ')')}">
+      const skillsHtml = cls.skills.map((sk, idx) =>
+        `<div class="class-skill-mini" title="${escapeHtml(sk.name + ' (' + getSkillKeyLabel(idx, sk) + ')')}">
           <img src="${getSkillIconSrc(sk.id)}" alt="${escapeHtml(sk.name)}" />
         </div>`
       ).join('');
@@ -1478,17 +1641,17 @@
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('mousedown', (e) => {
-        if (e.target.closest('button, .class-card, .skill-slot, .belt-slot, .minimap-frame, .modal-window, .status-card')) {
+        if (e.target.closest('button, input, .class-card, .skill-slot, .belt-slot, .minimap-frame, .modal-window, .status-card, .control-hint-strip')) {
           e.stopPropagation();
         }
       });
       el.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button, .class-card, .skill-slot, .belt-slot, .minimap-frame, .modal-window, .status-card')) {
+        if (e.target.closest('button, input, .class-card, .skill-slot, .belt-slot, .minimap-frame, .modal-window, .status-card, .control-hint-strip')) {
           e.stopPropagation();
         }
       });
       el.addEventListener('click', (e) => {
-        if (e.target.closest('button, .class-card, .skill-slot, .belt-slot, .minimap-frame, .modal-window, .status-card')) {
+        if (e.target.closest('button, input, .class-card, .skill-slot, .belt-slot, .minimap-frame, .modal-window, .status-card, .control-hint-strip')) {
           e.stopPropagation();
         }
       });
@@ -1500,7 +1663,7 @@
       });
     });
 
-    // Title screen interactions
+    // Title screen interactions (clicking any class card smoothly steps that hero forward around the campfire)
     if (els.classCards) {
       els.classCards.addEventListener('click', (e) => {
         const card = e.target.closest('.class-card');
@@ -1511,6 +1674,7 @@
           playClick();
           SOA.State.previewClass = cid;
           callGame('selectPreviewClass', cid);
+          if (SOA.Events && SOA.Events.emit) SOA.Events.emit('preview_class_change', cid);
           renderClassCards();
         }
       });
@@ -1578,6 +1742,16 @@
       });
     }
 
+    if (els.btnDismissHints) {
+      els.btnDismissHints.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        getSettings().showControlHints = false;
+        persistSettings();
+        updateControlHintStrip();
+      });
+    }
+
     // Clicking dark modal backdrop outside window closes modal
     if (els.modalBackdrop) {
       els.modalBackdrop.addEventListener('click', (e) => {
@@ -1589,12 +1763,16 @@
       });
     }
 
-    // Delegate modal actions & hovers
+    // Delegate modal actions, right-clicks, sliders & hovers
     if (els.modalWindow) {
       els.modalWindow.addEventListener('click', handleModalClick);
       els.modalWindow.addEventListener('contextmenu', handleModalRightClick);
+      els.modalWindow.addEventListener('input', handleModalInput);
       els.modalWindow.addEventListener('mousemove', handleModalHover);
-      els.modalWindow.addEventListener('mouseleave', () => hideTooltip());
+      els.modalWindow.addEventListener('mouseleave', () => {
+        clearSlotHighlight();
+        hideTooltip();
+      });
     }
 
     // Skill bar & Belt bar interactions
@@ -1672,8 +1850,16 @@
       });
     }
 
-    // Keyboard shortcuts (Esc to close modals)
+    // Keyboard shortcuts (? / F1 toggles Controls & Settings; Esc closes modals)
     window.addEventListener('keydown', (e) => {
+      if (SOA.State.mode !== 'playing') return;
+      if (e.key === '?' || e.code === 'F1') {
+        e.preventDefault();
+        playClick();
+        if (SOA.State.activeModal === 'controls') closeModal();
+        else openModal('controls');
+        return;
+      }
       if (e.key === 'Escape' && SOA.State.activeModal) {
         playClick();
         closeModal();
@@ -1697,10 +1883,25 @@
         if (fMeta) showToast(fMeta.name, (bMeta && bMeta.subtitle) || '', getBiomeColor(d.biomeId));
         refreshModal();
       });
-      SOA.Events.on('ui_refresh', () => refreshModal());
+      SOA.Events.on('ui_refresh', () => {
+        refreshModal();
+        updateControlHintStrip();
+      });
+      SOA.Events.on('settings_changed', () => {
+        rebuildSkillBar();
+        updateControlHintStrip();
+        refreshModal();
+      });
       SOA.Events.on('modal_change', (m) => {
         if (m) openModal(m);
         else closeModal();
+      });
+      SOA.Events.on('pause_change', (paused) => {
+        if (paused && SOA.State.mode === 'playing' && !SOA.State.activeModal) {
+          openModal('controls');
+        } else if (!paused && SOA.State.activeModal === 'controls') {
+          closeModal();
+        }
       });
       SOA.Events.on('game_started', () => showScreen('playing'));
       SOA.Events.on('player_dead', () => showScreen('dead'));
@@ -1723,6 +1924,16 @@
         const name = (d && d.name) || 'Dread Boss';
         showToast(name, d && d.subtitle ? d.subtitle : 'A champion rises from the ash', '#ff5436');
       });
+      SOA.Events.on('boss_phase', (d) => {
+        if (!d) return;
+        const pTitle = d.title || `Phase ${d.phase || 2}`;
+        const sub = d.subtitle ? `${d.name || 'Boss'} — ${d.subtitle}` : (d.name || 'Boss');
+        if (typeof showAreaBanner === 'function') showAreaBanner(pTitle, sub);
+        showToast(pTitle, sub, d.color || '#ffb84d');
+      });
+      SOA.Events.on('boss_stagger', (d) => {
+        showToast('POISE BROKEN!', `${(d && d.name) || 'Boss'} staggered — 1.6× Critical Riposte Damage!`, '#ffe066');
+      });
       SOA.Events.on('inventoryChanged', () => refreshModal());
     }
   }
@@ -1731,7 +1942,7 @@
     if (!target || typeof target.closest !== 'function') return false;
     if (SOA.State.mode === 'title' || SOA.State.mode === 'dead' || SOA.State.mode === 'victory') return true;
     if (SOA.State.activeModal) return true;
-    return !!target.closest('.hud-bar-assembly, #minimap-wrap, .modal-window, #status-overlay, #title-screen');
+    return !!target.closest('.hud-bar-assembly, .control-hint-strip, #minimap-wrap, .modal-window, #status-overlay, #title-screen');
   }
 
   function hitTestLootLabel(mx, my) {
@@ -1772,6 +1983,9 @@
     if (m === 'playing') {
       rebuildSkillBar();
       updateHUD();
+      updateControlHintStrip();
+    } else {
+      updateControlHintStrip();
     }
   }
 
@@ -1871,15 +2085,19 @@
     if (toastContainer) toastContainer.classList.add('dimmed-by-modal');
     renderModal(name);
     syncQuickMenuActive();
+    updateControlHintStrip();
   }
 
   function closeModal() {
     SOA.State.activeModal = null;
+    if (SOA.State.paused) SOA.State.paused = false;
     lastModalRendered = null;
     if (els.modalBackdrop) els.modalBackdrop.classList.add('hidden');
     if (toastContainer) toastContainer.classList.remove('dimmed-by-modal');
+    clearSlotHighlight();
     hideTooltip();
     syncQuickMenuActive();
+    updateControlHintStrip();
   }
 
   function refreshModal() {
@@ -1904,8 +2122,8 @@
     if (!p && name !== 'controls' && name !== 'waypoints') return;
 
     els.modalWindow.classList.remove('modal-wide', 'modal-narrow');
-    if (name === 'inventory' || name === 'skills' || name === 'stash') els.modalWindow.classList.add('modal-wide');
-    else if (name === 'waypoints' || name === 'controls' || name === 'quests') els.modalWindow.classList.add('modal-narrow');
+    if (name === 'inventory' || name === 'skills' || name === 'stash' || name === 'controls') els.modalWindow.classList.add('modal-wide');
+    else if (name === 'waypoints' || name === 'quests') els.modalWindow.classList.add('modal-narrow');
 
     if (name === 'inventory') els.modalWindow.innerHTML = buildInventoryHTML(p);
     else if (name === 'skills') els.modalWindow.innerHTML = buildSkillsHTML(p);
@@ -1941,12 +2159,12 @@
   }
 
   function buildBackpackGridHTML(inv, actionType, emptyCount) {
-    const total = Math.max(24, emptyCount || 24);
+    const total = Math.max(28, emptyCount || 28);
     let cells = '';
     for (let i = 0; i < total; i++) {
       const it = inv[i] || null;
       const rCls = it ? `rarity-${it.rarity || 'common'}` : '';
-      cells += `<div class="item-slot ${rCls}" data-action="${it ? actionType : ''}" data-inv-idx="${i}" data-item-source="inventory">${it ? renderItemSlotInner(it) : ''}</div>`;
+      cells += `<div class="item-slot ${rCls}" data-action="${it ? actionType : ''}" data-inv-idx="${i}" data-item-id="${it && it.id ? escapeHtml(it.id) : ''}" data-item-source="inventory">${it ? renderItemSlotInner(it) : ''}</div>`;
     }
     return `<div class="inv-grid">${cells}</div>`;
   }
@@ -1967,14 +2185,14 @@
         </div>`;
     }).join('');
 
-    const commonCount = inv.filter(x => x && x.rarity === 'common' && x.slot !== 'consumable').length;
+    const salvageCount = inv.filter(x => x && (x.rarity === 'common' || x.rarity === 'magic') && x.slot !== 'consumable').length;
 
     return `
       ${modalHeader('Inventory & Gear', `${cls.name} • Level ${p.level || 1}`)}
       <div class="modal-body">
         <div class="modal-cols-2">
           <div>
-            <div class="section-heading"><span>Equipment</span><span style="font-size:10px;color:#9c907b">Click to Unequip</span></div>
+            <div class="section-heading"><span>Equipment</span><span style="font-size:10px;color:#9c907b">Click / Right-Click to Unequip</span></div>
             <div class="paperdoll-stage">
               ${PAPERDOLL_EMBLEMS[p.classId] || PAPERDOLL_EMBLEMS.warrior}
               ${slotsHtml}
@@ -1989,15 +2207,15 @@
             </div>
           </div>
           <div>
-            <div class="section-heading"><span>Backpack (${inv.length}/24)</span><span style="font-size:10px;color:#9c907b">Click to Equip / Use</span></div>
-            ${buildBackpackGridHTML(inv, 'equip-inv', 24)}
+            <div class="section-heading"><span>Backpack (${inv.length}/28)</span><span style="font-size:10px;color:#9c907b">Click / Right-Click Equip • Shift+Click Drop</span></div>
+            ${buildBackpackGridHTML(inv, 'equip-inv', 28)}
             <div class="inv-footer">
               <div style="display:flex;gap:12px;font-family:var(--font-num);font-size:13px">
                 <span class="currency-gold">◆ ${formatNum(getPlayerGold(p))} Gold</span>
                 <span class="currency-shards">✧ ${formatNum(getPlayerShards(p))} Shards</span>
               </div>
-              <button class="gothic-btn gothic-btn-sm" data-action="salvage-commons" ${commonCount === 0 ? 'disabled' : ''}>
-                Salvage Commons (${commonCount})
+              <button class="gothic-btn gothic-btn-sm" data-action="salvage-commons" ${salvageCount === 0 ? 'disabled' : ''}>
+                Salvage Common/Magic (${salvageCount})
               </button>
             </div>
           </div>
@@ -2029,13 +2247,14 @@
         </div>
       </div>`).join('');
 
-    const skillsHtml = cls.skills.map(sk => {
+    const skillsHtml = cls.skills.map((sk, idx) => {
       const rank = getSkillRank(p, sk.id);
       const scalePct = Math.round((rank - 1) * 18);
       const canUp = sp > 0 && rank < 5;
+      const keyLbl = getSkillKeyLabel(idx, sk);
       return `
         <div class="skill-upgrade-card">
-          <div class="skill-upgrade-icon"><img src="${getSkillIconSrc(sk.id)}" alt="${escapeHtml(sk.name)}" /><span class="skill-key">${escapeHtml(sk.key)}</span></div>
+          <div class="skill-upgrade-icon"><img src="${getSkillIconSrc(sk.id)}" alt="${escapeHtml(sk.name)}" /><span class="skill-key">${escapeHtml(keyLbl)}</span></div>
           <div class="skill-upgrade-body">
             <div class="skill-upgrade-title">
               <strong>${escapeHtml(sk.name)}</strong>
@@ -2124,8 +2343,8 @@
           }).join('')}</div>`;
     } else if (tab === 'sell') {
       bodyHtml = `
-        <div class="section-heading"><span>Click Backpack Items to Sell</span><span style="color:#9c907b">Instant 45% value</span></div>
-        ${buildBackpackGridHTML(inv, 'sell-inv', 24)}`;
+        <div class="section-heading"><span>Click or Right-Click Backpack Items to Sell</span><span style="color:#9c907b">Instant 45% value</span></div>
+        ${buildBackpackGridHTML(inv, 'sell-inv', 28)}`;
     } else if (tab === 'temper') {
       const targetSlot = eq[selectedTemperSlot] ? selectedTemperSlot : (SOA.SLOTS.find(s => eq[s]) || 'weapon');
       selectedTemperSlot = targetSlot;
@@ -2249,8 +2468,8 @@
       }).join('')}</div>`;
     } else if (tab === 'sell') {
       bodyHtml = `
-        <div class="section-heading"><span>Click Backpack Items to Sell</span></div>
-        ${buildBackpackGridHTML(inv, 'sell-inv', 24)}`;
+        <div class="section-heading"><span>Click or Right-Click Backpack Items to Sell</span><span style="color:#9c907b">Instant 45% value</span></div>
+        ${buildBackpackGridHTML(inv, 'sell-inv', 28)}`;
     } else if (tab === 'gamble') {
       const mysterySlots = [
         { slot: 'weapon', label: 'Mystery Weapon', icon: '⚔' },
@@ -2321,22 +2540,22 @@
     const stash = Array.isArray(SOA.State.stash) ? SOA.State.stash : [];
     const inv = getInventory(p);
     let stashCells = '';
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const it = stash[i] || null;
       const rCls = it ? `rarity-${it.rarity || 'common'}` : '';
-      stashCells += `<div class="item-slot ${rCls}" data-action="${it ? 'take-stash' : ''}" data-stash-idx="${i}" data-item-source="stash">${it ? renderItemSlotInner(it) : ''}</div>`;
+      stashCells += `<div class="item-slot ${rCls}" data-action="${it ? 'take-stash' : ''}" data-stash-idx="${i}" data-item-id="${it && it.id ? escapeHtml(it.id) : ''}" data-item-source="stash">${it ? renderItemSlotInner(it) : ''}</div>`;
     }
     return `
       ${modalHeader('Personal Stash', 'Store treasured relics safely across delves')}
       <div class="modal-body">
         <div class="modal-cols-equal">
           <div>
-            <div class="section-heading"><span>Stash Vault (${stash.length}/24)</span><span style="font-size:10px;color:#9c907b">Click to Withdraw</span></div>
+            <div class="section-heading"><span>Stash Vault (${stash.length}/28)</span><span style="font-size:10px;color:#9c907b">Click / Right-Click Withdraw</span></div>
             <div class="inv-grid">${stashCells}</div>
           </div>
           <div>
-            <div class="section-heading"><span>Backpack (${inv.length}/24)</span><span style="font-size:10px;color:#9c907b">Click to Deposit</span></div>
-            ${buildBackpackGridHTML(inv, 'move-stash', 24)}
+            <div class="section-heading"><span>Backpack (${inv.length}/28)</span><span style="font-size:10px;color:#9c907b">Click / Right-Click Deposit</span></div>
+            ${buildBackpackGridHTML(inv, 'move-stash', 28)}
           </div>
         </div>
       </div>`;
@@ -2372,32 +2591,159 @@
   }
 
   function buildControlsHTML() {
-    const bindings = [
-      ['LMB / Hold', 'Move / Primary Skill / Interact'],
-      ['RMB', 'Secondary Class Skill'],
-      ['Q / W / E / R', 'Active Class Skills'],
-      ['Space', 'Dodge Roll (Brief Invulnerability)'],
-      ['1 / 2 / 3 / 4', 'Use Potion Belt Slots'],
-      ['Alt (Hold)', 'Show All Ground Loot Labels'],
-      ['I', 'Inventory & Paperdoll'],
-      ['K', 'Attributes & Skill Tree'],
-      ['J', 'Quest Log'],
-      ['M', 'Waypoint Realm Map'],
-      ['T', 'Open Town Portal'],
-      ['Esc', 'Close Active Panel']
+    const st = getSettings();
+    const mode = getControlMode();
+    const zoomVal = Number.isFinite(SOA.State.camera && SOA.State.camera.targetZoom)
+      ? SOA.State.camera.targetZoom
+      : ((SOA.State.camera && SOA.State.camera.zoom) || 1.0);
+    const masterVol = Math.round(M.clamp(st.masterVolume != null ? st.masterVolume : 0.78, 0, 1) * 100);
+    const musicVol = Math.round(M.clamp(st.musicVolume != null ? st.musicVolume : 0.55, 0, 1) * 100);
+
+    const schemes = [
+      {
+        id: 'hybrid',
+        title: 'Hybrid Modern',
+        badge: 'Recommended',
+        desc: 'WASD / Arrows + Click-to-Move • LMB/RMB/Q/E/R/C skills • Space Dodge • F Smart Interact & Loot • Scroll Zoom'
+      },
+      {
+        id: 'wasd',
+        title: 'WASD Action',
+        badge: 'Twin-Stick',
+        desc: 'WASD movement • LMB always aims & attacks toward cursor • RMB/Q/E/R/C skills • Space Dodge • F Interact'
+      },
+      {
+        id: 'classic',
+        title: 'Classic ARPG',
+        badge: 'Diablo Style',
+        desc: 'Click-to-Move & Attack • Shift+LMB Stand Attack • Q/W/E/R skills • Space Dodge • Scroll Zoom'
+      }
     ];
+
+    const schemeCardsHtml = schemes.map(sc => `
+      <div class="scheme-card ${mode === sc.id ? 'active' : ''}" data-action="set-control-mode" data-mode="${sc.id}">
+        <div class="scheme-card-head">
+          <strong class="scheme-card-title">${sc.title}</strong>
+          <span class="scheme-badge ${sc.id === 'hybrid' ? 'recommended' : ''}">${sc.badge}</span>
+        </div>
+        <div class="scheme-card-desc">${sc.desc}</div>
+      </div>`).join('');
+
+    const skillKeys = mode === 'classic' ? 'Q / W / E / R' : 'Q / E / R / C';
+    const moveKey = mode === 'classic' ? 'LMB / Hold' : mode === 'wasd' ? 'W / A / S / D' : 'WASD / Arrows / Click';
+    const moveDesc = mode === 'classic' ? 'Move / Attack / Interact' : mode === 'wasd' ? '8-Way Smooth Movement' : 'Move (Mouse Click or Keys)';
+    const lmbDesc = mode === 'wasd' ? 'Aimed Primary Attack at Cursor' : 'Primary Skill / Smart Interact';
+
+    const bindings = [
+      [moveKey, moveDesc],
+      ['LMB', lmbDesc],
+      ['RMB', 'Secondary Class Skill'],
+      [skillKeys, 'Active Class Skills'],
+      ['Space', 'Dodge Roll (Brief Invulnerability)'],
+      ['F', 'Smart Interact / Pick Up Nearest Loot'],
+      ['1 / 2 / 3 / 4', 'Use Potion Belt Slots'],
+      ['Mouse Wheel', 'Smooth Camera Zoom In / Out'],
+      ['Alt (Hold)', 'Reveal All Ground Loot Labels'],
+      ['I / K', 'Inventory & Gear / Character & Skills'],
+      ['J / M / T', 'Quests / Waypoints / Town Portal'],
+      ['? / Esc', 'Controls & Settings / Close Panel']
+    ];
+
+    const toggleRow = (key, label, sub, val) => `
+      <div class="setting-toggle-row" data-action="toggle-setting" data-setting="${key}">
+        <div class="setting-toggle-info">
+          <strong>${label}</strong>
+          <span>${sub}</span>
+        </div>
+        <button type="button" class="gothic-toggle ${val ? 'on' : ''}" aria-pressed="${val ? 'true' : 'false'}">
+          <span class="gothic-toggle-knob"></span>
+        </button>
+      </div>`;
+
     return `
-      ${modalHeader('Controls & Keybindings', 'Sanctum of Ash')}
-      <div class="modal-body">
+      ${modalHeader('Controls & Settings', 'Sanctum of Ash • Customize Your Playstyle')}
+      <div class="modal-body controls-modal-body">
+        <div class="section-heading"><span>Control Scheme</span><span style="font-size:10px;color:#9c907b">Updates HUD Keycaps Instantly</span></div>
+        <div class="scheme-cards-grid">${schemeCardsHtml}</div>
+
+        <div class="modal-cols-equal" style="margin-top:14px">
+          <div>
+            <div class="section-heading"><span>Gameplay Options</span></div>
+            <div class="settings-stack">
+              ${toggleRow('autoPickupGold', 'Auto-Pickup Gold', 'Automatically collect nearby gold piles as you move', st.autoPickupGold !== false)}
+              ${toggleRow('smartCast', 'Smart-Cast at Cursor', 'Skills immediately target your mouse cursor direction', st.smartCast !== false)}
+              ${toggleRow('showControlHints', 'Compact Control Hints', 'Show subtle keybind strip above the bottom action bar', st.showControlHints !== false)}
+            </div>
+          </div>
+          <div>
+            <div class="section-heading"><span>Camera & Audio</span></div>
+            <div class="settings-stack">
+              <div class="setting-slider-row">
+                <div class="setting-slider-head">
+                  <strong>Camera Zoom</strong>
+                  <span class="setting-slider-val" id="val-camera-zoom">${zoomVal.toFixed(2)}×</span>
+                </div>
+                <input type="range" class="gothic-slider" data-slider="cameraZoom" min="0.65" max="1.55" step="0.05" value="${zoomVal.toFixed(2)}" />
+              </div>
+              <div class="setting-slider-row">
+                <div class="setting-slider-head">
+                  <strong>Master Volume</strong>
+                  <span class="setting-slider-val" id="val-master-vol">${masterVol}%</span>
+                </div>
+                <input type="range" class="gothic-slider" data-slider="masterVolume" min="0" max="100" step="1" value="${masterVol}" />
+              </div>
+              <div class="setting-slider-row">
+                <div class="setting-slider-head">
+                  <strong>Music & Ambience</strong>
+                  <span class="setting-slider-val" id="val-music-vol">${musicVol}%</span>
+                </div>
+                <input type="range" class="gothic-slider" data-slider="musicVolume" min="0" max="100" step="1" value="${musicVol}" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-heading" style="margin-top:14px"><span>Active Keybind Reference</span><span style="font-size:10px;color:#9c907b">${mode === 'classic' ? 'Classic Mode' : mode === 'wasd' ? 'WASD Action Mode' : 'Hybrid Modern Mode'}</span></div>
         <div class="controls-grid">
-          ${bindings.map(([k, d]) => `<div class="ctrl-row"><span class="ctrl-key">${k}</span><span style="color:#d9ccb3;font-size:12px">${d}</span></div>`).join('')}
+          ${bindings.map(([k, d]) => `<div class="ctrl-row"><span class="ctrl-key">${escapeHtml(k)}</span><span class="ctrl-desc">${escapeHtml(d)}</span></div>`).join('')}
         </div>
       </div>`;
   }
 
   // --------------------------------------------------------------------------
-  // Modal Click / Right-Click / Hover Handlers
+  // Modal Click / Right-Click / Slider / Hover Handlers
   // --------------------------------------------------------------------------
+  function handleModalInput(e) {
+    const slider = e.target.closest('input.gothic-slider[data-slider]');
+    if (!slider) return;
+    e.stopPropagation();
+    const kind = slider.getAttribute('data-slider');
+    const st = getSettings();
+    if (kind === 'cameraZoom') {
+      const z = M.clamp(parseFloat(slider.value) || 1.0, 0.65, 1.55);
+      if (SOA.State.camera) {
+        SOA.State.camera.targetZoom = z;
+        SOA.State.camera.zoom = z;
+      }
+      const lbl = document.getElementById('val-camera-zoom');
+      if (lbl) lbl.textContent = z.toFixed(2) + '×';
+    } else if (kind === 'masterVolume') {
+      const pct = M.clamp(parseInt(slider.value, 10) || 0, 0, 100);
+      st.masterVolume = pct / 100;
+      applyAudioVolumes();
+      persistSettings();
+      const lbl = document.getElementById('val-master-vol');
+      if (lbl) lbl.textContent = pct + '%';
+    } else if (kind === 'musicVolume') {
+      const pct = M.clamp(parseInt(slider.value, 10) || 0, 0, 100);
+      st.musicVolume = pct / 100;
+      applyAudioVolumes();
+      persistSettings();
+      const lbl = document.getElementById('val-music-vol');
+      if (lbl) lbl.textContent = pct + '%';
+    }
+  }
+
   function handleModalClick(e) {
     const target = e.target.closest('[data-action]');
     if (!target) return;
@@ -2413,8 +2759,34 @@
       activeSubTab[mId] = target.getAttribute('data-tab');
       return renderModal(mId);
     }
+    if (act === 'set-control-mode') {
+      const mode = target.getAttribute('data-mode');
+      if (mode === 'hybrid' || mode === 'wasd' || mode === 'classic') {
+        getSettings().controlMode = mode;
+        callGame('setControlMode', mode);
+        persistSettings();
+        rebuildSkillBar();
+        updateControlHintStrip();
+        if (SOA.Events && SOA.Events.emit) SOA.Events.emit('settings_changed', getSettings());
+        return refreshModal();
+      }
+      return;
+    }
+    if (act === 'toggle-setting') {
+      const key = target.getAttribute('data-setting');
+      const st = getSettings();
+      if (key && key in st) {
+        st[key] = !st[key];
+        persistSettings();
+        updateControlHintStrip();
+        if (SOA.Events && SOA.Events.emit) SOA.Events.emit('settings_changed', st);
+        return refreshModal();
+      }
+      return;
+    }
     if (act === 'unequip') {
       callGame('unequipSlot', target.getAttribute('data-slot'));
+      clearSlotHighlight();
       hideTooltip();
       return refreshModal();
     }
@@ -2422,8 +2794,18 @@
       const idx = parseInt(target.getAttribute('data-inv-idx'), 10);
       const it = getInventory(p)[idx];
       if (!it) return;
-      if (e.shiftKey && SOA.State.activeModal === 'blacksmith') callGame('sellItem', idx);
-      else callGame('equipItem', idx);
+      if (e.shiftKey) {
+        if (SOA.State.activeModal === 'blacksmith' || SOA.State.activeModal === 'apothecary') {
+          callGame('sellItem', it.id);
+        } else if (SOA.State.activeModal === 'stash') {
+          callGame('moveToStash', it.id);
+        } else {
+          callGame('dropItem', it.id);
+        }
+      } else {
+        callGame('equipItem', it.id);
+      }
+      clearSlotHighlight();
       hideTooltip();
       return refreshModal();
     }
@@ -2447,13 +2829,18 @@
     if (act === 'buy-item') {
       const merch = target.getAttribute('data-merchant');
       const idx = parseInt(target.getAttribute('data-shop-idx'), 10);
-      callGame('buyItem', merch, idx);
+      const stock = (SOA.State.merchantStock && SOA.State.merchantStock[merch]) || [];
+      const it = stock[idx];
+      if (!it) return;
+      callGame('buyItem', merch, it.id);
       hideTooltip();
       return refreshModal();
     }
     if (act === 'sell-inv') {
       const idx = parseInt(target.getAttribute('data-inv-idx'), 10);
-      callGame('sellItem', idx);
+      const it = getInventory(p)[idx];
+      if (!it) return;
+      callGame('sellItem', it.id);
       hideTooltip();
       return refreshModal();
     }
@@ -2479,13 +2866,18 @@
     }
     if (act === 'move-stash') {
       const idx = parseInt(target.getAttribute('data-inv-idx'), 10);
-      callGame('moveToStash', idx);
+      const it = getInventory(p)[idx];
+      if (!it) return;
+      callGame('moveToStash', it.id);
       hideTooltip();
       return refreshModal();
     }
     if (act === 'take-stash') {
       const idx = parseInt(target.getAttribute('data-stash-idx'), 10);
-      callGame('takeFromStash', idx);
+      const stash = Array.isArray(SOA.State.stash) ? SOA.State.stash : [];
+      const it = stash[idx];
+      if (!it) return;
+      callGame('takeFromStash', it.id);
       hideTooltip();
       return refreshModal();
     }
@@ -2498,26 +2890,87 @@
   }
 
   function handleModalRightClick(e) {
+    const p = SOA.State.player;
+    if (!p) return;
+
+    // 1. Right-click an equipped paperdoll slot -> instant Unequip!
+    const eqSlot = e.target.closest('.equip-slot[data-slot]');
+    if (eqSlot && SOA.State.activeModal === 'inventory') {
+      const slot = eqSlot.getAttribute('data-slot');
+      if (slot && p.equipped && p.equipped[slot]) {
+        e.preventDefault();
+        e.stopPropagation();
+        playClick();
+        callGame('unequipSlot', slot);
+        clearSlotHighlight();
+        hideTooltip();
+        refreshModal();
+      }
+      return;
+    }
+
+    // 2. Right-click a stash item -> instant Withdraw!
+    const stashSlot = e.target.closest('.item-slot[data-stash-idx]');
+    if (stashSlot) {
+      const idx = parseInt(stashSlot.getAttribute('data-stash-idx'), 10);
+      const stash = Array.isArray(SOA.State.stash) ? SOA.State.stash : [];
+      const it = stash[idx];
+      if (it) {
+        e.preventDefault();
+        e.stopPropagation();
+        playClick();
+        callGame('takeFromStash', it.id);
+        hideTooltip();
+        refreshModal();
+      }
+      return;
+    }
+
+    // 3. Right-click a shop item -> instant Buy!
+    const shopCard = e.target.closest('.shop-card[data-shop-idx]');
+    if (shopCard) {
+      const merch = shopCard.getAttribute('data-merchant');
+      const idx = parseInt(shopCard.getAttribute('data-shop-idx'), 10);
+      const stock = (SOA.State.merchantStock && SOA.State.merchantStock[merch]) || [];
+      const it = stock[idx];
+      if (it) {
+        e.preventDefault();
+        e.stopPropagation();
+        playClick();
+        callGame('buyItem', merch, it.id);
+        hideTooltip();
+        refreshModal();
+      }
+      return;
+    }
+
+    // 4. Right-click an inventory item -> instant Equip / Sell / Deposit to Stash!
     const slot = e.target.closest('.item-slot[data-inv-idx]');
     if (!slot) return;
+    const idx = parseInt(slot.getAttribute('data-inv-idx'), 10);
+    const it = getInventory(p)[idx];
+    if (!it) return;
     e.preventDefault();
     e.stopPropagation();
-    const idx = parseInt(slot.getAttribute('data-inv-idx'), 10);
     playClick();
     if (SOA.State.activeModal === 'blacksmith' || SOA.State.activeModal === 'apothecary') {
-      callGame('sellItem', idx);
+      callGame('sellItem', it.id);
     } else if (SOA.State.activeModal === 'stash') {
-      callGame('moveToStash', idx);
+      callGame('moveToStash', it.id);
     } else {
-      callGame('equipItem', idx);
+      callGame('equipItem', it.id);
     }
+    clearSlotHighlight();
     hideTooltip();
     refreshModal();
   }
 
   function handleModalHover(e) {
     const el = e.target.closest('[data-item-source]');
-    if (!el) return hideTooltip();
+    if (!el) {
+      clearSlotHighlight();
+      return hideTooltip();
+    }
     const p = SOA.State.player;
     if (!p) return;
     const src = el.getAttribute('data-item-source');
@@ -2527,33 +2980,45 @@
     if (src === 'equipped') {
       const slot = el.getAttribute('data-slot');
       item = p.equipped && p.equipped[slot];
-      opts = { hint: SOA.State.activeModal === 'inventory' ? 'Click to Unequip' : 'Currently Equipped', noCompare: true };
+      clearSlotHighlight();
+      opts = { hint: SOA.State.activeModal === 'inventory' ? 'Click or Right-Click to Unequip' : 'Currently Equipped', noCompare: true };
     } else if (src === 'inventory') {
       const idx = parseInt(el.getAttribute('data-inv-idx'), 10);
       item = getInventory(p)[idx];
-      if (SOA.State.activeModal === 'blacksmith' || SOA.State.activeModal === 'apothecary') opts.hint = 'Click to Sell';
-      else if (SOA.State.activeModal === 'stash') opts.hint = 'Click to Deposit in Stash';
-      else opts.hint = item && item.slot === 'consumable' ? 'Click to Use / Belt' : 'Click to Equip';
+      if (item && item.slot && item.slot !== 'consumable' && SOA.State.activeModal === 'inventory') {
+        highlightEquipSlot(item.slot);
+      } else {
+        clearSlotHighlight();
+      }
+      if (SOA.State.activeModal === 'blacksmith' || SOA.State.activeModal === 'apothecary') opts.hint = 'Click / Right-Click to Sell';
+      else if (SOA.State.activeModal === 'stash') opts.hint = 'Click / Right-Click to Deposit';
+      else opts.hint = item && item.slot === 'consumable' ? 'Click / Right-Click to Use' : 'Click / Right-Click Equip • Shift+Click Drop';
     } else if (src === 'stash') {
       const idx = parseInt(el.getAttribute('data-stash-idx'), 10);
       item = (SOA.State.stash || [])[idx];
-      opts.hint = 'Click to Withdraw';
+      clearSlotHighlight();
+      opts.hint = 'Click / Right-Click to Withdraw';
     } else if (src === 'shop-bs') {
       const idx = parseInt(el.getAttribute('data-shop-idx'), 10);
       item = SOA.State.merchantStock && SOA.State.merchantStock.blacksmith[idx];
-      opts.hint = `Click to Buy (${formatNum(item ? item.value : 0)}g)`;
+      clearSlotHighlight();
+      opts.hint = `Click / Right-Click Buy (${formatNum(item ? item.value : 0)}g)`;
     } else if (src === 'shop-ap') {
       const idx = parseInt(el.getAttribute('data-shop-idx'), 10);
       item = SOA.State.merchantStock && SOA.State.merchantStock.apothecary[idx];
-      opts.hint = `Click to Buy (${formatNum(item ? item.value : 0)}g)`;
+      clearSlotHighlight();
+      opts.hint = `Click / Right-Click Buy (${formatNum(item ? item.value : 0)}g)`;
     }
 
     if (item) showItemTooltip(item, e.clientX, e.clientY, opts);
-    else hideTooltip();
+    else {
+      clearSlotHighlight();
+      hideTooltip();
+    }
   }
 
   // --------------------------------------------------------------------------
-  // Diablo-Style Rich Floating Item Comparison Tooltip
+  // Diablo-Style Rich Floating Item Comparison Tooltip (with Stat Deltas)
   // --------------------------------------------------------------------------
   const STAT_LABELS = {
     armor: ['Armor', ''],
@@ -2584,13 +3049,14 @@
       (s.spellDmg || 0) * 1.8 + (s.cdr || 0) * 2.2;
   }
 
-  function formatDelta(val, suffix) {
+  function formatDelta(val, suffix, unitLabel) {
     if (!val) return '';
     const rounded = Math.round(val);
     if (rounded === 0) return '';
+    const u = unitLabel ? ` ${unitLabel}` : '';
     return rounded > 0
-      ? `<span class="tt-stat-delta-up">▲ +${rounded}${suffix}</span>`
-      : `<span class="tt-stat-delta-down">▼ ${rounded}${suffix}</span>`;
+      ? `<span class="tt-stat-delta-up">+${rounded}${suffix}${u} ▲</span>`
+      : `<span class="tt-stat-delta-down">${rounded}${suffix}${u} ▼</span>`;
   }
 
   function showItemTooltip(item, mx, my, opts) {
@@ -2601,36 +3067,50 @@
     const eqItem = (!opts.noCompare && p && p.equipped && item.slot && item.slot !== 'consumable')
       ? p.equipped[item.slot]
       : null;
+    const doCompare = !!(eqItem && eqItem.id !== item.id);
 
     const s = item.stats || {};
-    const es = (eqItem && eqItem.stats) || {};
+    const es = (doCompare && eqItem.stats) || {};
     let primaryHtml = '';
     if (s.dmgMax > 0) {
       const avgD = ((s.dmgMin + s.dmgMax) / 2) - ((es.dmgMin || 0) + (es.dmgMax || 0)) / 2;
-      primaryHtml = `<div class="tt-primary">${s.dmgMin}–${s.dmgMax} Damage ${eqItem ? formatDelta(avgD, '') : ''}</div>`;
+      primaryHtml = `<div class="tt-primary">${s.dmgMin}–${s.dmgMax} Damage ${doCompare ? formatDelta(avgD, '', 'DMG') : ''}</div>`;
     } else if (s.armor > 0 && item.slot !== 'weapon') {
-      primaryHtml = `<div class="tt-primary">${s.armor} Armor ${eqItem ? formatDelta(s.armor - (es.armor || 0), '') : ''}</div>`;
+      primaryHtml = `<div class="tt-primary">${s.armor} Armor ${doCompare ? formatDelta(s.armor - (es.armor || 0), '', 'Armor') : ''}</div>`;
     }
 
     let statsHtml = '';
+    const lostDeltas = [];
     for (const k of Object.keys(STAT_LABELS)) {
       if (k === 'armor' && s.armor > 0 && item.slot !== 'weapon') continue;
       const v = s[k] || 0;
-      if (v === 0) continue;
+      const ev = doCompare ? (es[k] || 0) : 0;
       const [label, suf] = STAT_LABELS[k];
-      const delta = eqItem ? formatDelta(v - (es[k] || 0), suf) : '';
-      statsHtml += `<div class="tt-stat">${v > 0 ? '+' : ''}${Math.round(v)}${suf} ${label} ${delta}</div>`;
+      if (v !== 0) {
+        const delta = doCompare ? formatDelta(v - ev, suf) : '';
+        statsHtml += `<div class="tt-stat">${v > 0 ? '+' : ''}${Math.round(v)}${suf} ${label} ${delta}</div>`;
+      } else if (doCompare && ev > 0) {
+        lostDeltas.push(`<span class="tt-lost-pill">-${Math.round(ev)}${suf} ${label} ▼</span>`);
+      }
     }
 
     let compareHtml = '';
-    if (eqItem && eqItem.id !== item.id) {
+    if (doCompare) {
       const diff = getItemPowerScore(item) - getItemPowerScore(eqItem);
       const cls = diff >= 0 ? 'tt-stat-delta-up' : 'tt-stat-delta-down';
-      const label = diff >= 0 ? `Upgrade (+${Math.round(diff)} Rating)` : `Downgrade (${Math.round(diff)} Rating)`;
+      const label = diff >= 0 ? `▲ Upgrade (+${Math.round(diff)} Rating)` : `▼ Downgrade (${Math.round(diff)} Rating)`;
+      const eqR = SOA.RARITY[eqItem.rarity] || SOA.RARITY.common;
+      const eqPrimary = (es.dmgMax > 0)
+        ? `${es.dmgMin}–${es.dmgMax} DMG`
+        : (es.armor > 0 ? `${es.armor} Armor` : '');
       compareHtml = `
         <div class="tt-compare-block">
-          <div class="tt-compare-title">vs. Equipped ${escapeHtml(eqItem.name)}</div>
-          <span class="${cls}" style="margin-left:0">${label}</span>
+          <div class="tt-compare-head">
+            <span class="tt-compare-title">Equipped: <strong style="color:${eqR.color}">${escapeHtml(eqItem.name)}${eqItem.temper > 0 ? ` +${eqItem.temper}` : ''}</strong></span>
+            ${eqPrimary ? `<span class="tt-compare-eqstat">${eqPrimary}</span>` : ''}
+          </div>
+          <div class="tt-compare-rating"><span class="${cls}" style="margin-left:0">${label}</span></div>
+          ${lostDeltas.length > 0 ? `<div class="tt-lost-row">${lostDeltas.join('')}</div>` : ''}
         </div>`;
     }
 
@@ -2673,6 +3153,7 @@
     const rank = getSkillRank(p, sk.id);
     const cdObj = getSkillCooldown(p, sk, idx);
     const bonus = Math.round((rank - 1) * 18);
+    const keyLbl = getSkillKeyLabel(idx, sk);
     tooltipEl.style.setProperty('--tt-border', '#b9934c');
     tooltipEl.style.setProperty('--tt-color', '#f0cf84');
     tooltipEl.style.setProperty('--tt-glow', 'rgba(228,196,117,0.25)');
@@ -2682,7 +3163,7 @@
         <div class="tt-icon"><img src="${getSkillIconSrc(sk.id)}" alt="" /></div>
         <div>
           <div class="tt-name">${escapeHtml(sk.name)}</div>
-          <div class="tt-sub">Key: ${escapeHtml(sk.key)} • Rank ${rank}/5</div>
+          <div class="tt-sub">Key: ${escapeHtml(keyLbl)} • Rank ${rank}/5</div>
         </div>
       </div>
       <div class="tt-body">
@@ -2722,7 +3203,7 @@
   function positionTooltip(mx, my) {
     if (!tooltipEl) return;
     const rect = tooltipEl.getBoundingClientRect();
-    const tw = rect.width || 280;
+    const tw = rect.width || 292;
     const th = rect.height || 160;
     let x = mx + 16;
     let y = my + 16;
@@ -2738,6 +3219,7 @@
   // Skill Bar & Belt Bar Construction & Live Cooldown Updates
   // --------------------------------------------------------------------------
   let builtSkillClass = null;
+  let builtControlMode = null;
 
   function rebuildSkillBar() {
     const p = SOA.State.player;
@@ -2745,17 +3227,21 @@
     const cls = SOA.CLASSES[p.classId];
     if (!cls) return;
     builtSkillClass = p.classId;
+    builtControlMode = getControlMode();
 
-    const skillsHtml = cls.skills.map((sk, idx) => `
+    const skillsHtml = cls.skills.map((sk, idx) => {
+      const keyLbl = getSkillKeyLabel(idx, sk);
+      return `
       <div class="skill-slot" data-skill-idx="${idx}" id="hud-skill-${idx}">
         <img src="${getSkillIconSrc(sk.id)}" alt="${escapeHtml(sk.name)}" />
-        <span class="skill-key">${escapeHtml(sk.key)}</span>
+        <span class="skill-key" id="hud-skill-key-${idx}">${escapeHtml(keyLbl)}</span>
         <span class="skill-rank-pip" id="hud-skill-rank-${idx}">${getSkillRank(p, sk.id) > 1 ? 'R' + getSkillRank(p, sk.id) : ''}</span>
         ${sk.mana > 0 ? `<span class="skill-mana">${sk.mana}</span>` : ''}
         <div class="skill-cd-overlay hidden" id="hud-skill-cd-${idx}">
           <span class="skill-cd-text" id="hud-skill-cdt-${idx}"></span>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
 
     const dodgeHtml = `
       <div class="hud-divider minor"></div>
@@ -2773,7 +3259,10 @@
   function updateHUD() {
     const p = SOA.State.player;
     if (!p) return;
-    if (builtSkillClass !== p.classId) rebuildSkillBar();
+    if (builtSkillClass !== p.classId || builtControlMode !== getControlMode()) {
+      rebuildSkillBar();
+      updateControlHintStrip();
+    }
 
     // Level & XP (matches 07_combat.js xpToNext)
     const xp = Number.isFinite(p.xp) ? p.xp : 0;
@@ -2954,6 +3443,21 @@
     els.targetTrail.style.width = targetTrailPct.toFixed(1) + '%';
     els.targetText.textContent = `${formatNum(Math.max(0, target.hp))} / ${formatNum(target.maxHp)}`;
 
+    if (els.targetPoiseFrame && els.targetPoiseFill && els.targetPoiseLabel) {
+      if (isBoss && target.maxPoise > 0) {
+        const staggered = (target.staggerTimer || 0) > 0;
+        const poisePct = staggered ? 100 : M.clamp(((target.poise || 0) / target.maxPoise) * 100, 0, 100);
+        els.targetPoiseFrame.classList.remove('hidden');
+        els.targetPoiseFrame.classList.toggle('is-staggered', staggered);
+        els.targetPoiseFill.style.width = poisePct.toFixed(1) + '%';
+        els.targetPoiseLabel.textContent = staggered
+          ? `STAGGERED — 1.6× DMG (${target.staggerTimer.toFixed(1)}s)`
+          : `POISE • PHASE ${target.bossPhase || 1}`;
+      } else {
+        els.targetPoiseFrame.classList.add('hidden');
+      }
+    }
+
     const affixes = Array.isArray(target.affixes) ? target.affixes : [];
     const affixColors = {
       molten: '#ff6f2c', vampiric: '#e63b4c', lightning: '#76b5ff',
@@ -3067,87 +3571,84 @@
       ctx.lineWidth = 2.4 * sScale;
       ctx.stroke();
 
-      // Rising translucent blown-glass bubbles / luminous arcane motes
+      // Rising subtle translucent blown-glass bubbles / luminous arcane motes
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, surfY + 2 * sScale, size, size - surfY);
       ctx.clip();
       for (let i = 0; i < particles.length; i++) {
         const pt = particles[i];
-        const pr = pt.r * sScale;
+        const pr = pt.r * sScale * 0.72;
         if (isMana) {
           const px = (pt.x + Math.sin(safeT * 1.45 + pt.phase) * pt.orbit) * size;
           const py = ((1 - ((pt.y + safeT * pt.speed) % 1))) * size;
           ctx.beginPath();
           ctx.arc(px, py, pr, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(205, 238, 255, ${pt.alpha})`;
+          ctx.fillStyle = `rgba(190, 228, 255, ${(pt.alpha * 0.62).toFixed(2)})`;
           ctx.fill();
         } else {
-          const px = (pt.x + Math.sin(safeT * 2.0 + pt.wobble) * 0.035) * size;
+          const px = (pt.x + Math.sin(safeT * 2.0 + pt.wobble) * 0.032) * size;
           const py = ((1 - ((pt.y + safeT * pt.speed) % 1))) * size;
           ctx.beginPath();
           ctx.arc(px, py, pr, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 218, 195, ${(pt.alpha * 0.70).toFixed(2)})`;
+          ctx.fillStyle = `rgba(255, 196, 165, ${(pt.alpha * 0.48).toFixed(2)})`;
           ctx.fill();
-          ctx.strokeStyle = `rgba(255, 244, 228, ${(pt.alpha * 0.52).toFixed(2)})`;
-          ctx.lineWidth = 0.8 * sScale;
-          ctx.stroke();
         }
       }
       ctx.restore();
     }
 
     const sScale2 = size / 116;
-    // Inner bottom fiery/arcane core bounce glow
-    const botGlow = ctx.createRadialGradient(cx, size * 0.90, 4 * sScale2, cx, size * 0.90, r * 0.78);
-    botGlow.addColorStop(0, palette.bottomBounce);
-    botGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = botGlow;
+    // Deep luminous jewel inner core glow (D2R crimson/sapphire glass brilliance)
+    const coreGlow = ctx.createRadialGradient(cx, cy * 0.86, 4 * sScale2, cx, cy * 0.92, r * 0.76);
+    coreGlow.addColorStop(0, palette.innerCore);
+    coreGlow.addColorStop(0.55, palette.bottomBounce);
+    coreGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = coreGlow;
     ctx.fillRect(0, 0, size, size);
 
-    // Thick blown-glass Fresnel rim refraction shadow & inner edge halo
-    const edge = ctx.createRadialGradient(cx, cy, r * 0.52, cx, cy, r);
+    // Rich spherical Fresnel edge darkening (gives heavy 3D blown-glass curvature)
+    const edge = ctx.createRadialGradient(cx, cy, r * 0.42, cx, cy, r);
     edge.addColorStop(0, 'rgba(0,0,0,0)');
-    edge.addColorStop(0.72, 'rgba(0,0,0,0.30)');
-    edge.addColorStop(0.92, palette.fresnelRim);
-    edge.addColorStop(1, 'rgba(0,0,0,0.88)');
+    edge.addColorStop(0.64, 'rgba(0,0,0,0.34)');
+    edge.addColorStop(0.86, palette.fresnelRim);
+    edge.addColorStop(0.95, 'rgba(0,0,0,0.82)');
+    edge.addColorStop(1, 'rgba(0,0,0,0.96)');
     ctx.fillStyle = edge;
     ctx.fillRect(0, 0, size, size);
 
-    // Signature D2R Dual Specular Glaze (Broad curved upper-left dome highlight)
+    // Signature D2R Glossy Upper-Center Glass Dome Highlight
+    const domeSpec = ctx.createRadialGradient(cx * 0.96, cy * 0.44, 2 * sScale2, cx * 0.98, cy * 0.50, r * 0.56);
+    domeSpec.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+    domeSpec.addColorStop(0.22, 'rgba(255, 255, 255, 0.28)');
+    domeSpec.addColorStop(0.58, 'rgba(255, 255, 255, 0.06)');
+    domeSpec.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = domeSpec;
+    ctx.beginPath();
+    ctx.ellipse(cx * 0.96, cy * 0.46, r * 0.48, r * 0.30, -0.14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft curved upper glass rim sheen
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 6 * sScale2, -Math.PI * 0.86, -Math.PI * 0.22);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-    ctx.lineWidth = 6.2 * sScale2;
+    ctx.arc(cx, cy, r - 6 * sScale2, -Math.PI * 0.82, -Math.PI * 0.18);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 4.6 * sScale2;
     ctx.lineCap = 'round';
     ctx.stroke();
     ctx.restore();
 
-    const spec = ctx.createRadialGradient(cx * 0.62, cy * 0.42, 2 * sScale2, cx * 0.68, cy * 0.48, r * 0.54);
-    spec.addColorStop(0, 'rgba(255, 255, 255, 0.62)');
-    spec.addColorStop(0.28, 'rgba(255, 255, 255, 0.18)');
-    spec.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = spec;
+    // Crisp bright window reflection glint
     ctx.beginPath();
-    ctx.ellipse(cx * 0.72, cy * 0.46, r * 0.40, r * 0.22, -0.56, 0, Math.PI * 2);
+    ctx.ellipse(cx * 0.84, cy * 0.36, 7.5 * sScale2, 4.2 * sScale2, -0.35, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.fill();
 
-    // Crisp bright specular reflection bead + secondary glint
+    // Delicate lower curved internal caustic reflection
     ctx.beginPath();
-    ctx.arc(cx * 0.50, cy * 0.40, 3.8 * sScale2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx * 0.60, cy * 0.32, 1.8 * sScale2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
-    ctx.fill();
-
-    // Delicate lower-right curved bounce caustic crescent
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 5 * sScale2, Math.PI * 0.14, Math.PI * 0.46);
+    ctx.arc(cx, cy, r - 5 * sScale2, Math.PI * 0.16, Math.PI * 0.48);
     ctx.strokeStyle = palette.rimReflect;
-    ctx.lineWidth = 2.6 * sScale2;
+    ctx.lineWidth = 2.4 * sScale2;
     ctx.lineCap = 'round';
     ctx.stroke();
 
@@ -3175,23 +3676,25 @@
     const mpSafe = Number.isFinite(displayMpPct) ? displayMpPct : mpPct;
 
     drawLiquidOrb(hpOrbCtx, 256, hpSafe, trailHpPct, t, {
-      emptyTop: '#1a0607', emptyBot: '#060203',
-      liqTop: '#cf3e2c', liqMid: '#8f0b0d', liqDeep: '#3d0306', liqGlow: '#6e100d',
-      nebulaCore: 'rgba(215, 62, 30, 0.44)', nebulaMid: 'rgba(130, 10, 14, 0.30)',
-      causticHi: 'rgba(235, 138, 86, 0.18)', fresnelRim: 'rgba(205, 52, 36, 0.24)',
-      swirl: 'rgba(64, 3, 8, 0.44)', crest: 'rgba(242, 198, 168, 0.72)',
-      rimReflect: 'rgba(205, 96, 62, 0.38)',
-      bottomBounce: `rgba(210, 58, 28, ${(0.24 + hpSafe * 0.26).toFixed(2)})`
+      emptyTop: '#160405', emptyBot: '#050102',
+      liqTop: '#e83424', liqMid: '#a60a0d', liqDeep: '#440306', liqGlow: '#780c0a',
+      nebulaCore: 'rgba(236, 48, 24, 0.52)', nebulaMid: 'rgba(148, 8, 12, 0.34)',
+      causticHi: 'rgba(255, 118, 66, 0.24)', fresnelRim: 'rgba(180, 26, 20, 0.26)',
+      innerCore: `rgba(245, 58, 34, ${(0.18 + hpSafe * 0.28).toFixed(2)})`,
+      swirl: 'rgba(58, 2, 6, 0.46)', crest: 'rgba(255, 198, 168, 0.78)',
+      rimReflect: 'rgba(220, 74, 48, 0.40)',
+      bottomBounce: `rgba(218, 42, 22, ${(0.22 + hpSafe * 0.26).toFixed(2)})`
     }, hpBubbles, false);
 
     drawLiquidOrb(mpOrbCtx, 256, mpSafe, mpSafe, t, {
-      emptyTop: '#060a1c', emptyBot: '#03040b',
-      liqTop: '#5698e0', liqMid: '#133aa3', liqDeep: '#090e4a', liqGlow: '#321978',
-      nebulaCore: 'rgba(82, 152, 232, 0.42)', nebulaMid: 'rgba(72, 34, 162, 0.32)',
-      causticHi: 'rgba(148, 198, 240, 0.20)', fresnelRim: 'rgba(62, 122, 215, 0.26)',
-      swirl: 'rgba(42, 16, 118, 0.42)', crest: 'rgba(182, 218, 242, 0.74)',
-      rimReflect: 'rgba(98, 156, 225, 0.38)',
-      bottomBounce: `rgba(68, 126, 225, ${(0.24 + mpSafe * 0.26).toFixed(2)})`
+      emptyTop: '#05091a', emptyBot: '#020309',
+      liqTop: '#4a88ff', liqMid: '#1138c8', liqDeep: '#060c58', liqGlow: '#1b1d8c',
+      nebulaCore: 'rgba(66, 134, 255, 0.52)', nebulaMid: 'rgba(28, 56, 198, 0.36)',
+      causticHi: 'rgba(136, 196, 255, 0.24)', fresnelRim: 'rgba(42, 102, 238, 0.28)',
+      innerCore: `rgba(68, 138, 255, ${(0.18 + mpSafe * 0.28).toFixed(2)})`,
+      swirl: 'rgba(14, 16, 98, 0.44)', crest: 'rgba(180, 220, 255, 0.78)',
+      rimReflect: 'rgba(84, 146, 255, 0.42)',
+      bottomBounce: `rgba(48, 110, 245, ${(0.22 + mpSafe * 0.26).toFixed(2)})`
     }, mpMotes, true);
   }
 
@@ -3246,7 +3749,7 @@
     const minZ = Math.max(0, Math.floor(pzTile - cy / pxPerTile - 1));
     const maxZ = Math.min(h - 1, Math.ceil(pzTile + cy / pxPerTile + 1));
 
-    const isWalkableMM = (tl) => tl === T.FLOOR || tl === T.CARPET || tl === T.GRASS || tl === T.COBBLE || tl === T.STAIRS_DOWN || tl === T.STAIRS_UP || tl === T.WAYPOINT;
+    const isWalkableMM = (tl) => tl === T.FLOOR || tl === T.CARPET || tl === T.GRASS || tl === T.COBBLE || tl === T.BRIDGE || tl === T.STAIRS_DOWN || tl === T.STAIRS_UP || tl === T.WAYPOINT;
 
     for (let z = minZ; z <= maxZ; z++) {
       for (let x = minX; x <= maxX; x++) {
@@ -3261,6 +3764,7 @@
         else if (tile === T.WATER) col = '#227885';
         else if (tile === T.GRASS) col = '#29422a';
         else if (tile === T.COBBLE) col = '#4f4943';
+        else if (tile === T.BRIDGE) col = '#655a4d';
         else if (tile === T.STAIRS_DOWN || tile === T.STAIRS_UP || tile === T.WAYPOINT) col = '#35d2ff';
 
         const sx = cx + (x - pxTile) * pxPerTile;
@@ -3527,7 +4031,7 @@
     if (inter) {
       const s = worldToScreen(inter.x, (inter.height || 1.6) + 0.65, inter.z);
       if (s) {
-        const text = `[Click] ${inter.label || inter.name || 'Interact'}`;
+        const text = `[Click / F] ${inter.label || inter.name || 'Interact'}`;
         overlayCtx.save();
         overlayCtx.font = 'bold 12px Georgia, serif';
         overlayCtx.textAlign = 'center';
@@ -3585,6 +4089,8 @@
   function init() {
     if (initialized) return;
     initialized = true;
+    loadPersistedSettings();
+    applyAudioVolumes();
     paintUITextures();
     buildDOM();
     showScreen(SOA.State.mode || 'title');
