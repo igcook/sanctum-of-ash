@@ -19,6 +19,29 @@
   const INPUT_BUFFER_MS = 180;
   const INV_SQRT2 = 0.7071067811865475;
 
+  // Per-skill animation arc lengths (seconds): heavy skills get expressive arcs,
+  // primary attacks stay snappy so combat rhythm remains responsive.
+  const SKILL_ANIM_DURATIONS = {
+    w_cleave: 0.28,
+    w_whirlwind: 0.36,
+    w_leap: 0.44,
+    w_warcry: 0.52,
+    w_seismic: 0.48,
+    w_avatar: 0.56,
+    a_shot: 0.25,
+    a_volley: 0.36,
+    a_vault: 0.34,
+    a_rail: 0.50,
+    a_trap: 0.34,
+    a_rain: 0.56,
+    m_bolt: 0.27,
+    m_lightning: 0.38,
+    m_blink: 0.30,
+    m_frostnova: 0.44,
+    m_meteor: 0.56,
+    m_tempest: 0.50
+  };
+
   let nextId = 1;
   function uid(p) { return p + '_' + (nextId++); }
 
@@ -278,6 +301,30 @@
     if (p.comboResetTimer === undefined) p.comboResetTimer = 0;
     if (p.moving === undefined) p.moving = false;
     if (p._lastStepIndex === undefined) p._lastStepIndex = 0;
+    if (p.y === undefined) p.y = 0;
+    // Exact skill choreography state
+    if (p.activeSkillId === undefined) p.activeSkillId = null;
+    if (p.skillAnimTimer === undefined) p.skillAnimTimer = 0;
+    if (p.skillAnimDuration === undefined) p.skillAnimDuration = 0.30;
+    // Parabolic airborne skill state (w_leap / a_vault)
+    if (p.airborneTimer === undefined) p.airborneTimer = 0;
+    if (p.airborneDuration === undefined) p.airborneDuration = 0;
+    if (p.airborneY === undefined) p.airborneY = 0;
+    if (p.airborneSkill === undefined) p.airborneSkill = null;
+    if (p.airborneStartX === undefined) p.airborneStartX = p.x || 0;
+    if (p.airborneStartZ === undefined) p.airborneStartZ = p.z || 0;
+    if (p.airborneEndX === undefined) p.airborneEndX = p.x || 0;
+    if (p.airborneEndZ === undefined) p.airborneEndZ = p.z || 0;
+    if (p.airbornePayload === undefined) p.airbornePayload = null;
+    // Locomotion animation telemetry
+    if (p.strideDist === undefined) p.strideDist = 0;
+    if (p.turnRate === undefined) p.turnRate = 0;
+    if (p.prevRy === undefined) p.prevRy = p.ry || 0;
+    // Directional hit recoil state
+    if (p.hitDirX === undefined) p.hitDirX = 0;
+    if (p.hitDirZ === undefined) p.hitDirZ = 0;
+    if (p.hitImpulse === undefined) p.hitImpulse = 0;
+    if (p.hitstopTimer === undefined) p.hitstopTimer = 0;
   }
 
   // --------------------------------------------------------------------------
@@ -567,6 +614,25 @@
       comboResetTimer: 0,
       moving: false,
       _lastStepIndex: 0,
+      activeSkillId: null,
+      skillAnimTimer: 0,
+      skillAnimDuration: 0.30,
+      airborneTimer: 0,
+      airborneDuration: 0,
+      airborneY: 0,
+      airborneSkill: null,
+      airborneStartX: 0,
+      airborneStartZ: 0,
+      airborneEndX: 0,
+      airborneEndZ: 0,
+      airbornePayload: null,
+      strideDist: 0,
+      turnRate: 0,
+      prevRy: 0,
+      hitDirX: 0,
+      hitDirZ: 0,
+      hitImpulse: 0,
+      hitstopTimer: 0,
       buffs: { warcry: 0, avatar: 0, frenzy: 0, fortune: 0, conduit: 0, elixirPower: 0, elixirHaste: 0, tempest: 0, tempestTick: 0, phoenixCd: 0 },
       attackCd: 0,
       skillCooldowns: {},
@@ -704,6 +770,14 @@
       windupStyle: getEnemyWindupSpec({ typeId, meshType: def.meshType, ai: def.ai }).style,
       windupAimAngle: 0,
       telegraphGlint: 0,
+      attackStrikeTimer: 0,
+      attackStrikeDuration: 0.22,
+      attackRecoveryTimer: 0,
+      hitDirX: 0,
+      hitDirZ: 0,
+      hitImpulse: 0,
+      strideDist: Math.random() * 4,
+      deathSeed: Math.random(),
       dead: false,
       dying: false,
       deathTime: 0,
@@ -886,7 +960,23 @@
       SOA.BossAI.onBossDamaged(enemy, dmg, isHeavy, isCrit, !!opts.isDot);
     }
 
+    // Directional hit recoil vector (from hit source -> enemy)
+    const srcX = opts.sourceX !== undefined ? opts.sourceX : (opts.attackerX !== undefined ? opts.attackerX : S.player.x);
+    const srcZ = opts.sourceZ !== undefined ? opts.sourceZ : (opts.attackerZ !== undefined ? opts.attackerZ : S.player.z);
+    let hdx = enemy.x - srcX;
+    let hdz = enemy.z - srcZ;
+    const hlen = Math.hypot(hdx, hdz);
+    if (hlen > 0.0001) {
+      hdx /= hlen;
+      hdz /= hlen;
+    } else {
+      hdx = Math.sin(S.player.ry || 0);
+      hdz = Math.cos(S.player.ry || 0);
+    }
+    enemy.hitDirX = hdx;
+    enemy.hitDirZ = hdz;
     if (!opts.isDot) {
+      enemy.hitImpulse = (isCrit || isHeavy) ? 1.0 : 0.72;
       enemy.hitFlinch = Math.min(1.0, Math.max(enemy.hitFlinch || 0, isCrit || isHeavy ? 1.0 : 0.68));
       if ((isCrit || isHeavy) && hitstopCooldown <= 0) {
         hitstopTimer = Math.max(hitstopTimer, 0.032);
@@ -1001,6 +1091,43 @@
     S.player.hp -= dmg;
     S.player.anim.hitFlash = 0.20;
     S.player.hitFlinch = 1.0;
+    // Directional hit recoil vector (from attacker / nearest threat -> player)
+    let threatX = null, threatZ = null;
+    if (attacker && typeof attacker.x === 'number' && typeof attacker.z === 'number') {
+      threatX = attacker.x;
+      threatZ = attacker.z;
+    } else if (Array.isArray(S.enemies)) {
+      let nearestD = Infinity;
+      for (let i = 0; i < S.enemies.length; i++) {
+        const en = S.enemies[i];
+        if (!en || en.hp <= 0 || en.dead) continue;
+        const d = M.dist2D(en.x, en.z, S.player.x, S.player.z);
+        if (d < nearestD) {
+          nearestD = d;
+          threatX = en.x;
+          threatZ = en.z;
+        }
+      }
+    }
+    let pHitDx, pHitDz;
+    if (threatX !== null && threatZ !== null) {
+      pHitDx = S.player.x - threatX;
+      pHitDz = S.player.z - threatZ;
+      const phLen = Math.hypot(pHitDx, pHitDz);
+      if (phLen > 0.0001) {
+        pHitDx /= phLen;
+        pHitDz /= phLen;
+      } else {
+        pHitDx = -Math.sin(S.player.ry || 0);
+        pHitDz = -Math.cos(S.player.ry || 0);
+      }
+    } else {
+      pHitDx = -Math.sin(S.player.ry || 0);
+      pHitDz = -Math.cos(S.player.ry || 0);
+    }
+    S.player.hitDirX = pHitDx;
+    S.player.hitDirZ = pHitDz;
+    S.player.hitImpulse = 0.9;
     SOA.Audio.play('player_hurt');
     addShake(0.24);
     burstParticles(S.player.x, 1.15, S.player.z, [0.42, 0.03, 0.03], 7, 3.8, 0.36, 0.13, 11.5);
@@ -1045,6 +1172,11 @@
       S.player.hp = 0;
       S.player.animState = 'dead';
       S.player.anim.state = 'dead';
+      S.player.airborneTimer = 0;
+      S.player.airborneY = 0;
+      S.player.airborneSkill = null;
+      S.player.airbornePayload = null;
+      S.player.y = 0;
       S.mode = 'dead';
       S.bossActive = null;
       syncBossAudioTheme(null);
@@ -1288,6 +1420,7 @@
   // --------------------------------------------------------------------------
   function useSkill(skillIndex, targetX, targetZ) {
     if (!S.player || S.mode !== 'playing' || S.activeModal || S.paused) return false;
+    if (S.player.airborneTimer > 0) return false;
     if (S.player.dodgeTimer > 0) return false;
     const cls = SOA.CLASSES[S.player.classId];
     const sk = cls.skills[skillIndex];
@@ -1319,6 +1452,13 @@
     S.player.anim.state = S.player.animState;
     S.player.anim.timer = atkDur;
     S.player.anim.swingProgress = 0;
+
+    // Exact skill choreography metadata for combat animation state
+    ensurePlayerAnimFields(S.player);
+    const skillAnimDur = SKILL_ANIM_DURATIONS[sk.id] || (isPrimary ? 0.28 : 0.32);
+    S.player.activeSkillId = sk.id;
+    S.player.skillAnimDuration = skillAnimDur;
+    S.player.skillAnimTimer = skillAnimDur;
 
     // Nightfall Repeater unique bonus venom bolt on LMB/RMB
     const maybeBonusVenomBolt = () => {
@@ -1373,23 +1513,22 @@
       case 'w_leap': {
         const dist = Math.min(7.5, M.dist2D(S.player.x, S.player.z, tx, tz));
         const dest = W.resolveMovement(S.map, S.player.x, S.player.z, Math.sin(aimAngle) * dist, Math.cos(aimAngle) * dist, S.player.radius);
-        burstParticles(S.player.x, 0.4, S.player.z, [0.75, 0.62, 0.42], 10, 3.2, 0.35, 0.22, 8);
-        S.player.x = dest.x;
-        S.player.z = dest.z;
         const slamR = 3.8 + (rank - 1) * 0.3;
-        SOA.Audio.play('heavy_hit');
-        addShake(0.42);
-        spawnAoE('ring', dest.x, dest.z, slamR, wpEl ? elementColor(wpEl) : [1.0, 0.56, 0.20], 0.42);
-        addDecal('scorch', dest.x, dest.z, slamR * 0.55, [0.16, 0.10, 0.06], 0.45);
-        burstParticles(dest.x, 0.3, dest.z, [1.0, 0.58, 0.22], 18, 5.5, 0.55, 0.26, 10);
-        S.enemies.slice().forEach(en => {
-          if (en.hp > 0 && !en.dead && M.dist2D(dest.x, dest.z, en.x, en.z) <= slamR) {
-            const { dmg, isCrit } = rollPlayerDamage(1.65 * rankMult);
-            damageEnemy(en, dmg, { isCrit, element: wpEl, heavy: true });
-            en.stunTimer = Math.max(en.stunTimer, 1.8);
-          }
-        });
-        hitDestructiblesInRadius(dest.x, dest.z, slamR);
+        // Takeoff dust burst, then launch a crisp 0.36s parabolic flight; slam resolves on landing
+        burstParticles(S.player.x, 0.4, S.player.z, [0.75, 0.62, 0.42], 10, 3.2, 0.35, 0.22, 8);
+        S.player.airborneSkill = 'w_leap';
+        S.player.airborneDuration = 0.36;
+        S.player.airborneTimer = 0.36;
+        S.player.airborneStartX = S.player.x;
+        S.player.airborneStartZ = S.player.z;
+        S.player.airborneEndX = dest.x;
+        S.player.airborneEndZ = dest.z;
+        S.player.airborneY = 0;
+        S.player.airbornePayload = { slamR, rankMult, wpEl };
+        S.player.invulnTimer = Math.max(S.player.invulnTimer || 0, 0.36);
+        S.player.vx = 0;
+        S.player.vz = 0;
+        S.player.moveTarget = null;
         break;
       }
       case 'w_warcry': {
@@ -1479,8 +1618,20 @@
         const originX = S.player.x, originZ = S.player.z;
         const dist = 5.4 * (1 + (S.player.computed.dodgeBonus || 0) / 100);
         const dest = W.resolveMovement(S.map, originX, originZ, Math.sin(aimAngle) * dist, Math.cos(aimAngle) * dist, S.player.radius);
-        S.player.x = dest.x; S.player.z = dest.z;
-        S.player.invulnTimer = 0.35;
+        // Drop the caltrop poison pool at takeoff origin, then soar 0.26s to the landing spot
+        S.player.airborneSkill = 'a_vault';
+        S.player.airborneDuration = 0.26;
+        S.player.airborneTimer = 0.26;
+        S.player.airborneStartX = originX;
+        S.player.airborneStartZ = originZ;
+        S.player.airborneEndX = dest.x;
+        S.player.airborneEndZ = dest.z;
+        S.player.airborneY = 0;
+        S.player.airbornePayload = null;
+        S.player.invulnTimer = Math.max(S.player.invulnTimer || 0, 0.35);
+        S.player.vx = 0;
+        S.player.vz = 0;
+        S.player.moveTarget = null;
         SOA.Audio.play('dodge');
         burstParticles(originX, 0.5, originZ, [0.38, 0.92, 0.65], 14, 4.2, 0.4, 0.2, 8);
         spawnAoE('poison_pool', originX, originZ, 3.0, [0.85, 0.32, 0.24], 3.2, { dmg: Math.round(S.player.computed.dmgMax * 0.48 * rankMult), el: 'poison' });
@@ -1927,6 +2078,19 @@
     if (S.player) {
       S.player.x = customX !== undefined ? customX : map.spawn.x;
       S.player.z = customZ !== undefined ? customZ : map.spawn.z;
+      S.player.y = 0;
+      S.player.airborneTimer = 0;
+      S.player.airborneDuration = 0;
+      S.player.airborneY = 0;
+      S.player.airborneSkill = null;
+      S.player.airborneStartX = S.player.x;
+      S.player.airborneStartZ = S.player.z;
+      S.player.airborneEndX = S.player.x;
+      S.player.airborneEndZ = S.player.z;
+      S.player.airbornePayload = null;
+      S.player.prevRy = S.player.ry || 0;
+      S.player.turnRate = 0;
+      S.player.hitImpulse = 0;
       S.player.moveTarget = null;
       S.player.attackTarget = null;
       S.player.interactTarget = null;
@@ -2450,18 +2614,32 @@
   // --------------------------------------------------------------------------
   // Update Loops (Player, Enemies, Bosses, Projectiles, AoEs, Particles, Loot)
   // --------------------------------------------------------------------------
+  function computePlayerTurnRate(p, prevRy, dt) {
+    const delta = shortestAngleDiff(prevRy, p.ry || 0);
+    const rawTurn = M.clamp(delta / Math.max(0.001, dt), -12, 12);
+    p.turnRate = M.lerp(p.turnRate || 0, rawTurn, 1 - Math.exp(-14 * dt));
+    p.prevRy = p.ry || 0;
+  }
+
   function updatePlayer(dt) {
     const p = S.player;
     if (!p || p.hp <= 0) return;
     ensurePlayerAnimFields(p);
 
     const prevX = p.x, prevZ = p.z;
+    const prevRy = p.prevRy;
 
     // Cooldowns & timers
     if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     if (p.dodgeCd > 0) p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     if (p.anim.hitFlash > 0) p.anim.hitFlash = Math.max(0, p.anim.hitFlash - dt);
     if (p.hitFlinch > 0) p.hitFlinch = Math.max(0, p.hitFlinch - dt * 5.2);
+    if (p.skillAnimTimer > 0) p.skillAnimTimer = Math.max(0, p.skillAnimTimer - dt);
+    if (p.hitImpulse > 0) {
+      p.hitImpulse *= Math.exp(-7.5 * dt);
+      if (p.hitImpulse < 0.01) p.hitImpulse = 0;
+    }
+    if (p.hitstopTimer > 0) p.hitstopTimer = Math.max(0, p.hitstopTimer - dt);
     if (p.comboResetTimer > 0) {
       p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
       if (p.comboResetTimer === 0) {
@@ -2482,6 +2660,74 @@
     }
     for (const k of Object.keys(p.skillCooldowns)) {
       if (p.skillCooldowns[k] > 0) p.skillCooldowns[k] = Math.max(0, p.skillCooldowns[k] - dt);
+    }
+
+    // Parabolic airborne skill flight (Warrior Leap Slam / Archer Shadow Vault)
+    if (p.airborneTimer > 0) {
+      const airDur = Math.max(0.001, p.airborneDuration || 0.3);
+      p.airborneTimer = Math.max(0, p.airborneTimer - dt);
+      const airT = M.clamp(1 - p.airborneTimer / airDur, 0, 1);
+      const arcPeak = p.airborneSkill === 'a_vault' ? 1.45 : 2.65;
+      p.x = M.lerp(p.airborneStartX, p.airborneEndX, airT);
+      p.z = M.lerp(p.airborneStartZ, p.airborneEndZ, airT);
+      p.airborneY = Math.sin(airT * Math.PI) * arcPeak;
+      p.y = p.airborneY;
+      p.vx = (p.x - prevX) / Math.max(0.001, dt);
+      p.vz = (p.z - prevZ) / Math.max(0.001, dt);
+      p.moving = true;
+      p.moveSpeedNorm = 1.0;
+      p.animState = 'airborne';
+      p.anim.state = 'airborne';
+      if (p.airborneTimer > 0) {
+        computePlayerTurnRate(p, prevRy, dt);
+        return;
+      }
+
+      // Touched down: resolve the exact landing skill effect and arc payload
+      const landedSkill = p.airborneSkill;
+      const payload = p.airbornePayload || {};
+      p.x = p.airborneEndX;
+      p.z = p.airborneEndZ;
+      p.y = 0;
+      p.airborneY = 0;
+      p.airborneTimer = 0;
+      p.airborneDuration = 0;
+      p.airborneSkill = null;
+      p.airbornePayload = null;
+      p.moving = false;
+      p.moveSpeedNorm = 0;
+      p.vx = 0;
+      p.vz = 0;
+      if (landedSkill === 'w_leap') {
+        const wRank = (p.skillRanks && p.skillRanks.w_leap) || 1;
+        const rankMult = payload.rankMult !== undefined ? payload.rankMult : (1 + (wRank - 1) * 0.22);
+        const slamR = payload.slamR || (3.8 + (wRank - 1) * 0.3);
+        const wpEl = payload.wpEl !== undefined ? payload.wpEl : getWeaponElement();
+        SOA.Audio.play('heavy_hit');
+        addShake(0.42);
+        spawnAoE('ring', p.x, p.z, slamR, wpEl ? elementColor(wpEl) : [1.0, 0.56, 0.20], 0.42);
+        addDecal('scorch', p.x, p.z, slamR * 0.55, [0.16, 0.10, 0.06], 0.45);
+        burstParticles(p.x, 0.3, p.z, [1.0, 0.58, 0.22], 18, 5.5, 0.55, 0.26, 10);
+        burstParticles(p.x, 0.25, p.z, [0.78, 0.68, 0.52], 10, 3.8, 0.40, 0.22, 9);
+        p.hitstopTimer = Math.max(p.hitstopTimer || 0, 0.035);
+        S.enemies.slice().forEach(en => {
+          if (en.hp > 0 && !en.dead && M.dist2D(p.x, p.z, en.x, en.z) <= slamR) {
+            const { dmg, isCrit } = rollPlayerDamage(1.65 * rankMult);
+            damageEnemy(en, dmg, { isCrit, element: wpEl, heavy: true });
+            en.stunTimer = Math.max(en.stunTimer, 1.8);
+          }
+        });
+        hitDestructiblesInRadius(p.x, p.z, slamR);
+      } else if (landedSkill === 'a_vault') {
+        p.invulnTimer = Math.max(p.invulnTimer || 0, 0.35);
+        burstParticles(p.x, 0.35, p.z, [0.74, 0.68, 0.56], 12, 3.0, 0.34, 0.20, 8);
+      }
+      W.revealFog(S.map, p.x, p.z, 9);
+      computePlayerTurnRate(p, prevRy, dt);
+      if (p.skillAnimTimer <= 0 && p.whirlwindTime <= 0) p.activeSkillId = null;
+      p.animState = 'idle';
+      p.anim.state = 'idle';
+      return;
     }
 
     // Track cursor aim angle smoothly
@@ -2587,6 +2833,8 @@
         addParticle({ x: p.x, y: 0.5, z: p.z, color: [0.8, 0.86, 0.96], size: 0.24, life: 0.24, alpha: 0.45 });
       }
       W.revealFog(S.map, p.x, p.z, 9);
+      computePlayerTurnRate(p, prevRy, dt);
+      if (p.skillAnimTimer <= 0 && p.whirlwindTime <= 0) p.activeSkillId = null;
       return;
     } else {
       p.dodgeRollProgress = 0;
@@ -2697,6 +2945,18 @@
       }
     }
 
+    // If a skill launched us airborne this frame (w_leap / a_vault), hand off to flight next frame
+    if (p.airborneTimer > 0) {
+      p.vx = 0;
+      p.vz = 0;
+      p.moving = true;
+      p.moveSpeedNorm = 1.0;
+      p.animState = 'airborne';
+      p.anim.state = 'airborne';
+      computePlayerTurnRate(p, prevRy, dt);
+      return;
+    }
+
     // Resolve click-to-move direction when keyboard isn't steering
     if (!kb.active && p.moveTarget) {
       const dx = p.moveTarget.x - p.x;
@@ -2725,6 +2985,8 @@
     // Compute smooth displacement telemetry & animation state
     const dispX = p.x - prevX;
     const dispZ = p.z - prevZ;
+    const stepDist = Math.hypot(p.x - prevX, p.z - prevZ);
+    p.strideDist = (p.strideDist || 0) + stepDist;
     const actualSpd = Math.hypot(dispX, dispZ) / Math.max(0.001, dt);
     p.vx = dispX / Math.max(0.001, dt);
     p.vz = dispZ / Math.max(0.001, dt);
@@ -2761,12 +3023,30 @@
       p.animState = 'idle';
     }
     p.anim.state = p.animState;
+
+    // Smooth angular turn velocity for animation lean/twist
+    computePlayerTurnRate(p, prevRy, dt);
+
+    // Clear active skill once its animation arc ends (unless channeling whirlwind / airborne)
+    if (p.skillAnimTimer <= 0 && p.whirlwindTime <= 0 && p.airborneTimer <= 0) {
+      p.activeSkillId = null;
+    }
   }
 
   function updateEnemies(dt) {
     const p = S.player;
     if (!p) return;
     S.bossActive = null;
+
+    const syncEnemyKinematics = (en, prevX, prevZ) => {
+      const dx = en.x - prevX;
+      const dz = en.z - prevZ;
+      en.strideDist = (en.strideDist || 0) + Math.hypot(dx, dz);
+      const invDt = 1 / Math.max(0.001, dt);
+      const k = 1 - Math.exp(-16 * dt);
+      en.vx = M.lerp(en.vx || 0, dx * invDt, k);
+      en.vz = M.lerp(en.vz || 0, dz * invDt, k);
+    };
 
     for (let i = S.enemies.length - 1; i >= 0; i--) {
       const en = S.enemies[i];
@@ -2802,14 +3082,29 @@
       if (en.hitFlash > 0) en.hitFlash = Math.max(0, en.hitFlash - dt);
       if (en.anim && en.anim.hitFlash > 0) en.anim.hitFlash = Math.max(0, en.anim.hitFlash - dt);
       if (en.hitFlinch > 0) en.hitFlinch = Math.max(0, en.hitFlinch - dt * 5.0);
+      if (en.hitImpulse > 0) {
+        en.hitImpulse *= Math.exp(-7.5 * dt);
+        if (en.hitImpulse < 0.01) en.hitImpulse = 0;
+      }
+      if (en.attackStrikeTimer > 0) en.attackStrikeTimer = Math.max(0, en.attackStrikeTimer - dt);
+      if (en.attackRecoveryTimer > 0) en.attackRecoveryTimer = Math.max(0, en.attackRecoveryTimer - dt);
+      // 3-stage attack animation: strike leads into recovery, driving swingProgress 0 -> 1 smoothly
+      let strikeSwing = 0;
+      if (en.attackStrikeTimer > 0) {
+        const sDur = Math.max(0.01, en.attackStrikeDuration || 0.22);
+        strikeSwing = 0.60 * (1 - en.attackStrikeTimer / sDur);
+      } else if (en.attackRecoveryTimer > 0) {
+        strikeSwing = 0.60 + 0.40 * (1 - en.attackRecoveryTimer / 0.26);
+      }
+      const strikeActive = en.attackStrikeTimer > 0 || en.attackRecoveryTimer > 0;
       if (en.attackTimer > 0) {
         en.attackTimer = Math.max(0, en.attackTimer - dt);
         const adur = en.attackDuration || 0.34;
         en.attackPhase = M.clamp(1 - en.attackTimer / adur, 0, 1);
-        if (en.anim) en.anim.swingProgress = en.attackTimer > 0 ? en.attackPhase : 0;
+        if (en.anim) en.anim.swingProgress = strikeActive ? M.clamp(strikeSwing, 0, 1) : (en.attackTimer > 0 ? en.attackPhase : 0);
       } else {
         en.attackPhase = 0;
-        if (en.anim) en.anim.swingProgress = 0;
+        if (en.anim) en.anim.swingProgress = strikeActive ? M.clamp(strikeSwing, 0, 1) : 0;
       }
 
       // DoTs (Burn / Poison)
@@ -2842,15 +3137,19 @@
           spawnMinion: spawnEnemy,
           toast,
           clampToWalkable: (x, z, r) => W.resolveMovement(S.map, x, z, 0, 0, r)
-        })) continue;
+        })) {
+          syncEnemyKinematics(en, prevX, prevZ);
+          continue;
+        }
       }
 
       if (en.stunTimer > 0) {
         en.windupTimer = 0;
         en.telegraphGlint = 0;
         en.stunTimer -= dt;
-        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moving = false;
         en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-12 * dt));
+        syncEnemyKinematics(en, prevX, prevZ);
         en.animState = 'hit';
         if (en.anim) en.anim.state = 'hit';
         continue;
@@ -2859,8 +3158,9 @@
         en.windupTimer = 0;
         en.telegraphGlint = 0;
         en.freezeTimer -= dt;
-        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moving = false;
         en.moveSpeedNorm = 0;
+        syncEnemyKinematics(en, prevX, prevZ);
         continue;
       }
       if (en.chillTimer > 0) en.chillTimer -= dt;
@@ -2869,8 +3169,9 @@
       const dist = M.dist2D(en.x, en.z, p.x, p.z);
       if (dist <= en.aggroRange) en.aggro = true;
       if (!en.aggro) {
-        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moving = false;
         en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-10 * dt));
+        syncEnemyKinematics(en, prevX, prevZ);
         en.animState = 'idle';
         if (en.anim) en.anim.state = 'idle';
         continue;
@@ -2898,21 +3199,25 @@
           en.ry = en.windupAimAngle;
           en.aimAngle = en.windupAimAngle;
         }
-        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moving = false;
         en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-12 * dt));
         en.animState = 'windup';
         if (en.anim) en.anim.state = 'windup';
         if (en.windupTimer > 0) {
           if (en.anim) en.anim.swingProgress = 0;
+          syncEnemyKinematics(en, prevX, prevZ);
           continue;
         }
-        // Strike release
+        // Strike release: 3-stage attack (strike 0.22s -> recovery 0.26s) drives swingProgress
         en.windupTimer = 0;
         en.telegraphGlint = 0;
         const releaseAim = (en.windupAimAngle !== undefined && en.windupAimAngle !== null) ? en.windupAimAngle : ang;
         en.attackDuration = 0.34;
         en.attackTimer = 0.34;
         en.attackPhase = 0;
+        en.attackStrikeDuration = 0.22;
+        en.attackStrikeTimer = 0.22;
+        en.attackRecoveryTimer = 0.26;
         en.attackCd = en.maxAttackCd;
         en.attackCombo = ((en.attackCombo || 0) + 1) % 3;
         if (en.anim) { en.anim.state = 'attack'; en.anim.swing = 1.0; en.anim.swingProgress = 0; }
@@ -2941,6 +3246,7 @@
             }
           }
         }
+        syncEnemyKinematics(en, prevX, prevZ);
         continue;
       }
 
@@ -3010,11 +3316,10 @@
         }
       }
 
-      // Smooth enemy velocity & walk phase telemetry
+      // Smooth enemy velocity, stride distance & walk phase telemetry
       const eDisp = Math.hypot(en.x - prevX, en.z - prevZ);
       const eSpd = eDisp / Math.max(0.001, dt);
-      en.vx = (en.x - prevX) / Math.max(0.001, dt);
-      en.vz = (en.z - prevZ) / Math.max(0.001, dt);
+      syncEnemyKinematics(en, prevX, prevZ);
       const eNorm = M.clamp(eSpd / Math.max(1.0, en.speed || 3.5), 0, 1);
       en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, eNorm, 1 - Math.exp(-14 * dt));
       en.moving = en.moveSpeedNorm > 0.1;
@@ -3044,6 +3349,9 @@
         en.attackDuration = 0.34;
         en.attackTimer = 0.34;
         en.attackPhase = 0;
+        en.attackStrikeDuration = 0.22;
+        en.attackStrikeTimer = 0.22;
+        en.attackRecoveryTimer = 0.26;
         if (en.anim) {
           en.anim.state = 'attack';
           en.anim.swing = 1.0;
@@ -3063,7 +3371,8 @@
       }
       if (en.anim && en.anim.swing > 0) en.anim.swing = Math.max(0, en.anim.swing - dt * 4);
 
-      en.animState = en.windupTimer > 0 ? 'windup' : (en.attackTimer > 0 ? 'attack' : (en.hitFlinch > 0.55 ? 'hit' : (en.moving ? 'run' : 'idle')));
+      const enemyStriking = en.attackTimer > 0 || en.attackStrikeTimer > 0 || en.attackRecoveryTimer > 0;
+      en.animState = en.windupTimer > 0 ? 'windup' : (enemyStriking ? 'attack' : (en.hitFlinch > 0.55 ? 'hit' : (en.moving ? 'run' : 'idle')));
       if (en.anim) en.anim.state = en.animState;
     }
     syncBossAudioTheme(S.bossActive);
@@ -3516,7 +3825,7 @@
 
   function triggerDodge() {
     const p = S.player;
-    if (!p || p.hp <= 0 || p.dodgeCd > 0 || p.dodgeTimer > 0) return false;
+    if (!p || p.hp <= 0 || p.airborneTimer > 0 || p.dodgeCd > 0 || p.dodgeTimer > 0) return false;
 
     // Directional Dodge Roll: rolls in WASD/Arrow movement direction if moving, otherwise toward mouse cursor
     const kb = getKeyboardMoveVector();
