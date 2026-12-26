@@ -9,6 +9,8 @@ const jsOrder = [
   '00_constants.js',
   '01_textures.js',
   '02_meshes.js',
+  '03a_anim.js',
+  '03b_anim_enemies.js',
   '03_renderer.js',
   '04_audio.js',
   '05_items.js',
