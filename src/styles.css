@@ -4006,3 +4006,630 @@ html, body {
   border-radius: 2px;
   padding: 0 5px;
 }
+
+/* ============================================================================
+   PASS 4 — DIABLO II: RESURRECTED CARVED GOTHIC HUD, GLASS ORBS & BANNER FIX
+   Single-instance zone banners, hammered antique-bronze orb bezels, blown-glass
+   crimson/sapphire spheres, chiselled basalt action deck & smoked-obsidian
+   title plaques with hammered iron-and-gold gothic corner brackets.
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. ZONE BANNERS: ONE AT A TIME + BOSS FRAMING CLEARANCE
+   ---------------------------------------------------------------------------- */
+#toast-container {
+  gap: 4px;
+  transition: opacity 0.2s ease, top 0.2s ease;
+}
+
+.soa-toast.is-zone {
+  padding: 6px 46px 7px;
+  background:
+    linear-gradient(90deg,
+      transparent 0%,
+      rgba(9, 7, 11, 0.86) 16%,
+      rgba(16, 12, 16, 0.95) 50%,
+      rgba(9, 7, 11, 0.86) 84%,
+      transparent 100%);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.88));
+}
+
+.soa-toast.is-zone::before,
+.soa-toast.is-zone::after {
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(110, 86, 52, 0.55) 14%,
+    var(--toast-color, #e4c475) 50%,
+    rgba(110, 86, 52, 0.55) 86%,
+    transparent 100%);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--toast-color, #e4c475) 42%, transparent);
+}
+
+.soa-toast.is-zone .soa-toast-title {
+  font-size: 17.5px;
+  letter-spacing: 0.17em;
+  color: var(--toast-color, #e4c475);
+  text-shadow:
+    0 2px 5px #000,
+    0 0 18px color-mix(in srgb, var(--toast-color, #e4c475) 55%, transparent);
+}
+
+.soa-toast.is-zone .soa-toast-sub {
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #cfc1a6;
+}
+
+/* Boss framing clearance: when a boss encounter is live the zone banner becomes a
+   single-line whisper tucked directly under the boss health bar — never stacked,
+   never covering the boss silhouette at centre-screen. */
+#toast-container.boss-clear {
+  top: 112px;
+  width: min(360px, 68vw);
+}
+
+#toast-container.boss-clear .soa-toast.is-zone.boss-compact {
+  padding: 1px 24px 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(8, 6, 10, 0.58) 24%,
+    rgba(11, 8, 12, 0.74) 50%,
+    rgba(8, 6, 10, 0.58) 76%,
+    transparent 100%);
+  filter: none;
+  animation: zoneBossCompact 1.6s ease forwards;
+}
+
+#toast-container.boss-clear .soa-toast.is-zone.boss-compact::before,
+#toast-container.boss-clear .soa-toast.is-zone.boss-compact::after {
+  display: none;
+}
+
+#toast-container.boss-clear .soa-toast.is-zone.boss-compact .soa-toast-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: color-mix(in srgb, var(--toast-color, #e4c475) 68%, #9a8e7c);
+  text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.92);
+  opacity: 0.9;
+}
+
+@keyframes zoneBossCompact {
+  0%   { opacity: 0; transform: translateY(-4px); }
+  14%  { opacity: 0.9; transform: translateY(0); }
+  62%  { opacity: 0.86; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+
+/* ----------------------------------------------------------------------------
+   2. HEALTH & MANA ORBS — HAMMERED BRONZE / BLACKENED IRON BEZEL + BLOWN GLASS
+   ---------------------------------------------------------------------------- */
+.orb-unit::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 224px;
+  height: 224px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.orb-unit.left::before {
+  background: radial-gradient(circle,
+    rgba(196, 22, 16, 0.34) 0%,
+    rgba(110, 10, 10, 0.16) 40%,
+    rgba(0, 0, 0, 0) 70%);
+}
+
+.orb-unit.right::before {
+  background: radial-gradient(circle,
+    rgba(26, 78, 224, 0.36) 0%,
+    rgba(12, 40, 140, 0.16) 40%,
+    rgba(0, 0, 0, 0) 70%);
+}
+
+.orb-ring {
+  padding: 7px;
+  background:
+    /* Inner antique-bronze bevel lip hugging the glass sphere */
+    radial-gradient(circle at 50% 50%,
+      #050405 0 60px,
+      #17110c 62px,
+      #6a4f2c 64px,
+      #c9a468 65.6px,
+      #f4d99e 67px,
+      #8f6d3b 68.6px,
+      #2b1f15 70px,
+      #070506 71px),
+    /* Hammered blackened-iron facets catching firelight */
+    repeating-conic-gradient(from -10deg,
+      rgba(214, 184, 128, 0.20) 0deg 2.4deg,
+      rgba(0, 0, 0, 0.52) 2.4deg 5.2deg,
+      rgba(96, 78, 56, 0.14) 5.2deg 8.6deg,
+      rgba(4, 4, 6, 0.50) 8.6deg 12deg),
+    radial-gradient(circle at 32% 22%, #6f604c 0%, #3a3129 34%, #19151a 68%, #060507 100%);
+  border: 2px solid #241b14;
+  box-shadow:
+    inset 0 2px 4px rgba(255, 228, 174, 0.34),
+    inset 3px 0 6px rgba(255, 214, 150, 0.10),
+    inset -4px -6px 14px rgba(0, 0, 0, 0.98),
+    inset 0 0 0 2px rgba(6, 5, 7, 0.92),
+    0 0 0 2px #060507,
+    0 0 0 3.5px #3d3022,
+    0 0 0 4.5px #090708,
+    0 14px 30px rgba(0, 0, 0, 0.97),
+    0 0 26px rgba(0, 0, 0, 0.92);
+}
+
+/* Twelve hammered bronze rivet studs recessed into the bezel band */
+.orb-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    repeating-conic-gradient(from 14deg,
+      rgba(255, 238, 196, 0.96) 0deg 2.1deg,
+      rgba(148, 104, 50, 0.94) 2.1deg 4.5deg,
+      rgba(12, 9, 7, 0.98) 4.5deg 7.3deg,
+      transparent 7.3deg 30deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%,
+    transparent 0 64.2px,
+    #000 64.8px 68.2px,
+    transparent 69px);
+  mask-image: radial-gradient(circle at 50% 50%,
+    transparent 0 64.2px,
+    #000 64.8px 68.2px,
+    transparent 69px);
+  filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.96));
+}
+
+/* Deep inner seat bevel: glass sphere sits sunk inside dark hammered metal */
+.orb-ring::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(8, 6, 8, 0.94);
+  box-shadow:
+    inset 0 3px 11px rgba(0, 0, 0, 0.88),
+    inset 0 -2px 6px rgba(255, 214, 160, 0.10),
+    0 0 0 1px rgba(214, 180, 118, 0.42),
+    0 0 0 2px rgba(6, 5, 7, 0.92),
+    0 0 12px rgba(0, 0, 0, 0.92);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.orb-canvas {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  border-radius: 50%;
+  filter: saturate(1.06) contrast(1.05);
+}
+
+.orb-val {
+  font-size: 14.5px;
+  color: #fff6e6;
+  text-shadow:
+    0 1px 2px #000,
+    0 2px 5px #000,
+    0 0 9px rgba(0, 0, 0, 0.98),
+    0 0 16px rgba(0, 0, 0, 0.95);
+}
+
+.orb-label {
+  color: rgba(242, 226, 198, 0.86);
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+}
+
+/* ----------------------------------------------------------------------------
+   3. CARVED BASALT ACTION BAR, RECESSED SLOT WELLS, IRON RIVETS & GOLD FILIGREE
+   ---------------------------------------------------------------------------- */
+.hud-center {
+  padding: 7px 28px 9px;
+  background:
+    /* Tarnished antique-gold hairline corner filigree brackets */
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) left 4px top 4px / 24px 1px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) left 4px top 4px / 1px 15px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) right 4px top 4px / 24px 1px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) right 4px top 4px / 1px 15px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) left 4px bottom 4px / 24px 1px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) left 4px bottom 4px / 1px 15px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) right 4px bottom 4px / 24px 1px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.66), rgba(120, 94, 56, 0.50)) right 4px bottom 4px / 1px 15px no-repeat,
+    /* Chiselled basalt planes: cool moonlit top lip falling into soot shadow */
+    radial-gradient(ellipse at 14% 0%, rgba(190, 184, 174, 0.13), transparent 46%),
+    radial-gradient(ellipse at 86% 0%, rgba(172, 166, 158, 0.11), transparent 46%),
+    linear-gradient(180deg,
+      rgba(104, 96, 88, 0.44) 0%,
+      rgba(32, 29, 32, 0.74) 13%,
+      rgba(16, 14, 18, 0.92) 54%,
+      rgba(7, 6, 9, 0.97) 100%),
+    var(--tex-stone-dark);
+  background-color: #131015;
+  background-size:
+    24px 1px, 1px 15px, 24px 1px, 1px 15px,
+    24px 1px, 1px 15px, 24px 1px, 1px 15px,
+    100% 100%, 100% 100%, 100% 100%, 220px 220px;
+  background-position:
+    left 4px top 4px, left 4px top 4px, right 4px top 4px, right 4px top 4px,
+    left 4px bottom 4px, left 4px bottom 4px, right 4px bottom 4px, right 4px bottom 4px,
+    0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  border-top: 3px solid #6f655c;
+  border-bottom: 5px solid #0b090c;
+  border-left: 2px solid #463c33;
+  border-right: 2px solid #463c33;
+  box-shadow:
+    inset 0 2px 0 rgba(232, 226, 214, 0.24),
+    inset 0 6px 0 rgba(10, 8, 11, 0.72),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.97),
+    inset 20px 0 24px -14px rgba(0, 0, 0, 0.96),
+    inset -20px 0 24px -14px rgba(0, 0, 0, 0.96),
+    0 0 0 1px #050406,
+    0 -1px 0 1px #2a231d,
+    0 -3px 14px rgba(0, 0, 0, 0.86);
+}
+
+/* Tarnished gold hairline double-filigree running along the top lip */
+.hud-center::after {
+  top: 1px;
+  left: 12px;
+  right: 12px;
+  height: 3px;
+  background:
+    linear-gradient(90deg,
+      transparent 0%,
+      rgba(140, 110, 62, 0.55) 8%,
+      rgba(224, 190, 122, 0.86) 26%,
+      rgba(255, 238, 190, 0.96) 50%,
+      rgba(224, 190, 122, 0.86) 74%,
+      rgba(140, 110, 62, 0.55) 92%,
+      transparent 100%);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.95), 0 0 8px rgba(214, 172, 96, 0.30);
+  opacity: 0.92;
+}
+
+/* Central forged bronze-gold crest lozenge */
+.hud-center::before {
+  top: -9px;
+  width: 15px;
+  height: 15px;
+  background: linear-gradient(135deg, #f4dc9c 0%, #c79f5c 34%, #7a5a2a 62%, #2a1c0e 100%);
+  border: 1px solid #f8e7b6;
+  box-shadow:
+    0 0 0 1px #20160c,
+    0 0 10px rgba(226, 178, 92, 0.44),
+    0 3px 8px rgba(0, 0, 0, 0.96);
+}
+
+/* Dark forged-iron corner rivets with firelit bronze crowns */
+.hud-rivet {
+  width: 8px;
+  height: 8px;
+  z-index: 4;
+  background: radial-gradient(circle at 34% 28%,
+    #f0d9a4 0%,
+    #b18c52 26%,
+    #5c4526 52%,
+    #241a12 78%,
+    #070506 100%);
+  box-shadow:
+    0 0 0 1px #060506,
+    0 1px 0 1px rgba(214, 190, 148, 0.16),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.9),
+    0 2px 4px rgba(0, 0, 0, 0.94);
+}
+.hud-rivet.tl { top: 5px; left: 9px; }
+.hud-rivet.tr { top: 5px; right: 9px; }
+.hud-rivet.bl { bottom: 5px; left: 9px; }
+.hud-rivet.br { bottom: 5px; right: 9px; }
+
+/* Recessed, beveled skill & potion slot wells */
+.skill-slot,
+.belt-slot {
+  border: 1px solid #120f10;
+  border-radius: 2px;
+  background-color: #060507;
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(72, 60, 48, 0.24) 0%, rgba(6, 5, 8, 0.88) 78%),
+    var(--tex-soot-leather);
+  background-size: 100% 100%, 128px 128px;
+  box-shadow:
+    0 1px 0 rgba(214, 198, 170, 0.22),
+    0 -1px 0 rgba(0, 0, 0, 0.94),
+    0 0 0 1px #3d3226,
+    0 0 0 2px #070607,
+    inset 0 3px 6px rgba(0, 0, 0, 0.98),
+    inset 0 -1px 0 rgba(178, 150, 100, 0.16),
+    inset 3px 0 6px rgba(0, 0, 0, 0.88),
+    inset -3px 0 6px rgba(0, 0, 0, 0.88),
+    0 4px 8px rgba(0, 0, 0, 0.86);
+}
+
+.skill-slot:hover,
+.belt-slot:hover {
+  border-color: #c2a066;
+  box-shadow:
+    0 1px 0 rgba(232, 212, 176, 0.28),
+    0 0 0 1px #8a6c3c,
+    0 0 12px rgba(228, 190, 112, 0.36),
+    inset 0 3px 6px rgba(0, 0, 0, 0.94),
+    inset 0 0 12px rgba(255, 206, 128, 0.12);
+}
+
+.skill-slot.dodge-slot {
+  border-color: #4f6778;
+}
+
+/* Carved bronze-iron divider pillar with gilded lozenge */
+.hud-divider {
+  width: 9px;
+  background: linear-gradient(90deg,
+    #070608 0%,
+    #3f362d 26%,
+    #7a6a53 46%,
+    #d0b074 50%,
+    #6a583e 56%,
+    #2b241e 78%,
+    #070608 100%);
+  border-left: 1px solid rgba(232, 202, 142, 0.18);
+  border-right: 1px solid rgba(0, 0, 0, 0.94);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.95), inset 0 0 2px rgba(0, 0, 0, 0.8);
+}
+
+.hud-divider::after {
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(135deg, #f3d896, #b48a48 46%, #4d3516 100%);
+  border: 1px solid #17110b;
+  box-shadow:
+    0 0 0 1px rgba(214, 172, 96, 0.32),
+    0 0 6px rgba(214, 172, 96, 0.34),
+    0 1px 4px #000;
+}
+
+/* Recessed XP track & hammered iron/gold level medallion */
+.xp-bar-track {
+  background-color: #050406;
+  background-image: var(--tex-soot-leather);
+  background-size: 128px 128px;
+  border: 1px solid #0c0a0c;
+  box-shadow:
+    0 1px 0 rgba(207, 190, 160, 0.16),
+    0 0 0 1px #3a2f24,
+    inset 0 3px 7px #000,
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.hud-level-badge {
+  background-color: #1c1612;
+  background-image:
+    radial-gradient(circle at 34% 26%, rgba(214, 178, 108, 0.72), rgba(90, 66, 34, 0.82) 34%, rgba(24, 18, 12, 0.96) 68%, #070506 100%),
+    var(--tex-iron-grit);
+  background-size: 100% 100%, 128px 128px;
+  border: 2px solid #b08c54;
+  color: #f4e4c2;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 238, 196, 0.44),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.92),
+    0 0 0 1px #070506,
+    0 0 0 2px #46341e,
+    0 2px 8px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(255, 206, 120, 0.35);
+}
+
+/* ----------------------------------------------------------------------------
+   4. TITLE SCREEN — SMOKED-OBSIDIAN PLAQUES, IRON-AND-GOLD CORNER BRACKETS
+      (keeps the moonlit campfire diorama & central fire glowing behind the UI)
+   ---------------------------------------------------------------------------- */
+#title-screen {
+  padding: 8px 22px 10px;
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 48%,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(5, 4, 7, 0.26) 70%,
+      rgba(4, 3, 5, 0.80) 100%),
+    linear-gradient(180deg,
+      rgba(4, 3, 7, 0.74) 0%,
+      rgba(5, 4, 8, 0.30) 12%,
+      transparent 24%,
+      transparent 72%,
+      rgba(4, 3, 6, 0.84) 100%);
+}
+
+.title-header {
+  position: relative;
+  padding: 10px 86px 14px;
+  background:
+    radial-gradient(ellipse 78% 104% at 50% 50%,
+      rgba(8, 7, 11, 0.86) 0%,
+      rgba(9, 8, 12, 0.62) 56%,
+      rgba(7, 6, 10, 0) 100%);
+}
+
+.title-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 48px;
+  pointer-events: none;
+  background:
+    /* Tarnished gold top & bottom hairlines */
+    linear-gradient(90deg, transparent 0%, rgba(120, 95, 56, 0.50) 12%, rgba(226, 194, 132, 0.76) 50%, rgba(120, 95, 56, 0.50) 88%, transparent 100%) left top / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent 0%, rgba(120, 95, 56, 0.42) 12%, rgba(226, 194, 132, 0.58) 50%, rgba(120, 95, 56, 0.42) 88%, transparent 100%) left bottom / 100% 1px no-repeat,
+    /* Hammered iron-and-gold gothic corner brackets */
+    linear-gradient(rgba(226, 190, 126, 0.88), rgba(140, 106, 58, 0.88)) left top / 26px 2px no-repeat,
+    linear-gradient(rgba(226, 190, 126, 0.88), rgba(150, 116, 64, 0.88)) left top / 2px 15px no-repeat,
+    linear-gradient(rgba(140, 106, 58, 0.88), rgba(226, 190, 126, 0.88)) left bottom / 26px 2px no-repeat,
+    linear-gradient(rgba(226, 190, 126, 0.88), rgba(150, 116, 64, 0.88)) left bottom / 2px 15px no-repeat,
+    linear-gradient(rgba(226, 190, 126, 0.88), rgba(140, 106, 58, 0.88)) right top / 26px 2px no-repeat,
+    linear-gradient(rgba(150, 116, 64, 0.88), rgba(226, 190, 126, 0.88)) right top / 2px 15px no-repeat,
+    linear-gradient(rgba(140, 106, 58, 0.88), rgba(226, 190, 126, 0.88)) right bottom / 26px 2px no-repeat,
+    linear-gradient(rgba(150, 116, 64, 0.88), rgba(226, 190, 126, 0.88)) right bottom / 2px 15px no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.92));
+}
+
+.title-subtitle {
+  color: #d6be90;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 14px rgba(255, 140, 48, 0.16);
+}
+
+.title-bottom {
+  gap: 8px;
+}
+
+/* Smoked-obsidian translucent class plaques with hammered iron & gold brackets */
+.class-card {
+  position: relative;
+  background-color: rgba(10, 9, 13, 0.62);
+  background-image:
+    linear-gradient(180deg, rgba(30, 26, 32, 0.62) 0%, rgba(8, 7, 11, 0.80) 100%),
+    var(--tex-stone-dark);
+  background-size: 100% 100%, 220px 220px;
+  border: 1px solid rgba(94, 76, 52, 0.62);
+  border-top: 2px solid color-mix(in srgb, var(--card-accent, #8f744c) 48%, #3c332b);
+  box-shadow:
+    inset 0 1px 0 rgba(238, 220, 184, 0.14),
+    inset 0 0 24px rgba(0, 0, 0, 0.74),
+    0 0 0 1px rgba(5, 4, 6, 0.94),
+    0 8px 26px rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(4px) saturate(0.94);
+}
+
+.class-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+.class-card::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(rgba(214, 178, 112, 0.86), rgba(120, 94, 56, 0.86)) left top / 14px 1.5px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.86), rgba(120, 94, 56, 0.86)) left top / 1.5px 11px no-repeat,
+    linear-gradient(rgba(120, 94, 56, 0.86), rgba(214, 178, 112, 0.86)) right top / 14px 1.5px no-repeat,
+    linear-gradient(rgba(120, 94, 56, 0.86), rgba(214, 178, 112, 0.86)) right top / 1.5px 11px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.86), rgba(120, 94, 56, 0.86)) left bottom / 14px 1.5px no-repeat,
+    linear-gradient(rgba(214, 178, 112, 0.86), rgba(120, 94, 56, 0.86)) left bottom / 1.5px 11px no-repeat,
+    linear-gradient(rgba(120, 94, 56, 0.86), rgba(214, 178, 112, 0.86)) right bottom / 14px 1.5px no-repeat,
+    linear-gradient(rgba(120, 94, 56, 0.86), rgba(214, 178, 112, 0.86)) right bottom / 1.5px 11px no-repeat;
+  opacity: 0.72;
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+
+.class-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 224, 160, 0.07) 0%, transparent 16%, transparent 84%, rgba(0, 0, 0, 0.38) 100%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 7px);
+  opacity: 0.7;
+}
+
+.class-card:hover {
+  border-color: color-mix(in srgb, var(--card-accent, #c9a468) 55%, #8f744c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 180, 0.18),
+    inset 0 0 24px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(5, 4, 6, 0.96),
+    0 0 18px color-mix(in srgb, var(--card-accent, #c9a468) 30%, transparent),
+    0 12px 30px rgba(0, 0, 0, 0.9);
+}
+
+.class-card:hover::before,
+.class-card.selected::before {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--card-accent, #c9a468) 62%, transparent));
+}
+
+.class-card.selected {
+  border-color: color-mix(in srgb, var(--card-accent, #b99b66) 66%, #6a5432);
+  border-top-width: 2px;
+  background-color: rgba(12, 10, 14, 0.72);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--card-accent, #c89c36) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(30, 25, 29, 0.76) 0%, rgba(9, 8, 12, 0.90) 100%),
+    var(--tex-stone-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 172, 0.16),
+    inset 0 0 26px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(5, 4, 6, 0.96),
+    0 0 0 2px color-mix(in srgb, var(--card-accent, #b99b66) 34%, transparent),
+    0 0 22px color-mix(in srgb, var(--card-accent, #b99b66) 30%, transparent),
+    0 10px 30px rgba(0, 0, 0, 0.92);
+}
+
+.class-card-head {
+  border-bottom: 1px solid color-mix(in srgb, var(--card-accent, #8f744c) 34%, rgba(60, 50, 40, 0.4));
+  padding-bottom: 3px;
+}
+
+.class-card-name {
+  letter-spacing: 0.10em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.94), 0 0 12px rgba(0, 0, 0, 0.72);
+}
+
+.class-card.selected .class-card-name {
+  color: color-mix(in srgb, var(--card-accent, #e4c475) 42%, #f3e6cc);
+  text-shadow: 0 2px 4px #000, 0 0 14px color-mix(in srgb, var(--card-accent, #e4c475) 45%, transparent);
+}
+
+.class-card-lore {
+  color: #b6aa94;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.class-stats-row {
+  background-color: rgba(6, 5, 8, 0.72);
+  background-image: var(--tex-soot-leather);
+  background-size: 128px 128px;
+  border: 1px solid rgba(58, 48, 38, 0.8);
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.92),
+    0 1px 0 rgba(214, 190, 148, 0.10);
+}
+
+.class-skill-mini {
+  border: 1px solid #4a3c2c;
+  background-color: #070608;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.96),
+    0 0 0 1px #0a0809,
+    0 0 0 2px rgba(70, 56, 40, 0.7),
+    0 1px 0 rgba(214, 190, 148, 0.14);
+}
+
+.class-skill-mini img {
+  filter: saturate(1.05) contrast(1.04);
+}
+
+/* Keep the diorama's central campfire clear on shorter viewports */
+@media (max-height: 760px) {
+  .title-header {
+    padding: 6px 78px 8px;
+  }
+  .title-logo {
+    font-size: clamp(26px, 3.6vw, 40px);
+  }
+  .class-card {
+    padding: 6px 10px 6px;
+  }
+  #toast-container.boss-clear {
+    top: 104px;
+  }
+}
