@@ -58,6 +58,15 @@
   let drumStep = 0;
   let celloVoices = [];
 
+  // Spatial SFX state (world-coordinate attenuation & distance reverb lilt)
+  let spatialRevBoost = 0;
+
+  // Per-boss adaptive music stem state
+  let bossThemeOverride = null; // explicit override from setBossTheme(): 'malakor'|'morvath'|'azrael'|null
+  let activeBossTheme = null;   // theme currently sounding
+  let bossStem = null;          // active stem graph { theme, bus, nodes, sources, timers }
+  const pendingDisposeTimers = new Set();
+
   const lastPlayed = Object.create(null);
 
   // Per-SFX minimum interval (ms) to avoid phase-stacking distortion
@@ -123,10 +132,82 @@
     const p = clamp(panVal || 0, -1, 1);
     if (ctx && typeof ctx.createStereoPanner === 'function') {
       const node = ctx.createStereoPanner();
-      node.pan.value = p;
+      if (node.pan) {
+        try {
+          if (typeof node.pan.setTargetAtTime === 'function') {
+            node.pan.setTargetAtTime(p, ctx.currentTime, 0.012);
+          } else {
+            node.pan.value = p;
+          }
+        } catch (e) {
+          try { node.pan.value = p; } catch (e2) {}
+        }
+      }
       return node;
     }
     return ctx.createGain();
+  }
+
+  // Resolve SFX stereo pan: honour explicit/spatial pan (including true centre 0),
+  // otherwise fall back to the original subtle random stereo spread.
+  function resolvePan(pan, jitter) {
+    if (typeof pan === 'number' && isFinite(pan)) return clamp(pan, -1, 1);
+    return jitter ? randRange(-jitter, jitter) : 0;
+  }
+
+  function sfxRev(revOpt) {
+    const base = revOpt || 0;
+    if (base <= 0) return base;
+    return clamp(base + spatialRevBoost, 0, 1.0);
+  }
+
+  // Zero-leak node cleanup helpers
+  function safeDisconnect(nodes) {
+    if (!nodes) return;
+    if (typeof nodes.disconnect === 'function') {
+      try { nodes.disconnect(); } catch (e) {}
+      return;
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n) continue;
+      try { if (typeof n.disconnect === 'function') n.disconnect(); } catch (e) {}
+    }
+  }
+
+  // Runs once when the first source of a voice ends, disconnecting its entire temp graph.
+  function attachVoiceCleanup(sources, nodes) {
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      safeDisconnect(nodes);
+    };
+    if (!sources) return;
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      if (!s) continue;
+      try { s.onended = cleanup; } catch (e) {}
+    }
+  }
+
+  function scheduleDispose(fn, delayMs) {
+    const id = global.setTimeout(() => {
+      pendingDisposeTimers.delete(id);
+      try { fn(); } catch (e) {}
+    }, Math.max(0, delayMs));
+    pendingDisposeTimers.add(id);
+    return id;
+  }
+
+  function normalizeBossId(id) {
+    if (id === null || id === undefined || id === false || id === '' || id === 0) return null;
+    const s = String(id).trim().toLowerCase();
+    if (!s || s === 'none' || s === 'false' || s === 'null' || s === 'undefined' || s === 'off') return null;
+    if (s === 'malakor' || s === 'archbishop' || s === 'boss_archbishop' || s.indexOf('malakor') !== -1 || s.indexOf('archbishop') !== -1) return 'malakor';
+    if (s === 'morvath' || s === 'plague_warden' || s === 'warden' || s === 'boss_warden' || s.indexOf('morvath') !== -1 || s.indexOf('warden') !== -1 || s.indexOf('plague') !== -1) return 'morvath';
+    if (s === 'azrael' || s === 'dread_lord' || s === 'dreadlord' || s === 'boss_dreadlord' || s === 'boss_dread_lord' || s.indexOf('azrael') !== -1 || s.indexOf('dread') !== -1) return 'azrael';
+    return null;
   }
 
   function isBossCurrentlyActive() {
@@ -136,6 +217,30 @@
     if (st.mode && st.mode !== 'playing') return false;
     if (st.bossActive) return true;
     return false;
+  }
+
+  // Determine the boss theme that should currently play:
+  // explicit override -> live SOA.State.bossActive -> biome fallback for boolean boss flag.
+  function detectActiveBossTheme() {
+    if (bossThemeOverride) return bossThemeOverride;
+    if (!isBossCurrentlyActive()) return null;
+    const st = SOA.State;
+    const boss = st && st.bossActive;
+    if (boss && typeof boss === 'object') {
+      const fields = [boss.typeId, boss.meshType, boss._bossKey, boss.id, boss.name];
+      for (let i = 0; i < fields.length; i++) {
+        const norm = normalizeBossId(fields[i]);
+        if (norm) return norm;
+      }
+    } else if (typeof boss === 'string') {
+      const norm = normalizeBossId(boss);
+      if (norm) return norm;
+    }
+    const biome = currentBiome || (st && (st.biomeId || st.biome)) || null;
+    if (biome === 'cathedral') return 'malakor';
+    if (biome === 'catacombs') return 'morvath';
+    if (biome === 'molten') return 'azrael';
+    return null;
   }
 
   function isAudioPaused() {
@@ -481,6 +586,7 @@
         setReverbSpace(currentBiome);
         startBiomeAmbience(currentBiome);
       }
+      syncBossTheme();
       return true;
     } catch (e) {
       return false;
@@ -490,15 +596,17 @@
   // --------------------------------------------------------------------------
   // Low-Level Studio Synthesis Primitives
   // --------------------------------------------------------------------------
-  function connectSfxDest(node, panVal, revAmount) {
+  function connectSfxDest(node, panVal, revAmount, collect) {
     const panner = createPanner(panVal || 0);
     node.connect(panner);
     panner.connect(sfxDryGain);
+    if (collect) collect.push(panner);
     if (revAmount && revAmount > 0 && sfxRevSend) {
       const send = ctx.createGain();
-      send.gain.value = revAmount;
+      send.gain.value = clamp(revAmount, 0, 1);
       panner.connect(send);
       send.connect(sfxRevSend);
+      if (collect) collect.push(send);
     }
     return panner;
   }
@@ -524,6 +632,7 @@
     gain.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + atk);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
+    const nodes = [src, filter, gain];
     src.connect(filter);
     filter.connect(gain);
 
@@ -531,10 +640,12 @@
       const panner = createPanner(opts.pan || 0);
       gain.connect(panner);
       panner.connect(opts.dest);
+      nodes.push(panner);
     } else {
-      connectSfxDest(gain, opts && opts.pan, opts && opts.rev);
+      connectSfxDest(gain, opts && opts.pan, sfxRev(opts && opts.rev), nodes);
     }
 
+    attachVoiceCleanup([src], nodes);
     src.start(t, offset, dur + 0.04);
   }
 
@@ -543,6 +654,9 @@
     osc.type = type || 'sine';
     const f0 = Math.max(22, freqStart);
     osc.frequency.setValueAtTime(f0, t);
+    if (opts && typeof opts.detune === 'number' && osc.detune) {
+      osc.detune.value = opts.detune;
+    }
     if (freqEnd && freqEnd !== freqStart) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(22, freqEnd), t + dur);
     }
@@ -553,6 +667,7 @@
     gain.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + atk);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
+    const nodes = [osc, gain];
     let tailNode = osc;
     if (opts && opts.filterFreq) {
       const flt = ctx.createBiquadFilter();
@@ -564,6 +679,7 @@
       flt.Q.value = opts.filterQ || 1.0;
       tailNode.connect(flt);
       tailNode = flt;
+      nodes.push(flt);
     }
     if (opts && opts.drive) {
       const ws = ctx.createWaveShaper();
@@ -571,6 +687,7 @@
       ws.oversample = '2x';
       tailNode.connect(ws);
       tailNode = ws;
+      nodes.push(ws);
     }
 
     tailNode.connect(gain);
@@ -578,10 +695,12 @@
       const panner = createPanner(opts.pan || 0);
       gain.connect(panner);
       panner.connect(opts.dest);
+      nodes.push(panner);
     } else {
-      connectSfxDest(gain, opts && opts.pan, opts && opts.rev);
+      connectSfxDest(gain, opts && opts.pan, sfxRev(opts && opts.rev), nodes);
     }
 
+    attachVoiceCleanup([osc], nodes);
     osc.start(t);
     osc.stop(t + dur + 0.05);
   }
@@ -726,6 +845,7 @@
     gain.connect(panner);
     panner.connect(musicBus);
 
+    attachVoiceCleanup([src], [src, filter, gain, panner]);
     src.start(t);
     src.stop(t + buf.duration + 0.02);
   }
@@ -748,18 +868,26 @@
       return;
     }
     const now = ctx.currentTime;
-    celloVoices.forEach(v => {
+    const voices = celloVoices;
+    celloVoices = [];
+    if (!voices.length) return;
+    voices.forEach(v => {
       try {
         if (v.gain && v.gain.gain) {
           v.gain.gain.cancelScheduledValues(now);
-          v.gain.gain.setTargetAtTime(0.0001, now, 0.45);
+          v.gain.gain.setTargetAtTime(0.0001, now, 0.4);
         }
         if (v.oscs) {
           v.oscs.forEach(o => { try { o.stop(now + 1.5); } catch (e) {} });
         }
       } catch (e) {}
     });
-    celloVoices = [];
+    // Release every node in the faded voices after the stop time so GC can reclaim them
+    scheduleDispose(() => {
+      voices.forEach(v => {
+        safeDisconnect(v.nodes || v.oscs || []);
+      });
+    }, 1700);
   }
 
   function startCelloPad(rootHz, level, brightnessHz) {
@@ -810,6 +938,7 @@
 
     const oscs = [bowLfo, vibLfo];
     const tunedOscs = [];
+    const nodes = [gain, bodyLp, formantPeak, bowLfo, bowLfoGain, vibLfo, vibGain];
 
     detunes.forEach(d => {
       const osc = ctx.createOscillator();
@@ -824,6 +953,7 @@
       g.connect(bodyLp);
       osc.start(now);
       oscs.push(osc);
+      nodes.push(osc, g);
       tunedOscs.push({ osc, mult: d.mult });
     });
 
@@ -834,7 +964,8 @@
     formantPeak.connect(gain);
     gain.connect(musicBus);
 
-    celloVoices.push({ oscs, tunedOscs, gain, bodyLp, vibGain });
+    attachVoiceCleanup(oscs, nodes);
+    celloVoices.push({ oscs, tunedOscs, gain, bodyLp, vibGain, nodes });
   }
 
   function glideCelloRoot(newRootHz) {
@@ -941,6 +1072,8 @@
 
     // Plucked 12-string arpeggio scheduler with human rubato & phrasing breath
     musicTimer = setInterval(() => {
+      // Automatic per-boss stem detection even if setBossTheme() was never called
+      syncBossTheme();
       if (isAudioPaused() || musicVolume <= 0.005) return;
 
       const chord = score.chords[musicChordIdx % score.chords.length];
@@ -952,7 +1085,7 @@
 
       if (musicStep === 0) {
         glideCelloRoot(midiToHz(chord.root + 12));
-        if (Math.random() < 0.35 && !isRestBar) {
+        if (Math.random() < 0.35 && !isRestBar && !activeBossTheme) {
           playFretSlide(now + 0.02, randRange(-0.25, 0.25), 0.013);
         }
       }
@@ -967,14 +1100,14 @@
           : isApex
             ? randRange(0.68, 0.85)
             : randRange(0.42, 0.64);
-        // Boss fight slightly ducks gentle guitar so war drums & brass dominate
-        const bossScale = isBossCurrentlyActive() ? 0.55 : 1.0;
+        // Boss fight strongly ducks gentle guitar so the bespoke boss stem commands center stage
+        const bossScale = (isBossCurrentlyActive() || activeBossTheme) ? 0.25 : 1.0;
         const pan = clamp(((note - 54) / 20) * 0.42 + randRange(-0.08, 0.08), -0.48, 0.48);
 
         playTwelveStringNote(note, now + rubato, vel * bossScale, pan, score.filterHz);
 
         // Occasional delicate upper octave harmonic ornament on quiet town phrases
-        if (biomeId === 'town' && isApex && Math.random() < 0.28) {
+        if (biomeId === 'town' && isApex && Math.random() < 0.28 && !activeBossTheme) {
           playTwelveStringNote(note + 12, now + rubato + 0.18, vel * 0.38 * bossScale, -pan * 0.7, 4200);
         }
       }
@@ -987,11 +1120,12 @@
       }
     }, score.stepMs);
 
-    // Dynamic Boss War-Drums & Low Brass Tension Layer
+    // Dynamic Boss War-Drums & Low Brass Tension Layer (fallback when no bespoke boss stem is active)
     drumStep = 0;
     drumTimer = setInterval(() => {
+      syncBossTheme();
       if (isAudioPaused() || musicVolume <= 0.005) return;
-      if (!isBossCurrentlyActive()) {
+      if (!isBossCurrentlyActive() || activeBossTheme) {
         drumStep = 0;
         return;
       }
@@ -1021,6 +1155,9 @@
 
       drumStep++;
     }, 310);
+
+    // Ensure the correct per-boss stem starts if a boss is already active
+    syncBossTheme();
   }
 
   function playWarDrum(t, accent, baseHz) {
@@ -1064,9 +1201,466 @@
       gain.connect(panner);
       panner.connect(musicBus);
 
+      attachVoiceCleanup([osc], [osc, filter, gain, panner]);
       osc.start(t);
       osc.stop(t + dur + 0.06);
     });
+  }
+
+  // --------------------------------------------------------------------------
+  // 3 Handcrafted Procedural Per-Boss Music Stems (Malakor, Morvath, Azrael)
+  // --------------------------------------------------------------------------
+  function stopBossTheme(immediate) {
+    const stem = bossStem;
+    bossStem = null;
+    activeBossTheme = null;
+    if (!stem) return;
+    if (stem.timers) {
+      for (let i = 0; i < stem.timers.length; i++) clearInterval(stem.timers[i]);
+      stem.timers.length = 0;
+    }
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const tc = immediate ? 0.06 : 0.28;
+    const stopDelay = immediate ? 0.28 : 0.95;
+    try {
+      if (stem.bus && stem.bus.gain) {
+        stem.bus.gain.cancelScheduledValues(now);
+        stem.bus.gain.setTargetAtTime(0.0001, now, tc);
+      }
+    } catch (e) {}
+    if (stem.sources) {
+      for (let i = 0; i < stem.sources.length; i++) {
+        try { if (stem.sources[i] && stem.sources[i].stop) stem.sources[i].stop(now + stopDelay); } catch (e) {}
+      }
+    }
+    scheduleDispose(() => {
+      safeDisconnect(stem.nodes);
+    }, Math.round((stopDelay + 0.2) * 1000));
+  }
+
+  // 1. Archbishop Malakor (Cathedral): Pipe-organ pedal drone + dissonant minor choir formant pads + tolling bells
+  function buildMalakorStem() {
+    const now = ctx.currentTime;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.setTargetAtTime(0.88, now, 0.55);
+    bus.connect(musicBus);
+
+    const nodes = [bus];
+    const sources = [];
+    const timers = [];
+
+    // Cathedral Pipe-Organ Pedal Drone (16', 8', 5-1/3', 4' stops)
+    const organFilter = ctx.createBiquadFilter();
+    organFilter.type = 'lowpass';
+    organFilter.frequency.value = 520;
+    organFilter.Q.value = 1.1;
+
+    const organGain = ctx.createGain();
+    organGain.gain.value = 0.22;
+    organFilter.connect(organGain);
+    organGain.connect(bus);
+    nodes.push(organFilter, organGain);
+
+    // Subtle organ wind-chest breathing LFO
+    const windLfo = ctx.createOscillator();
+    windLfo.type = 'sine';
+    windLfo.frequency.value = 0.14;
+    const windDepth = ctx.createGain();
+    windDepth.gain.value = 75;
+    windLfo.connect(windDepth);
+    windDepth.connect(organFilter.frequency);
+    windLfo.start(now);
+    sources.push(windLfo);
+    nodes.push(windLfo, windDepth);
+
+    const organStops = [
+      { mult: 0.5, type: 'triangle', detune: 0, vol: 0.55 },
+      { mult: 1.0, type: 'sawtooth', detune: -4.5, vol: 0.34 },
+      { mult: 1.0, type: 'sawtooth', detune: 4.5, vol: 0.34 },
+      { mult: 1.5, type: 'triangle', detune: 1.8, vol: 0.18 },
+      { mult: 2.0, type: 'sine', detune: -2.0, vol: 0.14 }
+    ];
+    const organRootBase = 73.42; // D2
+    const tunedOrgan = [];
+    for (let i = 0; i < organStops.length; i++) {
+      const st = organStops[i];
+      const osc = ctx.createOscillator();
+      osc.type = st.type;
+      osc.frequency.value = organRootBase * st.mult;
+      if (osc.detune) osc.detune.value = st.detune;
+      const g = ctx.createGain();
+      g.gain.value = st.vol;
+      osc.connect(g);
+      g.connect(organFilter);
+      osc.start(now);
+      sources.push(osc);
+      nodes.push(osc, g);
+      tunedOrgan.push({ osc, mult: st.mult });
+    }
+
+    // Dissonant cathedral choir formant pad trigger (dual vocal formants Oo/Ah)
+    function playChoirPad(t, midis, dur, vol) {
+      if (!ctx || !bus) return;
+      for (let i = 0; i < midis.length; i++) {
+        const hz = midiToHz(midis[i]);
+        const osc = ctx.createOscillator();
+        osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(hz, t);
+        if (osc.detune) osc.detune.value = (i - 1.5) * 6;
+
+        // Parallel vocal formants (~360Hz "Oo" + ~880Hz "Ah")
+        const f1 = ctx.createBiquadFilter();
+        f1.type = 'bandpass';
+        f1.frequency.setValueAtTime(340 + i * 22, t);
+        f1.Q.value = 4.2;
+
+        const f2 = ctx.createBiquadFilter();
+        f2.type = 'bandpass';
+        f2.frequency.setValueAtTime(860 + i * 45, t);
+        f2.Q.value = 3.6;
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(vol, t + dur * 0.34);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        const pan = createPanner(((i / Math.max(1, midis.length - 1)) - 0.5) * 0.72);
+        osc.connect(f1);
+        osc.connect(f2);
+        f1.connect(env);
+        f2.connect(env);
+        env.connect(pan);
+        pan.connect(bus);
+        if (musicRevSend) pan.connect(musicRevSend);
+
+        attachVoiceCleanup([osc], [osc, f1, f2, env, pan]);
+        osc.start(t);
+        osc.stop(t + dur + 0.08);
+      }
+    }
+
+    // Solemn tolling cathedral bronze bell (authentic inharmonic bell partials)
+    function playCathedralBell(t, rootHz, vol, panVal) {
+      const partials = [
+        [1.0, 3.4, 0.34],
+        [2.0, 2.8, 0.24],
+        [2.4, 2.3, 0.18],
+        [3.0, 1.9, 0.13],
+        [4.2, 1.4, 0.08]
+      ];
+      for (let i = 0; i < partials.length; i++) {
+        const [ratio, dur, amp] = partials[i];
+        playTone(t, dur, i === 0 ? 'sine' : 'triangle', rootHz * ratio, rootHz * ratio * 0.996, vol * amp, 0.006, {
+          dest: musicRevSend || bus,
+          pan: clamp((panVal || 0) + (i % 2 ? 0.12 : -0.12), -0.85, 0.85)
+        });
+      }
+    }
+
+    const organRoots = [38, 39, 36, 45]; // D2, Eb2, C2, A2 (Phrygian gothic cycle)
+    const choirChords = [
+      [50, 53, 57, 63], // Dm(b9) eerie dissonance
+      [51, 55, 58, 62], // EbMaj7
+      [48, 53, 56, 62], // Cm/Ab tritone tension
+      [45, 51, 57, 61]  // A7(b5) cathedral resolve
+    ];
+    let step = 0;
+    const tick = () => {
+      if (isAudioPaused() || musicVolume <= 0.005) return;
+      const t = ctx.currentTime;
+      const idx = step % organRoots.length;
+      const rootHz = midiToHz(organRoots[idx]);
+      for (let i = 0; i < tunedOrgan.length; i++) {
+        try { tunedOrgan[i].osc.frequency.setTargetAtTime(Math.max(28, rootHz * tunedOrgan[i].mult), t, 0.35); } catch (e) {}
+      }
+      playChoirPad(t + 0.02, choirChords[idx], 3.1, 0.072);
+      if (step % 2 === 0) {
+        playCathedralBell(t + 0.05, idx === 1 ? 155.56 : 146.83, 0.22, step % 4 === 0 ? -0.32 : 0.32);
+      }
+      step++;
+    };
+    tick();
+    timers.push(setInterval(tick, 2800));
+
+    return { theme: 'malakor', bus, nodes, sources, timers };
+  }
+
+  // 2. Morvath (Catacombs): Bowed-string tremolos & glissandi + subterranean heartbeat + hollow bone percussion
+  function buildMorvathStem() {
+    const now = ctx.currentTime;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.setTargetAtTime(0.90, now, 0.45);
+    bus.connect(musicBus);
+
+    const nodes = [bus];
+    const sources = [];
+    const timers = [];
+
+    // Creeping subterranean low bowed string bed with dissonant tritone tension
+    const bedFilter = ctx.createBiquadFilter();
+    bedFilter.type = 'lowpass';
+    bedFilter.frequency.value = 310;
+    bedFilter.Q.value = 2.0;
+
+    const bedGain = ctx.createGain();
+    bedGain.gain.value = 0.16;
+    bedFilter.connect(bedGain);
+    bedGain.connect(bus);
+    nodes.push(bedFilter, bedGain);
+
+    const bedFreqs = [65.41, 92.50, 130.81]; // C2 + F#2 tritone + C3
+    for (let i = 0; i < bedFreqs.length; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = i === 0 ? 'triangle' : 'sawtooth';
+      osc.frequency.value = bedFreqs[i];
+      if (osc.detune) osc.detune.value = (i - 1) * 7.5;
+      const g = ctx.createGain();
+      g.gain.value = i === 0 ? 0.52 : 0.24;
+      osc.connect(g);
+      g.connect(bedFilter);
+      osc.start(now);
+      sources.push(osc);
+      nodes.push(osc, g);
+    }
+
+    // Unsettling bowed-string tremolo + creeping microtonal glissando voice
+    function playBowedTremoloGliss(t, startHz, endHz, dur, panVal, vol) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(startHz, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endHz), t + dur);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(Math.min(1800, startHz * 2.4), t);
+      bp.Q.value = 2.6;
+
+      // Rapid bow tremolo AM modulation (~11.5 Hz)
+      const tremEnv = ctx.createGain();
+      tremEnv.gain.setValueAtTime(0.0001, t);
+      tremEnv.gain.linearRampToValueAtTime(vol, t + dur * 0.28);
+      tremEnv.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const tremLfo = ctx.createOscillator();
+      tremLfo.type = 'sine';
+      tremLfo.frequency.value = randRange(10.5, 13.5);
+      const tremDepth = ctx.createGain();
+      tremDepth.gain.value = vol * 0.42;
+      tremLfo.connect(tremDepth);
+      tremDepth.connect(tremEnv.gain);
+
+      const pan = createPanner(panVal);
+      osc.connect(bp);
+      bp.connect(tremEnv);
+      tremEnv.connect(pan);
+      pan.connect(bus);
+      if (musicRevSend) pan.connect(musicRevSend);
+
+      attachVoiceCleanup([osc, tremLfo], [osc, bp, tremEnv, tremLfo, tremDepth, pan]);
+      osc.start(t);
+      tremLfo.start(t);
+      osc.stop(t + dur + 0.06);
+      tremLfo.stop(t + dur + 0.06);
+    }
+
+    // Subterranean heartbeat (lub-DUB) + hollow wood/bone percussion loop
+    let hbStep = 0;
+    const heartbeatTick = () => {
+      if (isAudioPaused() || musicVolume <= 0.005) return;
+      const t = ctx.currentTime;
+      // lub
+      playTone(t, 0.22, 'sine', 58, 30, 0.34, 0.012, { dest: bus, filterFreq: 135, pan: -0.08 });
+      // DUB (~210ms later)
+      playTone(t + 0.21, 0.28, 'sine', 70, 34, 0.40, 0.010, { dest: bus, filterFreq: 155, pan: 0.08 });
+
+      // Periodic eerie string tremolo/glissando every 2 heartbeats
+      if (hbStep % 2 === 0) {
+        const pairs = [
+          [246.94, 233.08], // B3 -> Bb3 creeping semitone
+          [311.13, 293.66], // Eb4 -> D4
+          [185.00, 196.00], // F#3 -> G3 rising dread
+          [277.18, 261.63]  // C#4 -> C4
+        ];
+        const [f0, f1] = pairs[(hbStep >> 1) % pairs.length];
+        playBowedTremoloGliss(t + 0.04, f0, f1, 1.95, hbStep % 4 === 0 ? -0.52 : 0.52, 0.095);
+      }
+      hbStep++;
+    };
+    heartbeatTick();
+    timers.push(setInterval(heartbeatTick, 1220));
+
+    // Hollow wood & bone percussion scheduler
+    let boneStep = 0;
+    const bonePattern = [1, 0, 0.55, 0, 0.85, 0.45, 0, 0.7];
+    timers.push(setInterval(() => {
+      if (isAudioPaused() || musicVolume <= 0.005) return;
+      const amp = bonePattern[boneStep % bonePattern.length];
+      if (amp > 0) {
+        const t = ctx.currentTime + 0.01;
+        const pan = ((boneStep % 4) - 1.5) * 0.34;
+        const knockHz = [440, 585, 760, 1080][boneStep % 4];
+        // Hollow wooden/bone resonant knock
+        playNoiseBurst(t, 0.055, randPitch(knockHz, 0.08), 6.2, 'bandpass', 0.13 * amp, whiteBuf, knockHz * 0.72, {
+          dest: bus, pan
+        });
+        playTone(t, 0.045, 'triangle', randPitch(knockHz * 0.52, 0.06), knockHz * 0.38, 0.075 * amp, 0.002, {
+          dest: bus, pan
+        });
+      }
+      boneStep++;
+    }, 305));
+
+    return { theme: 'morvath', bus, nodes, sources, timers };
+  }
+
+  // 3. Azrael (Molten Sanctum): Thunderous Taiko war-drums + snarling low brass horn swells + volcanic sub-bass rumble
+  function buildAzraelStem() {
+    const now = ctx.currentTime;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.setTargetAtTime(0.95, now, 0.42);
+    bus.connect(musicBus);
+
+    const nodes = [bus];
+    const sources = [];
+    const timers = [];
+
+    // Continuous volcanic sub-bass rumble (filtered brown noise + tectonic D1 sub oscillator)
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = brownBuf;
+    rumbleSrc.loop = true;
+    const rumbleLp = ctx.createBiquadFilter();
+    rumbleLp.type = 'lowpass';
+    rumbleLp.frequency.value = 115;
+    rumbleLp.Q.value = 1.2;
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0.28;
+    rumbleSrc.connect(rumbleLp);
+    rumbleLp.connect(rumbleGain);
+    rumbleGain.connect(bus);
+    rumbleSrc.start(now);
+
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'triangle';
+    subOsc.frequency.value = 36.71; // D1 volcanic tectonic pressure
+    const subLp = ctx.createBiquadFilter();
+    subLp.type = 'lowpass';
+    subLp.frequency.value = 78;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.22;
+    subOsc.connect(subLp);
+    subLp.connect(subGain);
+    subGain.connect(bus);
+    subOsc.start(now);
+
+    sources.push(rumbleSrc, subOsc);
+    nodes.push(rumbleSrc, rumbleLp, rumbleGain, subOsc, subLp, subGain);
+
+    // Snarling low brass horn swell with warm saturation
+    function playSnarlingBrass(t, freq, dur, vol) {
+      const detunes = [-9, 0, 9];
+      for (let idx = 0; idx < detunes.length; idx++) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        if (osc.detune) osc.detune.value = detunes[idx];
+
+        const ws = ctx.createWaveShaper();
+        ws.curve = softClipCurve;
+        ws.oversample = '2x';
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(145, t);
+        filter.frequency.exponentialRampToValueAtTime(840, t + dur * 0.42);
+        filter.frequency.exponentialRampToValueAtTime(180, t + dur);
+        filter.Q.value = 2.3;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(vol * 0.36, t + dur * 0.32);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        const panner = createPanner((idx - 1) * 0.38);
+        osc.connect(ws);
+        ws.connect(filter);
+        filter.connect(gain);
+        gain.connect(panner);
+        panner.connect(bus);
+
+        attachVoiceCleanup([osc], [osc, ws, filter, gain, panner]);
+        osc.start(t);
+        osc.stop(t + dur + 0.06);
+      }
+    }
+
+    // Driving Taiko war-drums & snarling brass horn pattern
+    let step = 0;
+    const hornCycle = [73.42, 77.78, 65.41, 82.41]; // D2, Eb2, C2, E2
+    const tick = () => {
+      if (isAudioPaused() || musicVolume <= 0.005) return;
+      const t = ctx.currentTime + 0.01;
+      const s = step % 8;
+
+      if (s === 0 || s === 3) {
+        const accent = s === 0 ? 1.15 : 0.92;
+        playTone(t, 0.46, 'sine', randPitch(s === 0 ? 78 : 66, 0.04), 30, 0.34 * accent, 0.003, {
+          dest: bus, pan: randRange(-0.14, 0.14)
+        });
+        playNoiseBurst(t, 0.09, randPitch(360, 0.12), 1.0, 'lowpass', 0.18 * accent, pinkBuf, 90, {
+          dest: bus, pan: randRange(-0.2, 0.2)
+        });
+      } else if (s === 2 || s === 5 || s === 7) {
+        const accent = s === 7 ? 0.62 : 0.54;
+        playTone(t, 0.32, 'sine', randPitch(96, 0.05), 42, 0.24 * accent, 0.003, {
+          dest: bus, pan: s === 2 ? -0.35 : 0.35
+        });
+        playNoiseBurst(t, 0.065, randPitch(420, 0.14), 1.2, 'bandpass', 0.11 * accent, pinkBuf, 140, {
+          dest: bus, pan: s === 2 ? -0.35 : 0.35
+        });
+      } else if (s === 6) {
+        // War-shield iron clang accent
+        playNoiseBurst(t, 0.07, 1520, 2.5, 'bandpass', 0.085, whiteBuf, 540, {
+          dest: bus, pan: randRange(-0.4, 0.4)
+        });
+      }
+
+      if (step % 16 === 0) {
+        const f = hornCycle[Math.floor(step / 16) % hornCycle.length];
+        playSnarlingBrass(t + 0.02, f, 2.25, 0.22);
+        try { subOsc.frequency.setTargetAtTime(Math.max(28, f * 0.5), t, 0.22); } catch (e) {}
+      }
+      step++;
+    };
+    tick();
+    timers.push(setInterval(tick, 270));
+
+    return { theme: 'azrael', bus, nodes, sources, timers };
+  }
+
+  function syncBossTheme() {
+    const desired = detectActiveBossTheme();
+    if (desired === activeBossTheme) return;
+    if (!desired) {
+      stopBossTheme(false);
+      return;
+    }
+    if (!ctx || !musicBus) {
+      // Context not unlocked yet; ensureContext() will invoke syncBossTheme() once unlocked
+      return;
+    }
+    stopBossTheme(false);
+    activeBossTheme = desired;
+    if (desired === 'malakor') {
+      bossStem = buildMalakorStem();
+    } else if (desired === 'morvath') {
+      bossStem = buildMorvathStem();
+    } else if (desired === 'azrael') {
+      bossStem = buildAzraelStem();
+    }
   }
 
   function stopSoundtrack() {
@@ -1079,6 +1673,7 @@
       drumTimer = null;
     }
     stopCelloPad();
+    stopBossTheme(false);
   }
 
   // --------------------------------------------------------------------------
@@ -1094,17 +1689,24 @@
       return;
     }
     const now = ctx.currentTime;
-    ambNodes.forEach(node => {
+    const oldNodes = ambNodes;
+    ambNodes = [];
+    if (!oldNodes.length) return;
+    oldNodes.forEach(node => {
       try {
         if (node.gain && node.gain.gain) {
           node.gain.gain.cancelScheduledValues(now);
-          node.gain.gain.setTargetAtTime(0.0001, now, 0.25);
+          node.gain.gain.setTargetAtTime(0.0001, now, 0.22);
         }
-        if (node.osc && node.osc.stop) node.osc.stop(now + 0.9);
-        if (node.src && node.src.stop) node.src.stop(now + 0.9);
+        if (node.osc && node.osc.stop) node.osc.stop(now + 0.85);
+        if (node.src && node.src.stop) node.src.stop(now + 0.85);
       } catch (e) {}
     });
-    ambNodes = [];
+    scheduleDispose(() => {
+      oldNodes.forEach(node => {
+        safeDisconnect(node.nodes || [node.src, node.osc, node.gain]);
+      });
+    }, 1050);
   }
 
   function addLoopingNoiseLayer(buffer, filterType, freq, q, gainLevel, lfoHz, lfoDepth, panVal) {
@@ -1128,7 +1730,7 @@
     gain.connect(panner);
     panner.connect(ambBus);
     src.start(now, Math.random() * 1.5);
-    ambNodes.push({ src, gain });
+    ambNodes.push({ src, gain, nodes: [src, filter, gain, panner] });
 
     if (lfoHz && lfoDepth) {
       const lfo = ctx.createOscillator();
@@ -1139,7 +1741,7 @@
       lfo.connect(lfoGain);
       lfoGain.connect(filter.frequency);
       lfo.start(now);
-      ambNodes.push({ osc: lfo });
+      ambNodes.push({ osc: lfo, nodes: [lfo, lfoGain] });
     }
   }
 
@@ -1229,7 +1831,7 @@
       sub.connect(sg);
       sg.connect(ambBus);
       sub.start(now);
-      ambNodes.push({ osc: sub, gain: sg });
+      ambNodes.push({ osc: sub, gain: sg, nodes: [sub, sg] });
 
       // 2. Echoing cavern water drips (physical pitch-up bubble chirp into cavern reverb)
       ambTimers.push(setInterval(() => {
@@ -1268,7 +1870,7 @@
       subFilt.connect(sg);
       sg.connect(ambBus);
       sub.start(now);
-      ambNodes.push({ osc: sub, gain: sg });
+      ambNodes.push({ osc: sub, gain: sg, nodes: [sub, subFilt, sg] });
 
       // 2. Viscous lava bubble pops & searing molten ember sparks
       ambTimers.push(setInterval(() => {
@@ -1304,17 +1906,17 @@
   const SFX = {
     // Crisp metallic sword swing: air-cut whoosh + subtle blade harmonic zing
     slash(t, v, pan) {
-      const p = pan || randRange(-0.18, 0.18);
+      const p = resolvePan(pan, 0.18);
       playNoiseBurst(t, 0.15, randPitch(1650, 0.16), 1.35, 'bandpass', 0.28 * v, whiteBuf, 340, { pan: p, rev: 0.28 });
-      playNoiseBurst(t + 0.015, 0.10, randPitch(3400, 0.14), 2.2, 'highpass', 0.12 * v, whiteBuf, 1100, { pan: p * 1.2, rev: 0.22 });
+      playNoiseBurst(t + 0.015, 0.10, randPitch(3400, 0.14), 2.2, 'highpass', 0.12 * v, whiteBuf, 1100, { pan: clamp(p * 1.15, -1, 1), rev: 0.22 });
       playTone(t, 0.10, 'triangle', randPitch(520, 0.14), 165, 0.09 * v, 0.004, { pan: p, rev: 0.2 });
       // Subtle steel shimmer
-      playTone(t + 0.01, 0.11, 'sine', randPitch(2650, 0.1), 1920, 0.038 * v, 0.003, { pan: -p * 0.5, rev: 0.35 });
+      playTone(t + 0.01, 0.11, 'sine', randPitch(2650, 0.1), 1920, 0.038 * v, 0.003, { pan: clamp(p * 0.7, -1, 1), rev: 0.35 });
     },
 
     // Heavy bone-crunching strike / ground slam
     heavy_hit(t, v, pan) {
-      const p = pan || randRange(-0.12, 0.12);
+      const p = resolvePan(pan, 0.12);
       // Sub-bass body drop
       playTone(t, 0.28, 'sine', randPitch(145, 0.1), 34, 0.44 * v, 0.003, { pan: p, rev: 0.35 });
       // Saturated mid crunch
@@ -1323,12 +1925,12 @@
       });
       // Impact crack transient + air thump
       playNoiseBurst(t, 0.055, randPitch(2100, 0.16), 1.2, 'bandpass', 0.26 * v, whiteBuf, 520, { pan: p, rev: 0.45 });
-      playNoiseBurst(t + 0.01, 0.22, randPitch(480, 0.14), 0.85, 'lowpass', 0.30 * v, pinkBuf, 95, { pan: -p, rev: 0.5 });
+      playNoiseBurst(t + 0.01, 0.22, randPitch(480, 0.14), 0.85, 'lowpass', 0.30 * v, pinkBuf, 95, { pan: clamp(p * 0.75, -1, 1), rev: 0.5 });
     },
 
     // Taut bowstring twang + arrow fletching whistle
     bow(t, v, pan) {
-      const p = pan || randRange(-0.2, 0.2);
+      const p = resolvePan(pan, 0.2);
       // Wood limb thump + string twang
       playTone(t, 0.12, 'triangle', randPitch(310, 0.1), 112, 0.20 * v, 0.002, { pan: p, rev: 0.22 });
       playTone(t + 0.005, 0.09, 'sine', randPitch(620, 0.1), 240, 0.09 * v, 0.002, { pan: p, rev: 0.18 });
@@ -1338,79 +1940,79 @@
 
     // Ethereal arcane cast & shimmer
     arcane(t, v, pan) {
-      const p = pan || randRange(-0.22, 0.22);
+      const p = resolvePan(pan, 0.22);
       const f = randPitch(466, 0.09);
       playTone(t, 0.28, 'sine', f, f * 1.62, 0.16 * v, 0.012, { pan: p, rev: 0.58 });
-      playTone(t + 0.015, 0.32, 'triangle', f * 1.498, f * 0.94, 0.11 * v, 0.018, { pan: -p, rev: 0.65 });
-      playTone(t + 0.03, 0.26, 'sine', f * 2.0, f * 2.5, 0.065 * v, 0.015, { pan: p * 0.5, rev: 0.72 });
+      playTone(t + 0.015, 0.32, 'triangle', f * 1.498, f * 0.94, 0.11 * v, 0.018, { pan: clamp(p + (p >= 0 ? -0.14 : 0.14), -1, 1), rev: 0.65 });
+      playTone(t + 0.03, 0.26, 'sine', f * 2.0, f * 2.5, 0.065 * v, 0.015, { pan: clamp(p * 0.8, -1, 1), rev: 0.72 });
       playNoiseBurst(t, 0.22, 2600, 3.2, 'bandpass', 0.10 * v, pinkBuf, 920, { pan: p, rev: 0.55 });
     },
 
     // High-voltage electric snap + chain crackle + distant thunder rumble
     lightning(t, v, pan) {
-      const p = pan || randRange(-0.25, 0.25);
+      const p = resolvePan(pan, 0.25);
       // Electric arc jagged triple snap
       playNoiseBurst(t, 0.06, randPitch(4200, 0.16), 1.1, 'highpass', 0.32 * v, whiteBuf, 1200, { pan: p, rev: 0.45 });
-      playNoiseBurst(t + 0.035, 0.07, randPitch(3400, 0.2), 1.6, 'bandpass', 0.22 * v, whiteBuf, 900, { pan: -p, rev: 0.42 });
+      playNoiseBurst(t + 0.035, 0.07, randPitch(3400, 0.2), 1.6, 'bandpass', 0.22 * v, whiteBuf, 900, { pan: clamp(p * 0.8, -1, 1), rev: 0.42 });
       // Sizzling arc sawtooth zap
       playTone(t, 0.11, 'sawtooth', randPitch(1450, 0.18), 165, 0.11 * v, 0.002, {
         drive: 'crunch', filterFreq: 3200, filterEnd: 420, pan: p, rev: 0.38
       });
       // Rolling thunder body
-      playNoiseBurst(t + 0.025, 0.46, 380, 0.75, 'lowpass', 0.28 * v, brownBuf, 65, { pan: 0, rev: 0.62 });
+      playNoiseBurst(t + 0.025, 0.46, 380, 0.75, 'lowpass', 0.28 * v, brownBuf, 65, { pan: clamp(p * 0.55, -1, 1), rev: 0.62 });
     },
 
     // Deep roaring fireball / flame explosion
     fire(t, v, pan) {
-      const p = pan || randRange(-0.18, 0.18);
+      const p = resolvePan(pan, 0.18);
       // Ignition sub-boom
       playTone(t, 0.28, 'sine', randPitch(128, 0.1), 40, 0.28 * v, 0.006, { pan: p, rev: 0.45 });
       // Roaring flame body
       playNoiseBurst(t, 0.42, randPitch(520, 0.14), 0.85, 'lowpass', 0.36 * v, pinkBuf, 110, { pan: p, rev: 0.48 });
       // Crackling ember burst
-      playNoiseBurst(t + 0.02, 0.24, randPitch(1950, 0.18), 2.1, 'bandpass', 0.16 * v, whiteBuf, 680, { pan: -p, rev: 0.35 });
-      playNoiseBurst(t + 0.06, 0.14, randPitch(3200, 0.2), 3.0, 'bandpass', 0.09 * v, whiteBuf, 1300, { pan: p * 0.7, rev: 0.30 });
+      playNoiseBurst(t + 0.02, 0.24, randPitch(1950, 0.18), 2.1, 'bandpass', 0.16 * v, whiteBuf, 680, { pan: clamp(p * 0.85, -1, 1), rev: 0.35 });
+      playNoiseBurst(t + 0.06, 0.14, randPitch(3200, 0.2), 3.0, 'bandpass', 0.09 * v, whiteBuf, 1300, { pan: clamp(p * 0.7, -1, 1), rev: 0.30 });
     },
 
     // Dedicated fireball cast: intense fiery whoosh + crackling ignition flare
     fireball_cast(t, v, pan) {
-      const p = pan || randRange(-0.2, 0.2);
+      const p = resolvePan(pan, 0.2);
       // Rising fiery whoosh
       playNoiseBurst(t, 0.28, randPitch(260, 0.12), 1.3, 'bandpass', 0.28 * v, pinkBuf, 1280, { pan: p, rev: 0.42, attack: 0.035 });
       // Flare crackle
-      playNoiseBurst(t + 0.04, 0.18, randPitch(2400, 0.18), 2.4, 'bandpass', 0.15 * v, whiteBuf, 780, { pan: -p * 0.7, rev: 0.36 });
+      playNoiseBurst(t + 0.04, 0.18, randPitch(2400, 0.18), 2.4, 'bandpass', 0.15 * v, whiteBuf, 780, { pan: clamp(p * 0.8, -1, 1), rev: 0.36 });
       // Warm flame core pulse
       playTone(t, 0.20, 'triangle', randPitch(140, 0.1), 62, 0.19 * v, 0.01, { pan: p, rev: 0.32 });
     },
 
     // Crystalline frost formation & icy shatter
     frost(t, v, pan) {
-      const p = pan || randRange(-0.22, 0.22);
+      const p = resolvePan(pan, 0.22);
       const base = randPitch(1340, 0.1);
       // Staggered glass/ice crystal partials
       playTone(t, 0.26, 'sine', base, base * 1.32, 0.12 * v, 0.003, { pan: p, rev: 0.62 });
-      playTone(t + 0.018, 0.30, 'sine', base * 1.62, base * 2.08, 0.10 * v, 0.004, { pan: -p, rev: 0.68 });
-      playTone(t + 0.036, 0.22, 'triangle', base * 2.45, base * 2.1, 0.065 * v, 0.003, { pan: p * 0.6, rev: 0.65 });
+      playTone(t + 0.018, 0.30, 'sine', base * 1.62, base * 2.08, 0.10 * v, 0.004, { pan: clamp(p + (p >= 0 ? -0.12 : 0.12), -1, 1), rev: 0.68 });
+      playTone(t + 0.036, 0.22, 'triangle', base * 2.45, base * 2.1, 0.065 * v, 0.003, { pan: clamp(p * 0.8, -1, 1), rev: 0.65 });
       // Freezing crystalline spray
       playNoiseBurst(t, 0.24, 3800, 2.0, 'highpass', 0.16 * v, whiteBuf, 1600, { pan: p, rev: 0.50 });
     },
 
     // Corrosive venom sizzle & toxic bubbles
     poison(t, v, pan) {
-      const p = pan || randRange(-0.2, 0.2);
+      const p = resolvePan(pan, 0.2);
       playNoiseBurst(t, 0.30, randPitch(640, 0.15), 3.4, 'bandpass', 0.22 * v, pinkBuf, 220, { pan: p, rev: 0.36 });
-      playNoiseBurst(t + 0.02, 0.20, 2800, 2.6, 'highpass', 0.09 * v, whiteBuf, 1200, { pan: -p, rev: 0.25 });
+      playNoiseBurst(t + 0.02, 0.20, 2800, 2.6, 'highpass', 0.09 * v, whiteBuf, 1200, { pan: clamp(p * 0.8, -1, 1), rev: 0.25 });
       // Wet toxic bubbles
       playTone(t, 0.11, 'sine', randPitch(240, 0.18), 490, 0.085 * v, 0.01, { pan: p, rev: 0.30 });
-      playTone(t + 0.075, 0.13, 'sine', randPitch(330, 0.18), 185, 0.08 * v, 0.01, { pan: -p, rev: 0.30 });
+      playTone(t + 0.075, 0.13, 'sine', randPitch(330, 0.18), 185, 0.08 * v, 0.01, { pan: clamp(p * 0.75, -1, 1), rev: 0.30 });
     },
 
     // Meaty visceral impact
     hit_flesh(t, v, pan) {
-      const p = pan || randRange(-0.22, 0.22);
+      const p = resolvePan(pan, 0.22);
       playTone(t, 0.11, 'sine', randPitch(175, 0.14), 52, 0.28 * v, 0.002, { pan: p, rev: 0.22 });
       playNoiseBurst(t, 0.075, randPitch(780, 0.18), 1.15, 'bandpass', 0.21 * v, pinkBuf, 190, { pan: p, rev: 0.24 });
-      playNoiseBurst(t, 0.032, randPitch(2200, 0.2), 1.5, 'bandpass', 0.10 * v, whiteBuf, 650, { pan: -p * 0.6, rev: 0.18 });
+      playNoiseBurst(t, 0.032, randPitch(2200, 0.2), 1.5, 'bandpass', 0.10 * v, whiteBuf, 650, { pan: clamp(p * 0.8, -1, 1), rev: 0.18 });
     },
 
     // Alias for generic 'hit'
@@ -1420,7 +2022,7 @@
 
     // Devastating meaty + metallic critical strike!
     crit(t, v, pan) {
-      const p = pan || randRange(-0.15, 0.15);
+      const p = resolvePan(pan, 0.15);
       // Massive sub-bass slam
       playTone(t, 0.22, 'sine', randPitch(195, 0.09), 42, 0.40 * v, 0.002, { pan: p, rev: 0.42 });
       // Crunchy armor-cleave mid punch
@@ -1428,14 +2030,14 @@
         drive: 'soft', filterFreq: 950, filterEnd: 220, pan: p, rev: 0.40
       });
       // Razor steel harmonic ring
-      playTone(t, 0.24, 'triangle', randPitch(1040, 0.07), 560, 0.16 * v, 0.003, { pan: -p, rev: 0.55 });
+      playTone(t, 0.24, 'triangle', randPitch(1040, 0.07), 560, 0.16 * v, 0.003, { pan: clamp(p * 0.85, -1, 1), rev: 0.55 });
       playTone(t + 0.008, 0.22, 'sine', randPitch(1680, 0.07), 1240, 0.11 * v, 0.002, { pan: p, rev: 0.60 });
       playNoiseBurst(t, 0.12, 2100, 1.3, 'bandpass', 0.22 * v, whiteBuf, 440, { pan: p, rev: 0.45 });
     },
 
     // Resonant steel-on-steel shield parry / block
     shield_block(t, v, pan) {
-      const p = pan || randRange(-0.18, 0.18);
+      const p = resolvePan(pan, 0.18);
       // Heavy iron shield partials (inharmonic metallic bell)
       const partials = [
         [490, 0.34, 0.20],
@@ -1446,7 +2048,7 @@
       partials.forEach(([f, d, g], i) => {
         const hz = randPitch(f, 0.04);
         playTone(t, d, i === 0 ? 'triangle' : 'sine', hz, hz * 0.985, g * v, 0.002, {
-          pan: p + (i % 2 ? 0.12 : -0.12),
+          pan: clamp(p + (i % 2 ? 0.12 : -0.12), -1, 1),
           rev: 0.55
         });
       });
@@ -1466,7 +2068,7 @@
 
     // Enemy death collapse + dark spirit exhale
     enemy_death(t, v, pan) {
-      const p = pan || randRange(-0.28, 0.28);
+      const p = resolvePan(pan, 0.28);
       // Heavy body collapse thud
       playTone(t + 0.04, 0.22, 'sine', randPitch(120, 0.14), 38, 0.24 * v, 0.006, { pan: p, rev: 0.42 });
       // Guttural dying rasp / dark ash dissipation
@@ -1478,7 +2080,7 @@
 
     // Agile dodge roll / dash cloak whoosh
     dodge(t, v, pan) {
-      const p = pan || 0;
+      const p = resolvePan(pan, 0);
       playNoiseBurst(t, 0.18, 920, 1.2, 'bandpass', 0.22 * v, pinkBuf, 260, { pan: p, rev: 0.24, attack: 0.018 });
       playTone(t, 0.13, 'triangle', 195, 88, 0.09 * v, 0.008, { pan: p, rev: 0.18 });
     },
@@ -1496,28 +2098,29 @@
 
     // Realistic gold coin clink
     coin(t, v, pan) {
-      const p = pan || randRange(-0.25, 0.25);
+      const p = resolvePan(pan, 0.25);
       const f = randPitch(2150, 0.07);
       playTone(t, 0.11, 'sine', f, f * 1.01, 0.11 * v, 0.002, { pan: p, rev: 0.36 });
       playTone(t, 0.09, 'triangle', f * 1.52, f * 1.51, 0.06 * v, 0.002, { pan: p, rev: 0.36 });
-      playTone(t + 0.048, 0.18, 'sine', f * 1.335, f * 1.345, 0.12 * v, 0.002, { pan: -p * 0.6, rev: 0.42 });
+      playTone(t + 0.048, 0.18, 'sine', f * 1.335, f * 1.345, 0.12 * v, 0.002, { pan: clamp(p * 0.75, -1, 1), rev: 0.42 });
     },
 
     // Physical item drop clatter
     loot_drop(t, v, pan) {
-      const p = pan || randRange(-0.28, 0.28);
+      const p = resolvePan(pan, 0.28);
       const f = randPitch(760, 0.12);
       playNoiseBurst(t, 0.055, 1600, 1.8, 'bandpass', 0.10 * v, whiteBuf, 600, { pan: p, rev: 0.32 });
       playTone(t, 0.13, 'triangle', f, f * 0.74, 0.12 * v, 0.003, { pan: p, rev: 0.38 });
-      playTone(t + 0.045, 0.18, 'sine', f * 1.498, f * 1.48, 0.095 * v, 0.004, { pan: -p * 0.5, rev: 0.48 });
+      playTone(t + 0.045, 0.18, 'sine', f * 1.498, f * 1.48, 0.095 * v, 0.004, { pan: clamp(p * 0.75, -1, 1), rev: 0.48 });
     },
 
     // Iconic Diablo-style resonant bronze gong + golden celestial bell beam!
-    legendary_drop(t, v) {
+    legendary_drop(t, v, pan) {
+      const p = resolvePan(pan, 0);
       // Deep resonant temple gong
-      playTone(t, 2.3, 'sine', 98.0, 73.42, 0.36 * v, 0.008, { rev: 0.75 });
-      playTone(t, 1.8, 'triangle', 196.0, 146.83, 0.20 * v, 0.01, { rev: 0.72 });
-      playTone(t, 1.5, 'sine', 271.5, 268.0, 0.11 * v, 0.012, { pan: -0.25, rev: 0.78 }); // inharmonic bronze shimmer
+      playTone(t, 2.3, 'sine', 98.0, 73.42, 0.36 * v, 0.008, { pan: p, rev: 0.75 });
+      playTone(t, 1.8, 'triangle', 196.0, 146.83, 0.20 * v, 0.01, { pan: p, rev: 0.72 });
+      playTone(t, 1.5, 'sine', 271.5, 268.0, 0.11 * v, 0.012, { pan: clamp(p - 0.22, -1, 1), rev: 0.78 }); // inharmonic bronze shimmer
       // Soaring golden D-minor/major celestial chime cascade
       const bells = [
         [0.02, 587.33, 1.9, 0.16, -0.22],
@@ -1526,24 +2129,25 @@
         [0.24, 1479.98, 2.3, 0.09, 0.28],
         [0.32, 1760.00, 2.4, 0.07, 0.0]
       ];
-      bells.forEach(([dt, hz, dur, g, pan]) => {
-        playTone(t + dt, dur, 'sine', hz, hz * 0.998, g * v, 0.012, { pan, rev: 0.85 });
+      bells.forEach(([dt, hz, dur, g, bPan]) => {
+        playTone(t + dt, dur, 'sine', hz, hz * 0.998, g * v, 0.012, { pan: clamp(p * 0.6 + bPan, -1, 1), rev: 0.85 });
       });
-      playNoiseBurst(t, 0.55, 950, 0.8, 'lowpass', 0.18 * v, pinkBuf, 160, { rev: 0.68 });
+      playNoiseBurst(t, 0.55, 950, 0.8, 'lowpass', 0.18 * v, pinkBuf, 160, { pan: p, rev: 0.68 });
     },
 
     // Heavy oak chest latch + creaking lid + treasure sparkle
-    chest_open(t, v) {
+    chest_open(t, v, pan) {
+      const p = resolvePan(pan, 0);
       // Iron latch snap
-      playNoiseBurst(t, 0.04, 2400, 2.4, 'bandpass', 0.14 * v, whiteBuf, 1100, { rev: 0.32 });
+      playNoiseBurst(t, 0.04, 2400, 2.4, 'bandpass', 0.14 * v, whiteBuf, 1100, { pan: p, rev: 0.32 });
       // Creaking wood hinge
       playTone(t + 0.02, 0.20, 'sawtooth', 148, 86, 0.11 * v, 0.02, {
-        filterFreq: 420, filterEnd: 180, rev: 0.35
+        filterFreq: 420, filterEnd: 180, pan: p, rev: 0.35
       });
-      playNoiseBurst(t + 0.02, 0.16, 480, 1.8, 'bandpass', 0.14 * v, pinkBuf, 210, { rev: 0.32 });
+      playNoiseBurst(t + 0.02, 0.16, 480, 1.8, 'bandpass', 0.14 * v, pinkBuf, 210, { pan: p, rev: 0.32 });
       // Treasure reveal shimmer
-      playTone(t + 0.14, 0.34, 'sine', 587.33, 739.99, 0.12 * v, 0.012, { pan: -0.2, rev: 0.62 });
-      playTone(t + 0.22, 0.42, 'sine', 880.0, 1174.66, 0.11 * v, 0.014, { pan: 0.2, rev: 0.68 });
+      playTone(t + 0.14, 0.34, 'sine', 587.33, 739.99, 0.12 * v, 0.012, { pan: clamp(p - 0.18, -1, 1), rev: 0.62 });
+      playTone(t + 0.22, 0.42, 'sine', 880.0, 1174.66, 0.11 * v, 0.014, { pan: clamp(p + 0.18, -1, 1), rev: 0.68 });
     },
 
     // Epic gothic brass & cathedral choir chord lift + timpani boom
@@ -1606,34 +2210,36 @@
     },
 
     // Swirling interdimensional portal vortex
-    portal(t, v) {
-      playTone(t, 0.78, 'sine', 220, 440, 0.15 * v, 0.06, { pan: -0.22, rev: 0.72 });
-      playTone(t + 0.05, 0.85, 'triangle', 329.63, 659.25, 0.12 * v, 0.07, { pan: 0.22, rev: 0.78 });
-      playTone(t, 0.65, 'sine', 110, 146.83, 0.14 * v, 0.08, { rev: 0.55 });
-      playNoiseBurst(t, 0.86, 380, 2.6, 'bandpass', 0.18 * v, pinkBuf, 1650, { rev: 0.72, attack: 0.08 });
+    portal(t, v, pan) {
+      const p = resolvePan(pan, 0);
+      playTone(t, 0.78, 'sine', 220, 440, 0.15 * v, 0.06, { pan: clamp(p - 0.2, -1, 1), rev: 0.72 });
+      playTone(t + 0.05, 0.85, 'triangle', 329.63, 659.25, 0.12 * v, 0.07, { pan: clamp(p + 0.2, -1, 1), rev: 0.78 });
+      playTone(t, 0.65, 'sine', 110, 146.83, 0.14 * v, 0.08, { pan: p, rev: 0.55 });
+      playNoiseBurst(t, 0.86, 380, 2.6, 'bandpass', 0.18 * v, pinkBuf, 1650, { pan: p, rev: 0.72, attack: 0.08 });
     },
 
-    // Earth-shaking demonic boss roar
-    boss_roar(t, v) {
+    // Earth-shaking demonic boss roar (honors spatial stereo pan & distance)
+    boss_roar(t, v, pan) {
+      const p = resolvePan(pan, 0);
       // Sub-bass tectonic bellow
-      playTone(t, 1.25, 'sine', 74, 28, 0.40 * v, 0.035, { rev: 0.75 });
+      playTone(t, 1.25, 'sine', 74, 28, 0.40 * v, 0.035, { pan: clamp(p * 0.5, -1, 1), rev: 0.75 });
       // Distorted guttural vocal sweep
       playTone(t, 1.05, 'sawtooth', 96, 42, 0.30 * v, 0.045, {
-        drive: 'crunch', filterFreq: 520, filterEnd: 130, filterQ: 2.6, pan: -0.15, rev: 0.72
+        drive: 'crunch', filterFreq: 520, filterEnd: 130, filterQ: 2.6, pan: clamp(p - 0.14, -1, 1), rev: 0.72
       });
       playTone(t + 0.02, 0.98, 'sawtooth', 102, 46, 0.22 * v, 0.055, {
-        drive: 'soft', filterFreq: 680, filterEnd: 160, filterQ: 2.2, pan: 0.15, rev: 0.72
+        drive: 'soft', filterFreq: 680, filterEnd: 160, filterQ: 2.2, pan: clamp(p + 0.14, -1, 1), rev: 0.72
       });
       // Breath & rattling stone debris
-      playNoiseBurst(t, 1.05, 320, 1.2, 'lowpass', 0.32 * v, pinkBuf, 85, { rev: 0.72 });
-      playNoiseBurst(t + 0.06, 0.75, 760, 2.4, 'bandpass', 0.18 * v, whiteBuf, 190, { rev: 0.68 });
+      playNoiseBurst(t, 1.05, 320, 1.2, 'lowpass', 0.32 * v, pinkBuf, 85, { pan: p, rev: 0.72 });
+      playNoiseBurst(t + 0.06, 0.75, 760, 2.4, 'bandpass', 0.18 * v, whiteBuf, 190, { pan: clamp(p * 0.85, -1, 1), rev: 0.68 });
     },
 
     // Splintering barrel / shattering clay urn
     break_prop(t, v, pan) {
-      const p = pan || randRange(-0.25, 0.25);
+      const p = resolvePan(pan, 0.25);
       playNoiseBurst(t, 0.16, randPitch(820, 0.18), 1.0, 'bandpass', 0.25 * v, whiteBuf, 190, { pan: p, rev: 0.38 });
-      playNoiseBurst(t + 0.035, 0.12, randPitch(1480, 0.2), 1.5, 'bandpass', 0.16 * v, whiteBuf, 380, { pan: -p, rev: 0.34 });
+      playNoiseBurst(t + 0.035, 0.12, randPitch(1480, 0.2), 1.5, 'bandpass', 0.16 * v, whiteBuf, 380, { pan: clamp(p * 0.75, -1, 1), rev: 0.34 });
       playTone(t, 0.11, 'triangle', randPitch(175, 0.14), 64, 0.18 * v, 0.003, { pan: p, rev: 0.28 });
     },
 
@@ -1749,13 +2355,60 @@
       if (lastPlayed[sfxName] && nowMs - lastPlayed[sfxName] < minGap) {
         return;
       }
+
+      let vol = opts && typeof opts.volume === 'number' && isFinite(opts.volume) ? clamp(opts.volume, 0, 1.5) : 1.0;
+      let pan = opts && typeof opts.pan === 'number' && isFinite(opts.pan) ? clamp(opts.pan, -1, 1) : undefined;
+      let revBoost = 0;
+
+      // Optional isometric screen-aligned stereo spatialization & inverse-distance attenuation
+      const wx = opts && typeof opts.x === 'number' && isFinite(opts.x)
+        ? opts.x
+        : (opts && opts.pos && typeof opts.pos.x === 'number' && isFinite(opts.pos.x) ? opts.pos.x : null);
+      const wz = opts && typeof opts.z === 'number' && isFinite(opts.z)
+        ? opts.z
+        : (opts && opts.pos && typeof opts.pos.z === 'number' && isFinite(opts.pos.z) ? opts.pos.z : null);
+
+      if (wx !== null && wz !== null) {
+        const st = SOA.State;
+        const listener = (st && st.player && typeof st.player.x === 'number' && typeof st.player.z === 'number')
+          ? st.player
+          : (st && st.camera && typeof st.camera.x === 'number' && typeof st.camera.z === 'number' ? st.camera : null);
+        if (listener) {
+          const dx = wx - listener.x;
+          const dz = wz - listener.z;
+          const dist = Math.hypot(dx, dz);
+          const refDist = (opts && typeof opts.refDist === 'number' && opts.refDist > 0) ? opts.refDist : 4.2;
+          const rolloff = (opts && typeof opts.rolloff === 'number' && opts.rolloff > 0) ? opts.rolloff : 0.14;
+          const defaultMax = (sfxName === 'boss_roar' || sfxName === 'legendary_drop') ? 48.0 : 30.0;
+          const maxDist = (opts && typeof opts.maxDist === 'number' && opts.maxDist > 0) ? opts.maxDist : defaultMax;
+
+          if (dist >= maxDist) return;
+
+          const inv = dist <= refDist ? 1.0 : 1.0 / (1.0 + rolloff * (dist - refDist));
+          const edgeFade = clamp((maxDist - dist) / Math.max(1.0, maxDist * 0.25), 0, 1);
+          const attenuation = clamp(inv * edgeFade, 0, 1);
+          vol *= attenuation;
+          if (vol < 0.015) return;
+
+          // Isometric camera looks along (-1, -y, -1); screen-RIGHT unit vector on XZ is (+1/sqrt2, -1/sqrt2)
+          const screenRight = (dx - dz) * 0.7071067811865475;
+          if (pan === undefined) {
+            pan = clamp(screenRight / 14.0, -0.92, 0.92);
+          }
+          revBoost = clamp((dist - refDist) / Math.max(1.0, maxDist - refDist), 0, 1) * 0.28;
+        }
+      }
+
       if (!ensureContext()) return;
       lastPlayed[sfxName] = nowMs;
-      const vol = opts && typeof opts.volume === 'number' ? clamp(opts.volume, 0, 1.5) : 1.0;
-      const pan = opts && typeof opts.pan === 'number' ? clamp(opts.pan, -1, 1) : 0;
+      const prevRevBoost = spatialRevBoost;
+      spatialRevBoost = revBoost;
       try {
         fn(ctx.currentTime, vol, pan);
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        spatialRevBoost = prevRevBoost;
+      }
     },
 
     setMuted(bool) {
@@ -1805,6 +2458,16 @@
 
     setBossActive(active) {
       bossOverride = active === null || active === undefined ? null : !!active;
+      syncBossTheme();
+    },
+
+    setBossTheme(bossId) {
+      bossThemeOverride = normalizeBossId(bossId);
+      syncBossTheme();
+    },
+
+    getBossTheme() {
+      return activeBossTheme || bossThemeOverride || null;
     },
 
     setBiomeAmbience(biomeId) {

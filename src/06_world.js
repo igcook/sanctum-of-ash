@@ -123,6 +123,7 @@
       id: makeId('prop'),
       type,
       x: wx,
+      y: opts.y !== undefined ? opts.y : 0,
       z: wz,
       ry: opts.ry !== undefined ? opts.ry : 0,
       scale: opts.scale !== undefined ? opts.scale : 1.0,
@@ -133,6 +134,20 @@
       radius: opts.radius !== undefined ? opts.radius : 0.45,
       broken: false
     };
+    if (opts.sx !== undefined) p.sx = opts.sx;
+    if (opts.sy !== undefined) p.sy = opts.sy;
+    if (opts.sz !== undefined) p.sz = opts.sz;
+    if (opts.colorTint !== undefined || opts.tint !== undefined) {
+      const c = opts.colorTint !== undefined ? opts.colorTint : opts.tint;
+      p.colorTint = c;
+      p.tint = c;
+    }
+    if (opts.colorVar !== undefined) p.colorVar = opts.colorVar;
+    if (opts.foliageTier !== undefined) {
+      p.foliageTier = opts.foliageTier;
+    } else if (type === 'grass_tuft_lush' || type === 'grass_clump_tall' || type === 'fern_bush' || type === 'reed_clump' || type === 'grass_tuft') {
+      p.foliageTier = 0;
+    }
     map.props.push(p);
     if (opts.light) {
       map.lights.push({
@@ -259,6 +274,36 @@
     const map = createBaseMap(0, 'town', w, h);
     const rng = M.createRNG(4099);
 
+    // Rich dark-fantasy organic meadow color palette (dark olive, damp moss, weathered sage, dry straw)
+    const FOLIAGE_PALETTE = [
+      [0.40, 0.52, 0.28], // dark olive
+      [0.33, 0.48, 0.29], // damp moss
+      [0.48, 0.60, 0.34], // rich meadow green
+      [0.64, 0.58, 0.36], // dry straw / clover
+      [0.36, 0.50, 0.28]  // deep woodland moss
+    ];
+    function makeFoliageOpts(scaleMin, scaleSpan, extra) {
+      const base = FOLIAGE_PALETTE[Math.floor(rng() * FOLIAGE_PALETTE.length)];
+      const j = (rng() - 0.5) * 0.08;
+      const tint = [
+        Number(M.clamp(base[0] + j, 0.22, 0.78).toFixed(3)),
+        Number(M.clamp(base[1] + j * 0.9, 0.30, 0.76).toFixed(3)),
+        Number(M.clamp(base[2] + j * 0.6, 0.18, 0.52).toFixed(3))
+      ];
+      const tierRoll = rng();
+      // Tier distribution: ~25% tier 0 (core), ~30% tier 1 (medium), ~45% tier 2 (high extra density)
+      const foliageTier = tierRoll < 0.25 ? 0 : (tierRoll < 0.55 ? 1 : 2);
+      return Object.assign({
+        ry: rng() * Math.PI * 2,
+        scale: scaleMin + rng() * scaleSpan,
+        blocksMovement: false,
+        colorTint: tint,
+        tint: tint,
+        colorVar: Number(rng().toFixed(3)),
+        foliageTier
+      }, extra || {});
+    }
+
     // 1. Outer perimeter boundary & rich dark meadow grass interior
     fillRect(map, 0, 0, w, h, T.WALL);
     fillRect(map, 2, 2, w - 4, h - 4, T.GRASS);
@@ -352,7 +397,7 @@
           }
           for (const rx of [24.7, 26.0, 27.1, 28.4]) {
             const rp = tileToWorld(rx + M.randRange(-0.2, 0.2), zEdge + M.randRange(-0.22, 0.22));
-            addProp(map, 'reed_clump', rp.x, rp.z, { ry: rng() * Math.PI * 2, scale: 0.90 + rng() * 0.48, blocksMovement: false });
+            addProp(map, 'reed_clump', rp.x, rp.z, makeFoliageOpts(0.90, 0.48));
           }
         }
         continue;
@@ -368,7 +413,7 @@
           }
           if (rng() < 0.78) {
             const rp = tileToWorld(wx + M.randRange(-0.32, 0.32), b.tz + M.randRange(-0.32, 0.32));
-            addProp(map, rng() < 0.68 ? 'reed_clump' : 'fern_bush', rp.x, rp.z, { ry: rng() * Math.PI * 2, scale: 0.85 + rng() * 0.48, blocksMovement: false });
+            addProp(map, rng() < 0.68 ? 'reed_clump' : 'fern_bush', rp.x, rp.z, makeFoliageOpts(0.85, 0.48));
           }
         }
         const dmW = tileToWorld(23.8, b.tz);
@@ -388,16 +433,12 @@
       const wReedCount = rng() < 0.65 ? 2 : 1;
       for (let k = 0; k < wReedCount; k++) {
         const wr = tileToWorld(b.waterMin - 0.25 + rng() * 0.62, b.tz + M.randRange(-0.42, 0.42));
-        addProp(map, 'reed_clump', wr.x, wr.z, {
-          ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.62, blocksMovement: false
-        });
+        addProp(map, 'reed_clump', wr.x, wr.z, makeFoliageOpts(0.78, 0.62));
       }
       if (rng() < 0.78) {
         const wf = tileToWorld(b.westX - 0.35 + M.randRange(-0.35, 0.35), b.tz + M.randRange(-0.38, 0.38));
         if (getTile(map, Math.floor(wf.x / TS), Math.floor(wf.z / TS)) === T.GRASS) {
-          addProp(map, rng() < 0.62 ? 'fern_bush' : 'grass_clump_tall', wf.x, wf.z, {
-            ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.52, blocksMovement: false
-          });
+          addProp(map, rng() < 0.62 ? 'fern_bush' : 'grass_clump_tall', wf.x, wf.z, makeFoliageOpts(0.82, 0.52));
         }
       }
 
@@ -412,16 +453,12 @@
       const eReedCount = rng() < 0.65 ? 2 : 1;
       for (let k = 0; k < eReedCount; k++) {
         const er = tileToWorld(b.waterMax + 0.25 - rng() * 0.62, b.tz + M.randRange(-0.42, 0.42));
-        addProp(map, 'reed_clump', er.x, er.z, {
-          ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.62, blocksMovement: false
-        });
+        addProp(map, 'reed_clump', er.x, er.z, makeFoliageOpts(0.78, 0.62));
       }
       if (rng() < 0.78) {
         const ef = tileToWorld(b.eastX + 0.35 + M.randRange(-0.35, 0.35), b.tz + M.randRange(-0.38, 0.38));
         if (getTile(map, Math.floor(ef.x / TS), Math.floor(ef.z / TS)) === T.GRASS) {
-          addProp(map, rng() < 0.62 ? 'fern_bush' : 'grass_clump_tall', ef.x, ef.z, {
-            ry: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.52, blocksMovement: false
-          });
+          addProp(map, rng() < 0.62 ? 'fern_bush' : 'grass_clump_tall', ef.x, ef.z, makeFoliageOpts(0.82, 0.52));
         }
       }
 
@@ -455,7 +492,8 @@
     addProp(map, 'sack_pile', tileToWorld(11.24, 19.18).x, tileToWorld(11.24, 19.18).z, { ry: 0.62, scale: 0.98, radius: 0.44 });
     addProp(map, 'sack_pile', tileToWorld(11.62, 19.78).x, tileToWorld(11.62, 19.78).z, { ry: 2.40, scale: 0.78, radius: 0.38 });
     addProp(map, 'barrel', tileToWorld(11.32, 18.02).x, tileToWorld(11.32, 18.02).z, { destructible: true, ry: 0.3, radius: 0.38, scale: 0.96 });
-    addProp(map, 'crate', tileToWorld(11.88, 17.52).x, tileToWorld(11.88, 17.52).z, { destructible: true, ry: 0.28, radius: 0.40, scale: 0.86 });
+    // Tucked snugly SW of the stone well so no stray tan box peeks at bottom edge of blacksmith view
+    addProp(map, 'crate', tileToWorld(11.15, 19.65).x, tileToWorld(11.15, 19.65).z, { destructible: true, ry: 0.34, radius: 0.38, scale: 0.84 });
     addProp(map, 'woodpile', tileToWorld(10.78, 18.62).x, tileToWorld(10.78, 18.62).z, { ry: 0.72, scale: 0.88, radius: 0.48 });
     addProp(map, 'tripod_brazier', tileToWorld(13.6, 17.4).x, tileToWorld(13.6, 17.4).z, {
       radius: 0.34,
@@ -503,21 +541,34 @@
     addProp(map, 'urn', tileToWorld(33.2, 22.8).x, tileToWorld(33.2, 22.8).z, { destructible: true, radius: 0.34 });
 
     // 7. NW BLACKSMITH COMPOUND (D2R Rogue Encampment Hero Diorama)
-    // Domed beehive hearth forge on screen-left with glowing forge_coals & rich orange firelight
+    // Domed beehive hearth forge on screen-left with glowing forge_coals strictly tucked inside the firebox recess
     const forgePos = tileToWorld(6.5, 9.2);
+    const forgeRy = 0.55;
+    const forgeScale = 1.20;
     addProp(map, 'forge_dome', forgePos.x, forgePos.z, {
-      ry: 0.55, scale: 1.20, radius: 1.15,
+      ry: forgeRy, scale: forgeScale, radius: 1.15,
       light: { y: 1.85, color: [1.0, 0.46, 0.10], intensity: 5.4, radius: 16.5, flicker: 0.30 }
     });
-    const coalsPos = tileToWorld(7.05, 9.82);
-    addProp(map, 'forge_coals', coalsPos.x, coalsPos.z, {
-      ry: 0.55, scale: 1.06, blocksMovement: false,
-      light: { y: 0.95, color: [1.0, 0.38, 0.08], intensity: 3.2, radius: 9.0, flicker: 0.34 }
+    // Seat forge_coals strictly inside the recessed firebox cavity (local z=0.50, y=0.58 world > 0.552 hearth floor top)
+    // so ZERO glowing yellow coal ever pokes underneath the front stone apron ledge onto the dirt floor!
+    const coalLocalZ = 0.50;
+    const coalsX = forgePos.x + Math.sin(forgeRy) * coalLocalZ * forgeScale;
+    const coalsZ = forgePos.z + Math.cos(forgeRy) * coalLocalZ * forgeScale;
+    addProp(map, 'forge_coals', coalsX, coalsZ, {
+      y: 0.58,
+      ry: forgeRy,
+      scale: 0.92,
+      sx: 1.00,
+      sy: 0.88,
+      sz: 0.78,
+      blocksMovement: false,
+      light: { y: 1.12, color: [1.0, 0.38, 0.08], intensity: 3.2, radius: 9.0, flicker: 0.34 }
     });
     addDecal(map, 'scorch', forgePos.x + 0.7, forgePos.z + 0.8, 2.9, [0.10, 0.06, 0.04], 0.62, 0);
 
-    // Thatched timber lean-to canopy tucked right beside the forge against the back stone rubble wall
-    addProp(map, 'lean_to', tileToWorld(9.5, 6.4).x, tileToWorld(9.5, 6.4).z, { ry: 0.14, scale: 1.14, radius: 1.05 });
+    // Garrick's thatched timber lean-to canopy roof positioned visibly over his workbench & anvil area
+    // (open 4-post canopy roof: blocksMovement: false so players walk freely under eaves to Garrick & anvil)
+    addProp(map, 'lean_to', tileToWorld(9.25, 7.65).x, tileToWorld(9.25, 7.65).z, { ry: 0.22, scale: 1.26, blocksMovement: false });
     addProp(map, 'bench_work', tileToWorld(8.6, 7.3).x, tileToWorld(8.6, 7.3).z, { ry: 0.18, scale: 1.0, radius: 0.60 });
     addProp(map, 'weapon_rack', tileToWorld(10.9, 7.1).x, tileToWorld(10.9, 7.1).z, { ry: -0.25, scale: 1.05, radius: 0.52 });
 
@@ -614,13 +665,13 @@
     addProp(map, 'urn', tileToWorld(20.45, 8.58).x, tileToWorld(20.45, 8.58).z, { destructible: true, ry: 2.3, radius: 0.32, scale: 1.02 });
     addProp(map, 'urn', tileToWorld(19.86, 8.62).x, tileToWorld(19.86, 8.62).z, { destructible: true, ry: 3.9, radius: 0.28, scale: 0.78 });
 
-    // Apothecary thatched lean-to shelter & herbalist workbench with rubble-wall corner pottery nest
-    addProp(map, 'lean_to', tileToWorld(17.4, 6.4).x, tileToWorld(17.4, 6.4).z, { ry: -0.22, scale: 1.06, radius: 1.05 });
-    addProp(map, 'bench_work', tileToWorld(17.5, 7.7).x, tileToWorld(17.5, 7.7).z, { ry: -0.20, scale: 1.0, radius: 0.60 });
+    // Apothecary thatched lean-to shelter & herbalist workbench centered cleanly behind Lyra (zero right-edge peek in blacksmith framing)
+    addProp(map, 'lean_to', tileToWorld(19.1, 6.6).x, tileToWorld(19.1, 6.6).z, { ry: -0.22, scale: 1.08, blocksMovement: false });
+    addProp(map, 'bench_work', tileToWorld(19.1, 7.9).x, tileToWorld(19.1, 7.9).z, { ry: -0.20, scale: 1.0, radius: 0.60 });
     addProp(map, 'urn', tileToWorld(16.18, 5.45).x, tileToWorld(16.18, 5.45).z, { destructible: true, ry: 1.2, radius: 0.32, scale: 0.96 });
     addProp(map, 'urn', tileToWorld(16.52, 5.38).x, tileToWorld(16.52, 5.38).z, { destructible: true, ry: 3.4, radius: 0.26, scale: 0.66 });
-    addProp(map, 'barrel', tileToWorld(16.15, 7.55).x, tileToWorld(16.15, 7.55).z, { destructible: true, ry: 0.6, radius: 0.36, scale: 0.92 });
-    addProp(map, 'sack_pile', tileToWorld(16.52, 8.05).x, tileToWorld(16.52, 8.05).z, { ry: 0.85, scale: 0.84, radius: 0.40 });
+    addProp(map, 'barrel', tileToWorld(17.95, 7.75).x, tileToWorld(17.95, 7.75).z, { destructible: true, ry: 0.6, radius: 0.36, scale: 0.92 });
+    addProp(map, 'sack_pile', tileToWorld(18.25, 8.25).x, tileToWorld(18.25, 8.25).z, { ry: 0.85, scale: 0.84, radius: 0.40 });
     for (const wx of [16.2, 17.25, 18.3, 19.35, 20.4, 21.45]) {
       const wp = tileToWorld(wx, 4.65);
       addProp(map, 'stone_rubble_wall', wp.x, wp.z, { ry: 0.0, scale: 1.0, radius: 0.64 });
@@ -668,19 +719,19 @@
     addProp(map, 'grazing_cow', cowPos.x, cowPos.z, { ry: -0.92, scale: 1.06, radius: 0.82 });
     addProp(map, 'moss_boulder', tileToWorld(17.6, 23.6).x, tileToWorld(17.6, 23.6).z, { ry: 0.6, scale: 1.05, radius: 0.65 });
     addProp(map, 'moss_boulder', tileToWorld(21.0, 27.0).x, tileToWorld(21.0, 27.0).z, { ry: 2.2, scale: 0.92, radius: 0.58 });
-    // Wildflower & tall meadow grass halo around the grazing cow
-    for (let k = 0; k < 14; k++) {
-      const a = (k / 14) * Math.PI * 2 + rng() * 0.3;
-      const dist = 1.6 + rng() * 2.6;
+    // Lush multi-ring wildflower & tall meadow grass halo around the grazing cow (3-4x density)
+    for (let k = 0; k < 52; k++) {
+      const a = (k / 52) * Math.PI * 2 + rng() * 0.28;
+      const dist = 1.4 + rng() * 3.8;
       const gx = cowPos.x + Math.cos(a) * dist;
       const gz = cowPos.z + Math.sin(a) * dist;
       if (getTile(map, Math.floor(gx / TS), Math.floor(gz / TS)) !== T.GRASS) continue;
       const fType = k % 3 === 0 ? 'grass_clump_tall' : (k % 5 === 0 ? 'fern_bush' : 'grass_tuft_lush');
-      addProp(map, fType, gx, gz, { ry: rng() * Math.PI * 2, scale: 0.78 + rng() * 0.55, blocksMovement: false });
+      addProp(map, fType, gx, gz, makeFoliageOpts(0.68, 0.64));
     }
 
-    // SW Camp Supply Corner (barrels, firewood & crates near SW trail)
-    addProp(map, 'crate', tileToWorld(7.8, 25.4).x, tileToWorld(7.8, 25.4).z, { destructible: true, radius: 0.44 });
+    // SW Camp Supply Corner (tucked neatly inward so zero stray tan crate peeks at spawn camera left edge)
+    addProp(map, 'crate', tileToWorld(10.2, 24.9).x, tileToWorld(10.2, 24.9).z, { destructible: true, radius: 0.42 });
     addProp(map, 'barrel', tileToWorld(8.6, 26.2).x, tileToWorld(8.6, 26.2).z, { destructible: true, radius: 0.38 });
     addProp(map, 'barrel', tileToWorld(9.4, 25.3).x, tileToWorld(9.4, 25.3).z, { destructible: true, radius: 0.38 });
     addProp(map, 'woodpile', tileToWorld(7.0, 24.4).x, tileToWorld(7.0, 24.4).z, { ry: 0.45, scale: 1.0, radius: 0.54 });
@@ -772,41 +823,36 @@
       }
     }
 
-    // 235 dense organic scrub & fern clusters hugging trees, stone walls, palisades, boulders & road seams
-    for (let i = 0; i < 235 && foliageAnchors.length > 0; i++) {
+    // 520 dense organic scrub, clover & fern clusters hugging trees, stone walls, palisades, boulders & road seams
+    for (let i = 0; i < 520 && foliageAnchors.length > 0; i++) {
       const a = foliageAnchors[Math.floor(rng() * foliageAnchors.length)];
-      const gx = a.x + M.randRange(-2.9, 2.9);
-      const gz = a.z + M.randRange(-2.9, 2.9);
+      const gx = a.x + M.randRange(-3.1, 3.1);
+      const gz = a.z + M.randRange(-3.1, 3.1);
       const t = getTile(map, Math.floor(gx / TS), Math.floor(gz / TS));
       if (t !== T.GRASS && t !== T.COBBLE) continue;
-      if (t === T.COBBLE && rng() > 0.14) continue;
+      if (t === T.COBBLE && rng() > 0.10) continue;
       const roll = rng();
-      const fType = roll < 0.42 ? 'grass_tuft_lush' : roll < 0.72 ? 'grass_clump_tall' : 'fern_bush';
-      addProp(map, fType, gx, gz, {
-        ry: rng() * Math.PI * 2,
-        scale: 0.65 + rng() * 0.88,
-        blocksMovement: false
-      });
+      const fType = roll < 0.46 ? 'grass_tuft_lush' : roll < 0.76 ? 'grass_clump_tall' : 'fern_bush';
+      addProp(map, fType, gx, gz, makeFoliageOpts(0.60, 0.88));
     }
 
-    // Systematic per-tile lush meadow grass & wild fern carpet across ALL GRASS tiles (especially rich in NW, W & S meadows!)
+    // Systematic per-tile lush 3D meadow grass & wild clover carpet across ALL GRASS tiles (3-4x density in NW lawn & SE/south cow meadow!)
     for (let tz = 2; tz <= h - 3; tz++) {
       for (let tx = 2; tx <= w - 3; tx++) {
         if (getTile(map, tx, tz) !== T.GRASS) continue;
-        // Boost density in NW, West & South grassy meadows so zero bare lawns remain!
-        const inWildMeadow = (tx <= 13 && tz >= 12) || (tx <= 10 && tz <= 14) || (tz >= 22 && tx <= 24);
-        const densityChance = inWildMeadow ? 0.72 : 0.46;
-        if (rng() > densityChance) continue;
+        const inNwLawn = tx <= 14 && tz <= 16;
+        const inWestMeadow = tx <= 14 && tz >= 12;
+        const inSouthCowMeadow = tz >= 21 && tx <= 25;
+        const inFocusMeadow = inNwLawn || inWestMeadow || inSouthCowMeadow;
         const p = tileToWorld(tx, tz);
-        const count = (inWildMeadow && rng() < 0.28) ? 2 : 1;
+        // 3-4x density across NW town lawn, west lawn & SE/south cow meadow; lush varied cover elsewhere
+        const count = inFocusMeadow
+          ? (3 + (rng() < 0.45 ? 1 : 0))
+          : (1 + (rng() < 0.45 ? 1 : 0));
         for (let c = 0; c < count; c++) {
           const roll = rng();
-          const fType = roll < 0.54 ? 'grass_tuft_lush' : roll < 0.83 ? 'grass_clump_tall' : 'fern_bush';
-          addProp(map, fType, p.x + M.randRange(-0.78, 0.78), p.z + M.randRange(-0.78, 0.78), {
-            ry: rng() * Math.PI * 2,
-            scale: 0.64 + rng() * 0.86,
-            blocksMovement: false
-          });
+          const fType = roll < 0.56 ? 'grass_tuft_lush' : roll < 0.84 ? 'grass_clump_tall' : 'fern_bush';
+          addProp(map, fType, p.x + M.randRange(-0.92, 0.92), p.z + M.randRange(-0.92, 0.92), makeFoliageOpts(0.58, 0.86));
         }
       }
     }

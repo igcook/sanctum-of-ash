@@ -99,6 +99,23 @@
   // Settings & Control Mode Management (Persisted to localStorage)
   // --------------------------------------------------------------------------
   const VALID_CONTROL_MODES = ['hybrid', 'wasd', 'classic'];
+  const VALID_GRAPHICS_QUALITIES = ['low', 'medium', 'high'];
+  let recentFloatingPopups = [];
+  let activeBossThemeId = null;
+
+  function nowMs() {
+    return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+  }
+
+  function syncBossAudioTheme(boss) {
+    const nextId = (boss && boss.hp > 0 && !boss.dead && !boss.dying) ? (boss.typeId || boss._bossKey || boss.id) : null;
+    if (nextId !== activeBossThemeId) {
+      activeBossThemeId = nextId;
+      if (SOA.Audio && typeof SOA.Audio.setBossTheme === 'function') SOA.Audio.setBossTheme(nextId);
+    }
+  }
   const CONTROL_MODE_LABELS = {
     hybrid: 'Hybrid (WASD + Mouse)',
     wasd: 'WASD Twin-Stick',
@@ -147,16 +164,22 @@
     }
   }
 
+  function applyGraphicsQualitySetting() {
+    if (SOA.Renderer && typeof SOA.Renderer.applyGraphicsQuality === 'function') SOA.Renderer.applyGraphicsQuality(S.settings.graphicsQuality);
+  }
+
   function loadSettings() {
     S.settings = S.settings || {
       controlMode: 'hybrid',
       autoPickupGold: true,
       smartCast: true,
       foliageDensity: 'high',
+      graphicsQuality: 'high',
       showControlHints: true,
       masterVolume: 0.78,
       musicVolume: 0.55
     };
+    if (!S.settings.graphicsQuality) S.settings.graphicsQuality = 'high';
     try {
       const raw = global.localStorage.getItem(SETTINGS_KEY);
       if (raw) {
@@ -169,8 +192,31 @@
         }
       }
     } catch (e) {}
+    if (!VALID_GRAPHICS_QUALITIES.includes(S.settings.graphicsQuality)) {
+      // Fall back to legacy foliageDensity if it is a valid quality, else 'high'
+      S.settings.graphicsQuality = VALID_GRAPHICS_QUALITIES.includes(S.settings.foliageDensity) ? S.settings.foliageDensity : 'high';
+    }
+    S.settings.foliageDensity = S.settings.graphicsQuality;
     syncSkillKeyLabels();
     applyAudioSettings();
+    applyGraphicsQualitySetting();
+  }
+
+  function setGraphicsQuality(q) {
+    const norm = typeof q === 'string' ? q.toLowerCase().trim() : '';
+    if (!VALID_GRAPHICS_QUALITIES.includes(norm)) return false;
+    S.settings = S.settings || {};
+    S.settings.graphicsQuality = norm;
+    S.settings.foliageDensity = norm;
+    applyGraphicsQualitySetting();
+    saveSettings();
+    if (SOA.Audio && typeof SOA.Audio.play === 'function') SOA.Audio.play('ui_click');
+    if (SOA.Events) {
+      SOA.Events.emit('graphics_quality_changed', { quality: norm, value: norm, settings: S.settings });
+      SOA.Events.emit('settings_changed', { key: 'graphicsQuality', value: norm, settings: S.settings });
+      SOA.Events.emit('ui_refresh');
+    }
+    return true;
   }
 
   function setControlMode(mode) {
@@ -197,6 +243,7 @@
   function setSetting(key, value) {
     if (!key) return false;
     if (key === 'controlMode') return setControlMode(value);
+    if (key === 'graphicsQuality') return setGraphicsQuality(value);
     S.settings = S.settings || {};
     S.settings[key] = value;
     applyAudioSettings();
@@ -401,12 +448,43 @@
     }
   }
 
-  function spawnFloatingText(x, y, z, text, color, scale) {
+  function spawnFloatingText(x, y, z, text, color, scale, opts) {
+    if (!Array.isArray(S.floatingTexts)) S.floatingTexts = [];
     if (S.floatingTexts.length >= MAX_FLOATING) S.floatingTexts.shift();
+    const now = nowMs();
+    recentFloatingPopups = recentFloatingPopups.filter(e => (now - e.time) <= 220);
+    let nearbyCount = 0;
+    if (!(opts && opts.noStagger)) {
+      for (let i = 0; i < recentFloatingPopups.length; i++) {
+        const e = recentFloatingPopups[i];
+        const dx = (x || 0) - e.x, dz = (z || 0) - e.z;
+        if (dx * dx + dz * dz <= 2.4 * 2.4) nearbyCount++;
+      }
+    }
+    const slot = nearbyCount;
+    let lat = 0, yOff = 0, dir = 0;
+    if (slot > 0) {
+      dir = (slot % 2 === 1) ? 1 : -1;
+      const ring = Math.ceil(slot / 2);
+      lat = dir * (0.68 + (ring - 1) * 0.64);
+      yOff = ((slot % 3) * 0.24) + (ring - 1) * 0.14;
+    }
+    const jitterX = M && typeof M.randRange === 'function' ? M.randRange(-0.05, 0.05) : (Math.random() * 0.1 - 0.05);
+    const jitterZ = M && typeof M.randRange === 'function' ? M.randRange(-0.05, 0.05) : (Math.random() * 0.1 - 0.05);
+    const fx = x + lat * INV_SQRT2 + jitterX;
+    const fz = z - lat * INV_SQRT2 + jitterZ;
+    const fy = (y !== undefined ? y : 2.1) + yOff;
+    const vx = (opts && typeof opts.vx === 'number') ? opts.vx : (slot > 0 ? dir * 0.55 * INV_SQRT2 : 0);
+    const vz = (opts && typeof opts.vz === 'number') ? opts.vz : (slot > 0 ? -dir * 0.55 * INV_SQRT2 : 0);
+    recentFloatingPopups.push({ x: x || 0, z: z || 0, time: now, slot });
     S.floatingTexts.push({
-      x: x + M.randRange(-0.28, 0.28),
-      y: y !== undefined ? y : 2.1,
-      z: z + M.randRange(-0.2, 0.2),
+      x: fx,
+      y: fy,
+      z: fz,
+      vx,
+      vz,
+      slot,
+      lat,
       text: String(text),
       color: color || '#ffffff',
       scale: scale || 1.0,
@@ -540,6 +618,20 @@
   // --------------------------------------------------------------------------
   // Enemy Spawning
   // --------------------------------------------------------------------------
+  function getEnemyWindupSpec(en) {
+    if (!en) return { duration: 0.46, style: 'lunge' };
+    const tid = en.typeId || en.type || '';
+    const mt = en.meshType || '';
+    if (tid === 'tomb_golem' || tid === 'obsidian_juggernaut' || en.ai === 'slam') return { duration: 0.65, style: 'slam' };
+    if (tid === 'hellhound' || mt === 'hound') return { duration: 0.38, style: 'bite' };
+    if (tid === 'crypt_spider' || mt === 'spider') return { duration: 0.42, style: 'pounce' };
+    if (tid === 'dark_knight' || tid === 'blood_knight' || en.ai === 'charger') return { duration: 0.52, style: 'lunge' };
+    if (tid === 'fallen_cultist' || tid === 'necromancer' || tid === 'chaos_warlock' || tid === 'wraith' || tid === 'brimstone_imp' || tid === 'bone_archer' || en.ai === 'ranged') return { duration: 0.48, style: 'cast' };
+    if (tid === 'skeleton_warrior' || mt === 'skeleton') return { duration: 0.44, style: 'overhead' };
+    if (tid === 'ghoul' || tid === 'plague_zombie') return { duration: 0.46, style: 'lunge' };
+    return { duration: 0.46, style: 'lunge' };
+  }
+
   function spawnEnemy(typeId, x, z, floor, opts) {
     opts = opts || {};
     const def = ENEMY_DEFS[typeId] || ENEMY_DEFS.skeleton_warrior;
@@ -607,6 +699,11 @@
       attackPhase: 0,
       aimAngle: 0,
       torsoTwist: 0,
+      windupTimer: 0,
+      windupDuration: getEnemyWindupSpec({ typeId, meshType: def.meshType, ai: def.ai }).duration,
+      windupStyle: getEnemyWindupSpec({ typeId, meshType: def.meshType, ai: def.ai }).style,
+      windupAimAngle: 0,
+      telegraphGlint: 0,
       dead: false,
       dying: false,
       deathTime: 0,
@@ -672,12 +769,12 @@
     };
     S.lootDrops.push(drop);
     if (kind === 'item' && payload.rarity === 'legendary') {
-      SOA.Audio.play('legendary_drop');
+      SOA.Audio.play('legendary_drop', { x, z });
       addShake(0.35);
       if (S.player) S.player.statsSummary.legendariesFound++;
       toast(`LEGENDARY DROP: ${payload.name}!`, '#ff8c24');
     } else if (kind === 'item' && (payload.rarity === 'epic' || payload.rarity === 'rare')) {
-      SOA.Audio.play('loot_drop');
+      SOA.Audio.play('loot_drop', { x, z });
     }
     return drop;
   }
@@ -807,7 +904,7 @@
               : '#ffffff';
     spawnFloatingText(enemy.x, 2.0 * enemy.scale, enemy.z, isCrit ? `${dmg}!` : `${dmg}`, col, isCrit ? 1.32 : 0.98);
     if (!opts.silent) {
-      SOA.Audio.play(isCrit ? 'crit' : 'hit_flesh');
+      SOA.Audio.play(isCrit ? 'crit' : 'hit_flesh', { x: enemy.x, z: enemy.z });
     }
 
     // Directional arterial blood spray + persistent splatter decals on hit
@@ -872,7 +969,7 @@
     // Unique: Tempest Call (30% chance forked sky lightning on hit)
     if (!opts.isProc && !opts.isDot && hasUnique('tempest_call') && Math.random() < 0.30) {
       spawnForkedSkyLightning(enemy.x, enemy.z, [0.75, 0.90, 1.0]);
-      SOA.Audio.play('lightning');
+      SOA.Audio.play('lightning', { x: enemy.x, z: enemy.z });
       damageEnemy(enemy, rawDmg * 0.65, { element: 'lightning', isProc: true });
     }
 
@@ -880,7 +977,7 @@
     if (!opts.isProc && !opts.isDot && hasUnique('doomhammer') && (isCrit || opts.heavy)) {
       spawnAoE('ring', enemy.x, enemy.z, 3.6, [1.0, 0.42, 0.10], 0.38);
       addDecal('scorch', enemy.x, enemy.z, 1.9, [0.15, 0.045, 0.02], 0.62);
-      SOA.Audio.play('fire');
+      SOA.Audio.play('fire', { x: enemy.x, z: enemy.z });
       addShake(0.28);
       for (let i = 0; i < S.enemies.length; i++) {
         const other = S.enemies[i];
@@ -949,6 +1046,8 @@
       S.player.animState = 'dead';
       S.player.anim.state = 'dead';
       S.mode = 'dead';
+      S.bossActive = null;
+      syncBossAudioTheme(null);
       SOA.Events.emit('player_dead');
     }
     return dmg;
@@ -1018,6 +1117,10 @@
     enemy.moveSpeedNorm = 0;
     enemy.animState = 'dead';
     if (enemy.anim) enemy.anim.state = 'dead';
+    enemy.windupTimer = 0;
+    enemy.telegraphGlint = 0;
+    if (SOA.Audio && typeof SOA.Audio.play === 'function') SOA.Audio.play('enemy_death', { x: enemy.x, z: enemy.z });
+    if (enemy.isBoss) syncBossAudioTheme(null);
 
     // Keep enemy briefly (~1.4s) for smooth collapse animation in renderer
     if (!Array.isArray(S.dyingEnemies)) S.dyingEnemies = [];
@@ -1078,7 +1181,7 @@
     const mf = S.player.computed.magicFind || 0;
     if (enemy.isBoss) {
       addShake(0.65);
-      SOA.Audio.play('boss_roar');
+      SOA.Audio.play('boss_roar', { x: enemy.x, z: enemy.z });
       spawnLootDrop(enemy.x, enemy.z, 'shards', 3 + S.floor);
       spawnLootDrop(enemy.x, enemy.z, 'potion', 'rejuv_potion');
       // Boss guarantees 1 Rare+ and 1 Epic+, plus strong Legendary chance
@@ -1405,7 +1508,7 @@
         const d = Math.min(8.5, M.dist2D(S.player.x, S.player.z, tx, tz));
         const px = S.player.x + Math.sin(aimAngle) * d;
         const pz = S.player.z + Math.cos(aimAngle) * d;
-        SOA.Audio.play('poison');
+        SOA.Audio.play('poison', { x: px, z: pz });
         spawnAoE('poison_pool', px, pz, 3.8 + (rank - 1) * 0.25, [0.22, 0.96, 0.48], 5.0, {
           dmg: Math.round(S.player.computed.dmgMax * 0.55 * rankMult), el: 'poison', root: true
         });
@@ -1416,7 +1519,7 @@
         const d = Math.min(9.5, M.dist2D(S.player.x, S.player.z, tx, tz));
         const px = S.player.x + Math.sin(aimAngle) * d;
         const pz = S.player.z + Math.cos(aimAngle) * d;
-        SOA.Audio.play('arcane');
+        SOA.Audio.play('arcane', { x: px, z: pz });
         spawnAoE('rain', px, pz, 5.2, [0.46, 0.96, 0.78], 3.5, {
           dmg: Math.round(S.player.computed.dmgMax * 0.88 * rankMult), el: 'arcane'
         });
@@ -1577,7 +1680,7 @@
     p.broken = true;
     p.destroyed = true;
     p.blocksMovement = false;
-    SOA.Audio.play('break_prop');
+    SOA.Audio.play('break_prop', { x: p.x, z: p.z });
     burstParticles(p.x, 0.6, p.z, p.type === 'urn' ? [0.68, 0.62, 0.52] : [0.56, 0.36, 0.20], 10, 4.2, 0.5, 0.20, 12);
     if (Math.random() < 0.38) {
       spawnLootDrop(p.x, p.z, 'gold', M.randInt(8, 22) + S.floor * 6);
@@ -1627,7 +1730,7 @@
 
     // Stash chest
     if (target.role === 'stash' || target.type === 'stash') {
-      SOA.Audio.play('chest_open');
+      SOA.Audio.play('chest_open', { x: target.x, z: target.z });
       S.activeModal = 'stash';
       SOA.Events.emit('modal_change', 'stash');
       return;
@@ -1637,7 +1740,7 @@
     if (target.role === 'chest' && !target.opened) {
       if (target.type === 'cursed' && !target.triggered) {
         target.triggered = true;
-        SOA.Audio.play('boss_roar', { volume: 0.65 });
+        SOA.Audio.play('boss_roar', { volume: 0.65, x: target.x, z: target.z });
         addShake(0.35);
         toast('CURSED BLOOD CHEST! Slay the ambush!', '#ff5555');
         const pool = BIOME_POOLS[S.biomeId] || BIOME_POOLS.cathedral;
@@ -1653,7 +1756,7 @@
       }
       target.opened = true;
       S.player.statsSummary.chestsOpened++;
-      SOA.Audio.play('chest_open');
+      SOA.Audio.play('chest_open', { x: target.x, z: target.z });
       const mf = (S.player.computed.magicFind || 0) + (target.type === 'gold' ? 60 : target.type === 'cursed' ? 110 : 15);
       const minR = target.type === 'cursed' ? 'epic' : target.type === 'gold' ? 'rare' : 'magic';
       spawnLootDrop(target.x, target.z, 'gold', M.randInt(35, 80) + S.floor * 32);
@@ -1816,6 +1919,8 @@
     S.slashArcs = [];
     S.floatingTexts = [];
     S.bossActive = null;
+    S.bossCameraScale = 1.0;
+    syncBossAudioTheme(null);
     S.activeModal = null;
     inputBuffer = null;
 
@@ -2672,6 +2777,8 @@
 
       // Smooth 1.4s death collapse animation for slain enemies
       if (en.dead || en.dying || en.hp <= 0) {
+        en.windupTimer = 0;
+        en.telegraphGlint = 0;
         en.dead = true;
         en.dying = true;
         en.deathTime = (en.deathTime || 0) + dt;
@@ -2739,6 +2846,8 @@
       }
 
       if (en.stunTimer > 0) {
+        en.windupTimer = 0;
+        en.telegraphGlint = 0;
         en.stunTimer -= dt;
         en.vx = 0; en.vz = 0; en.moving = false;
         en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-12 * dt));
@@ -2747,6 +2856,8 @@
         continue;
       }
       if (en.freezeTimer > 0) {
+        en.windupTimer = 0;
+        en.telegraphGlint = 0;
         en.freezeTimer -= dt;
         en.vx = 0; en.vz = 0; en.moving = false;
         en.moveSpeedNorm = 0;
@@ -2773,12 +2884,72 @@
       en.torsoTwist = M.clamp(shortestAngleDiff(en.ry, ang), -0.5, 0.5);
       const spdMult = en.chillTimer > 0 ? 0.55 : 1.0;
 
+      // Regular-enemy windup: hold position, track early, lock aim after 60%, then strike
+      if (!en.isBoss && en.windupTimer > 0) {
+        en.windupTimer = Math.max(0, en.windupTimer - dt);
+        const wDur = Math.max(0.05, en.windupDuration || 0.46);
+        const progress = M.clamp(1 - en.windupTimer / wDur, 0, 1);
+        en.telegraphGlint = M.clamp(Math.pow(progress, 2.2), 0, 1);
+        if (progress < 0.60) {
+          en.ry += shortestAngleDiff(en.ry, ang) * Math.min(1, dt * 6);
+          en.windupAimAngle = en.ry;
+          en.aimAngle = en.ry;
+        } else if (en.windupAimAngle !== undefined && en.windupAimAngle !== null) {
+          en.ry = en.windupAimAngle;
+          en.aimAngle = en.windupAimAngle;
+        }
+        en.vx = 0; en.vz = 0; en.moving = false;
+        en.moveSpeedNorm = M.lerp(en.moveSpeedNorm || 0, 0, 1 - Math.exp(-12 * dt));
+        en.animState = 'windup';
+        if (en.anim) en.anim.state = 'windup';
+        if (en.windupTimer > 0) {
+          if (en.anim) en.anim.swingProgress = 0;
+          continue;
+        }
+        // Strike release
+        en.windupTimer = 0;
+        en.telegraphGlint = 0;
+        const releaseAim = (en.windupAimAngle !== undefined && en.windupAimAngle !== null) ? en.windupAimAngle : ang;
+        en.attackDuration = 0.34;
+        en.attackTimer = 0.34;
+        en.attackPhase = 0;
+        en.attackCd = en.maxAttackCd;
+        en.attackCombo = ((en.attackCombo || 0) + 1) % 3;
+        if (en.anim) { en.anim.state = 'attack'; en.anim.swing = 1.0; en.anim.swingProgress = 0; }
+        en.animState = 'attack';
+        if (en.ai === 'ranged' || en.ai === 'skirmish') {
+          spawnEnemyProjectile(en.x, en.z, releaseAim, 10.5, en.dmg, en.projColor, en.projEl, 0.38, 1.9);
+          SOA.Audio.play(en.projEl === 'poison' ? 'poison' : en.projEl === 'frost' ? 'frost' : 'fire', { volume: 0.45, x: en.x, z: en.z });
+        } else if (en.ai === 'slam' || en.windupStyle === 'slam') {
+          spawnAoE('ring', en.x, en.z, 3.2, [1.0, 0.3, 0.14], 0.35);
+          burstParticles(en.x, 0.45, en.z, [1.0, 0.42, 0.12], 14, 4.5, 0.4, 0.2, 8);
+          addDecal('scorch', en.x, en.z, 2.0, [0.15, 0.045, 0.02], 0.55);
+          SOA.Audio.play('heavy_hit', { volume: 0.9, x: en.x, z: en.z });
+          addShake(0.3);
+          if (dist <= 3.2) damagePlayer(Math.round(en.dmg * 1.25), en);
+        } else {
+          addSlashArc(en.x, 1.05 * (en.scale || 1), en.z, releaseAim, en.range + 0.85, en.accent || [1.0, 0.84, 0.48], Math.PI * 0.85, 0.20);
+          if (en.windupStyle === 'lunge' || en.windupStyle === 'pounce' || en.windupStyle === 'bite') {
+            const hop = W.resolveMovement(S.map, en.x, en.z, Math.sin(releaseAim) * 0.6, Math.cos(releaseAim) * 0.6, en.radius);
+            en.x = hop.x; en.z = hop.z;
+          }
+          const strikeDist = M.dist2D(en.x, en.z, p.x, p.z);
+          if (strikeDist <= en.range + 0.85) {
+            const dealt = damagePlayer(en.dmg, en);
+            if (en.affix === 'vampiric' && dealt > 0) {
+              en.hp = Math.min(en.maxHp, en.hp + Math.round(dealt * 1.2));
+            }
+          }
+        }
+        continue;
+      }
+
       // Boss multi-phase mechanics
       if (en.isBoss) {
         const hpRatio = en.hp / en.maxHp;
         if (hpRatio < 0.66 && en.bossPhase < 1) {
           en.bossPhase = 1;
-          SOA.Audio.play('boss_roar');
+          SOA.Audio.play('boss_roar', { x: en.x, z: en.z });
           addShake(0.5);
           toast(`${en.name} enters Phase II!`, '#ff7b3a');
           spawnAoE('ring', en.x, en.z, 6.0, en.accent, 0.55);
@@ -2788,7 +2959,7 @@
           }
         } else if (hpRatio < 0.33 && en.bossPhase < 2) {
           en.bossPhase = 2;
-          SOA.Audio.play('boss_roar');
+          SOA.Audio.play('boss_roar', { x: en.x, z: en.z });
           addShake(0.65);
           toast(`${en.name} is ENRAGED!`, '#ff3b3b');
           spawnAoE('ring', en.x, en.z, 7.2, [1.0, 0.22, 0.12], 0.6);
@@ -2802,14 +2973,14 @@
             spawnAoE('telegraph', p.x, p.z, 3.6, [1.0, 0.22, 0.14], 0.95, { dmg: Math.round(en.dmg * 1.45), el: en.projEl });
           } else if (roll < 0.8) {
             const count = 8 + en.bossPhase * 3;
-            SOA.Audio.play(en.projEl === 'poison' ? 'poison' : 'fire');
+            SOA.Audio.play(en.projEl === 'poison' ? 'poison' : 'fire', { x: en.x, z: en.z });
             for (let k = 0; k < count; k++) {
               const a = (k / count) * Math.PI * 2 + en.ry;
               spawnEnemyProjectile(en.x, en.z, a, 8.8, Math.round(en.dmg * 0.95), en.projColor, en.projEl, 0.44, 2.2);
             }
           } else {
             addLightning(p.x, 12, p.z, p.x, 0.4, p.z, en.accent, 0.32, 0.34);
-            SOA.Audio.play('lightning');
+            SOA.Audio.play('lightning', { x: p.x, z: p.z });
             damagePlayer(Math.round(en.dmg * 1.2), en);
           }
         }
@@ -2852,9 +3023,22 @@
         if (en.anim) en.anim.runCycle = en.walkPhase;
       }
 
-      // Attack
+      // Attack: regular enemies wind up first; bosses keep immediate fallback attack
       en.attackCd -= dt;
-      if (en.attackCd <= 0 && dist <= en.range + 0.55) {
+      if (!en.isBoss && en.windupTimer <= 0 && en.attackCd <= 0 && dist <= en.range + 0.55) {
+        const spec = getEnemyWindupSpec(en);
+        en.windupDuration = spec.duration;
+        en.windupTimer = spec.duration;
+        en.windupStyle = spec.style;
+        en.telegraphGlint = 0.04;
+        en.windupAimAngle = ang;
+        en.animState = 'windup';
+        if (en.anim) en.anim.state = 'windup';
+        if (spec.style === 'slam' || en.ai === 'slam') {
+          spawnAoE('ring', en.x, en.z, 3.2, [1.0, 0.3, 0.14], Math.max(0.35, spec.duration));
+          if (typeof burstParticles === 'function') burstParticles(en.x, 0.5, en.z, [1.0, 0.5, 0.16], 5, 2.2, 0.35, 0.14, 4);
+        }
+      } else if (en.isBoss && en.attackCd <= 0 && dist <= en.range + 0.55) {
         en.attackCd = en.maxAttackCd;
         en.attackCombo = ((en.attackCombo || 0) + 1) % 3;
         en.attackDuration = 0.34;
@@ -2867,7 +3051,7 @@
         }
         if (en.ai === 'ranged' || en.ai === 'skirmish' || (en.ai === 'boss' && dist > 3.6)) {
           spawnEnemyProjectile(en.x, en.z, ang, 10.5, en.dmg, en.projColor, en.projEl, 0.38, 1.9);
-          SOA.Audio.play(en.projEl === 'poison' ? 'poison' : en.projEl === 'frost' ? 'frost' : 'fire', { volume: 0.45 });
+          SOA.Audio.play(en.projEl === 'poison' ? 'poison' : en.projEl === 'frost' ? 'frost' : 'fire', { volume: 0.45, x: en.x, z: en.z });
         } else if (en.ai === 'slam') {
           spawnAoE('telegraph', en.x, en.z, 3.2, [1.0, 0.3, 0.14], 0.72, { dmg: Math.round(en.dmg * 1.25), el: 'fire' });
         } else {
@@ -2879,9 +3063,10 @@
       }
       if (en.anim && en.anim.swing > 0) en.anim.swing = Math.max(0, en.anim.swing - dt * 4);
 
-      en.animState = en.attackTimer > 0 ? 'attack' : (en.hitFlinch > 0.55 ? 'hit' : (en.moving ? 'run' : 'idle'));
+      en.animState = en.windupTimer > 0 ? 'windup' : (en.attackTimer > 0 ? 'attack' : (en.hitFlinch > 0.55 ? 'hit' : (en.moving ? 'run' : 'idle')));
       if (en.anim) en.anim.state = en.animState;
     }
+    syncBossAudioTheme(S.bossActive);
   }
 
   function updateProjectiles(dt) {
@@ -2992,8 +3177,8 @@
         }
       } else if (a.life <= 0) {
         if (a.type === 'meteor') {
-          SOA.Audio.play('heavy_hit');
-          SOA.Audio.play('fire');
+          SOA.Audio.play('heavy_hit', { x: a.x, z: a.z });
+          SOA.Audio.play('fire', { x: a.x, z: a.z });
           addShake(0.55);
           spawnAoE('ring', a.x, a.z, a.radius, [1.0, 0.38, 0.08], 0.45);
           addDecal('scorch', a.x, a.z, a.radius * 0.72, [0.12, 0.04, 0.02], 0.65);
@@ -3005,7 +3190,7 @@
           });
           hitDestructiblesInRadius(a.x, a.z, a.radius);
         } else if (a.type === 'telegraph') {
-          SOA.Audio.play('heavy_hit', { volume: 0.75 });
+          SOA.Audio.play('heavy_hit', { volume: 0.75, x: a.x, z: a.z });
           addShake(0.32);
           spawnAoE('ring', a.x, a.z, a.radius, a.color, 0.36);
           burstParticles(a.x, 0.5, a.z, a.color, 16, 4.8, 0.45, 0.22, 8);
@@ -3072,7 +3257,13 @@
       ft.life -= dt;
       ft.y += ft.vy * dt;
       ft.vy *= 0.94;
+      if (ft.vx) { ft.x += ft.vx * dt; ft.vx *= 0.90; }
+      if (ft.vz) { ft.z += ft.vz * dt; ft.vz *= 0.90; }
       if (ft.life <= 0) S.floatingTexts.splice(i, 1);
+    }
+    {
+      const _now = nowMs();
+      recentFloatingPopups = recentFloatingPopups.filter(e => (_now - e.time) <= 220);
     }
     for (let i = 0; i < S.chests.length; i++) {
       const c = S.chests[i];
@@ -3082,6 +3273,7 @@
 
   function updateCamera(dt) {
     if (S.mode === 'title') {
+      S.bossCameraScale = 1.0;
       if (S.map) {
         S.camera.x = S.map.spawn.x;
         S.camera.z = S.map.spawn.z - 2.0;
@@ -3093,6 +3285,13 @@
       S.camera.x = M.lerp(S.camera.x, S.player.x, lerpT);
       S.camera.z = M.lerp(S.camera.z, S.player.z, lerpT);
     }
+    const activeBoss = S.bossActive && S.bossActive.hp > 0 && !S.bossActive.dead && !S.bossActive.dying ? S.bossActive : null;
+    const targetBossScale = activeBoss
+      ? (activeBoss.bossCameraScaleHint || (activeBoss.typeId === 'dread_lord' ? 1.18 : 1.12))
+      : 1.0;
+    const bossScaleLerp = 1 - Math.exp(-3.2 * dt);
+    S.bossCameraScale = M.lerp(Number.isFinite(S.bossCameraScale) ? S.bossCameraScale : 1.0, targetBossScale, bossScaleLerp);
+
     const tz = M.clamp(S.camera.targetZoom !== undefined ? S.camera.targetZoom : (S.camera.zoom || 1.0), 0.50, 1.45);
     S.camera.targetZoom = tz;
     const zoomLerp = 1 - Math.exp(-10.5 * dt);
@@ -3700,6 +3899,7 @@
   function init() {
     loadSettings();
     S.dyingEnemies = S.dyingEnemies || [];
+    S.bossCameraScale = 1.0;
     if (S.camera.targetZoom === undefined) S.camera.targetZoom = S.camera.zoom || 1.0;
 
     SOA.Audio.init();
@@ -3707,6 +3907,7 @@
     if (SOA.Renderer && typeof SOA.Renderer.init === 'function') {
       SOA.Renderer.init();
     }
+    applyGraphicsQualitySetting();
     bindInputs();
 
     // Load town preview behind title screen
@@ -3802,6 +4003,8 @@
             S.camera.zoom = 1.05;
             S.camera.targetZoom = 1.05;
             S.bossActive = boss;
+            S.bossCameraScale = boss.typeId === 'dread_lord' ? 1.18 : 1.12;
+            syncBossAudioTheme(boss);
           }
         }
       }
@@ -3845,6 +4048,7 @@
     triggerDodge,
     toggleModal,
     setControlMode,
+    setGraphicsQuality,
     setSetting,
     getSkillKeyLabel,
     spawnFloatingText,
