@@ -92,11 +92,26 @@
     return 'archbishop';
   }
 
-  function playSfx(name, volume) {
+  let activeBossAudioSource = null;
+
+  function playSfx(name, volume, x, z) {
     const A = getAudio();
-    if (A && typeof A.play === 'function') {
-      A.play(name, volume !== undefined ? { volume } : undefined);
+    if (!A || typeof A.play !== 'function') return;
+    let opts;
+    if (volume && typeof volume === 'object') {
+      opts = Object.assign({}, volume);
+    } else {
+      opts = {};
+      if (typeof volume === 'number') opts.volume = volume;
+      if (typeof x === 'number' && typeof z === 'number') {
+        opts.x = x;
+        opts.z = z;
+      } else if (name !== 'player_hurt' && name !== 'level_up' && activeBossAudioSource && typeof activeBossAudioSource.x === 'number' && typeof activeBossAudioSource.z === 'number') {
+        opts.x = activeBossAudioSource.x;
+        opts.z = activeBossAudioSource.z;
+      }
     }
+    A.play(name, Object.keys(opts).length ? opts : undefined);
   }
 
   // --------------------------------------------------------------------------
@@ -791,10 +806,13 @@
       return { dmgMult: 1.0, staggered: false, phaseTriggered: false, invulnerable: false };
     }
     ensureInit(en);
+    const prevSource = activeBossAudioSource;
+    activeBossAudioSource = en;
     const fx = makeFX(null);
 
     if (en.invulnTimer > 0 || en.isInvulnerable || en.bossPhaseTransition) {
       fx.floatingText(en.x, 2.6 * en.scale, en.z, 'IMMUNE', '#ffe477', 1.05);
+      activeBossAudioSource = prevSource;
       return { dmgMult: 0, staggered: false, phaseTriggered: false, invulnerable: true };
     }
 
@@ -893,7 +911,7 @@
 
       if (hz.kind === 'delayed_blast') {
         if (hz.life <= 0) {
-          playSfx(hz.sfx || 'heavy_hit', 0.65);
+          playSfx(hz.sfx || 'heavy_hit', 0.65, hz.x, hz.z);
           fx.shake(hz.shake || 0.25);
           fx.spawnAoEVisual('ring', hz.x, hz.z, hz.radius, hz.color, 0.38);
           fx.burst(hz.x, 0.65, hz.z, hz.color, hz.particles || 12, 5.2, 0.48, 0.22, 6.0, 1.15);
@@ -2381,6 +2399,25 @@
     }
   }
 
+  function updateBossCameraHint(en, dt, dist) {
+    const S = getState();
+    if (!S || !en) return;
+    let targetScale = 1.0;
+    if (en.aggro && dist <= 26 && en.hp > 0) {
+      if (en._bossKey === 'dread_lord') {
+        // Azrael: pull camera out wider for massive volcanic arena & aerial dive visibility
+        const isDramatic = !!en.bossPhaseTransition || en.bossPhase >= 3 || en.bossMove === 'radahn_comet_dive' || en.bossMove === 'cataclysm_beams';
+        targetScale = isDramatic ? 1.24 : 1.18;
+      } else {
+        const isDramatic = !!en.bossPhaseTransition || en.bossPhase >= 2;
+        targetScale = isDramatic ? 1.16 : 1.12;
+      }
+    }
+    en.bossCameraScaleHint = targetScale;
+    const prev = Number.isFinite(S.bossCameraScale) ? S.bossCameraScale : 1.0;
+    S.bossCameraScale = lerp(prev, targetScale, clamp(dt * 3.0, 0, 1));
+  }
+
   // --------------------------------------------------------------------------
   // Public API: updateBoss
   // --------------------------------------------------------------------------
@@ -2391,12 +2428,20 @@
     const p = S && S.player;
     if (!S || !p) return false;
 
+    activeBossAudioSource = en;
     const fx = makeFX(helpers);
     const dist = dist2D(en.x, en.z, p.x, p.z);
 
-    // Keep aggro & boss health bar active cleanly across whole boss arena
+    // Keep aggro, boss camera zoom hint, boss audio theme & health bar active cleanly across whole boss arena
     if (dist <= en.aggroRange) en.aggro = true;
-    if (en.aggro && dist <= 26) S.bossActive = en;
+    if (en.aggro && dist <= 26) {
+      S.bossActive = en;
+      const A = getAudio();
+      if (A && typeof A.setBossTheme === 'function') {
+        A.setBossTheme(en._bossKey || en.typeId);
+      }
+    }
+    updateBossCameraHint(en, dt, dist);
 
     // Decay status timers cleanly (bosses don't get permastunned by trash-mob CC)
     if (en.hitFlash > 0) en.hitFlash -= dt;
