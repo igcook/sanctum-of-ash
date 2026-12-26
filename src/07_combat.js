@@ -1479,14 +1479,12 @@
         const isThird = combo === 2;
         const r = 3.0 + (isThird ? 0.72 : (combo === 1 ? 0.25 : 0)) + (rank - 1) * 0.15;
         SOA.Audio.play(isThird ? 'heavy_hit' : 'slash');
-        const arcCol = wpEl ? elementColor(wpEl)
-                     : isThird ? [1.0, 0.48, 0.16]
-                     : combo === 1 ? [1.0, 0.72, 0.36]
-                     : [1.0, 0.88, 0.58];
+        // Swift burnished-ember steel glints (or weapon element tint): warm, crisp, never bloated white sheets
+        const arcCol = wpEl ? elementColor(wpEl) : [1.0, 0.54, 0.16];
         addSlashArc(
           S.player.x, isThird ? 1.25 : (combo === 1 ? 1.02 : 1.12), S.player.z,
           aimAngle + (combo === 1 ? -0.14 : 0.08), r, arcCol,
-          isThird ? Math.PI * 1.22 : Math.PI * 0.86, isThird ? 0.26 : 0.21
+          isThird ? Math.PI * 1.22 : Math.PI * 0.86, isThird ? 0.28 : 0.22
         );
         if (isThird) {
           addShake(0.24);
@@ -1663,7 +1661,18 @@
         spawnAoE('poison_pool', px, pz, 3.8 + (rank - 1) * 0.25, [0.22, 0.96, 0.48], 5.0, {
           dmg: Math.round(S.player.computed.dmgMax * 0.55 * rankMult), el: 'poison', root: true
         });
-        burstParticles(px, 0.6, pz, [0.28, 0.96, 0.48], 18, 4.5, 0.55, 0.24, 6);
+        // Crisp venom eruption: tight emerald shock ring + 16 slender venom droplets snapping radially outward (zero milky green cloud!)
+        spawnAoE('ring', px, pz, 2.3, [0.24, 0.86, 0.42], 0.34);
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2 + M.randRange(-0.12, 0.12);
+          const sx = Math.sin(a), sz = Math.cos(a);
+          addParticle({
+            x: px + sx * M.randRange(0.25, 0.55), y: M.randRange(0.42, 0.95), z: pz + sz * M.randRange(0.25, 0.55),
+            vx: sx * M.randRange(5.4, 8.4), vy: M.randRange(0.55, 1.75), vz: sz * M.randRange(5.4, 8.4),
+            color: k % 3 === 0 ? [0.62, 0.96, 0.40] : [0.24, 0.86, 0.42],
+            size: M.randRange(0.085, 0.14), life: M.randRange(0.32, 0.48), alpha: 0.8, glow: true, additive: true, gravity: 0
+          });
+        }
         break;
       }
       case 'a_rain': {
@@ -1751,20 +1760,40 @@
         const r = 5.4 + (rank - 1) * 0.35;
         SOA.Audio.play('frost');
         addShake(0.30);
-        spawnAoE('ring', S.player.x, S.player.z, r, [0.40, 0.86, 1.0], 0.48);
-        addDecal('frost', S.player.x, S.player.z, r * 0.65, [0.36, 0.80, 1.0], 0.56);
-        burstParticles(S.player.x, 0.8, S.player.z, [0.72, 0.94, 1.0], 28, 6.8, 0.50, 0.12, 4);
-        // Elongated radial ice-blue/white frost streak spikes
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * Math.PI * 2;
-          for (let s = 1; s <= 2; s++) {
-            addParticle({
-              x: S.player.x + Math.sin(a) * (0.6 * s), y: 0.75 + M.randRange(-0.1, 0.15), z: S.player.z + Math.cos(a) * (0.6 * s),
-              vx: Math.sin(a) * (9.5 + s * 2.5), vy: M.randRange(0.1, 0.6), vz: Math.cos(a) * (9.5 + s * 2.5),
-              color: s === 1 ? [0.92, 0.98, 1.0] : [0.56, 0.88, 1.0],
-              size: 0.10, life: 0.34, alpha: 0.9, glow: true, additive: true
-            });
-          }
+        // D2R crystalline frost nova: translucent icy-cyan ring + low-alpha rime decal so flagstones & foes stay crystal clear
+        spawnAoE('ring', S.player.x, S.player.z, r, [0.42, 0.84, 1.0], 0.36);
+        addDecal('frost', S.player.x, S.player.z, r * 0.65, [0.32, 0.72, 1.0], 0.34);
+        // 12 tiny crisp ice-spark motes spiraling off the caster (no milky white blob burst!)
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2 + M.randRange(-0.26, 0.26);
+          const rr = M.randRange(0.18, 0.72);
+          const motesize = M.randRange(0.06, 0.09);
+          addParticle({
+            x: S.player.x + Math.sin(a) * rr, y: M.randRange(0.5, 1.2), z: S.player.z + Math.cos(a) * rr,
+            vx: Math.sin(a) * M.randRange(2.2, 4.8), vy: M.randRange(0.35, 1.25), vz: Math.cos(a) * M.randRange(2.2, 4.8),
+            color: [0.55, 0.86, 1.0], size: motesize, life: M.randRange(0.26, 0.40), alpha: 0.65, glow: true, additive: true
+          });
+        }
+        // 24 sleek radial crystalline ice shards screaming outward along the nova perimeter (slender 2-facet slivers, never round blobs)
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2 + M.randRange(-0.05, 0.05);
+          const sx = Math.sin(a), sz = Math.cos(a);
+          const rim = r * M.randRange(0.66, 0.94);
+          const spd = M.randRange(10.2, 13.8);
+          const shardLife = M.randRange(0.30, 0.42);
+          const shardSize = M.randRange(0.075, 0.11);
+          const shardY = M.randRange(0.28, 0.95);
+          addParticle({
+            x: S.player.x + sx * rim, y: shardY, z: S.player.z + sz * rim,
+            vx: sx * spd, vy: M.randRange(-0.04, 0.20), vz: sz * spd,
+            color: [0.65, 0.90, 1.0], size: shardSize, life: shardLife, alpha: 0.75, glow: true, additive: true
+          });
+          // Tapered trailing ice facet hugging the shard's tail so it reads as a razor crystal sliver
+          addParticle({
+            x: S.player.x + sx * (rim - 0.24), y: shardY + 0.05, z: S.player.z + sz * (rim - 0.24),
+            vx: sx * spd, vy: M.randRange(-0.04, 0.14), vz: sz * spd,
+            color: [0.46, 0.82, 1.0], size: shardSize * 0.58, life: shardLife * 0.82, alpha: 0.55, glow: true, additive: true
+          });
         }
         S.enemies.slice().forEach(en => {
           if (en.hp > 0 && !en.dead && M.dist2D(S.player.x, S.player.z, en.x, en.z) <= r) {
@@ -2759,7 +2788,8 @@
       if (p.whirlwindTick <= 0) {
         p.whirlwindTick = 0.22;
         SOA.Audio.play('slash');
-        addSlashArc(p.x, 1.05, p.z, p.ry, 3.2, [1.0, 0.78, 0.36], Math.PI * 1.4, 0.18);
+        const wwEl = getWeaponElement();
+        addSlashArc(p.x, 1.05, p.z, p.ry, 3.2, wwEl ? elementColor(wwEl) : [1.0, 0.54, 0.16], Math.PI * 1.4, 0.22);
         S.enemies.slice().forEach(en => {
           if (en.hp > 0 && !en.dead && M.dist2D(p.x, p.z, en.x, en.z) <= 3.3 + en.radius) {
             const { dmg, isCrit } = rollPlayerDamage(0.88);
@@ -3233,7 +3263,7 @@
           addShake(0.3);
           if (dist <= 3.2) damagePlayer(Math.round(en.dmg * 1.25), en);
         } else {
-          addSlashArc(en.x, 1.05 * (en.scale || 1), en.z, releaseAim, en.range + 0.85, en.accent || [1.0, 0.84, 0.48], Math.PI * 0.85, 0.20);
+          addSlashArc(en.x, 1.05 * (en.scale || 1), en.z, releaseAim, en.range + 0.85, en.accent || [1.0, 0.54, 0.16], Math.PI * 0.85, 0.22);
           if (en.windupStyle === 'lunge' || en.windupStyle === 'pounce' || en.windupStyle === 'bite') {
             const hop = W.resolveMovement(S.map, en.x, en.z, Math.sin(releaseAim) * 0.6, Math.cos(releaseAim) * 0.6, en.radius);
             en.x = hop.x; en.z = hop.z;
