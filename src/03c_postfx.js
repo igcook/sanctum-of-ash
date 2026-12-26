@@ -31,37 +31,37 @@
 
   const GRADES = {
     title: {
-      exposure: 1.26, bloom: 0.34, aoStrength: 0.95, aoPower: 1.30,
-      shadowTint: [0.83, 0.90, 1.13], highlightTint: [1.11, 0.98, 0.86],
-      crushBlacks: 0.36, saturation: 1.10, ca: 0.0028, grain: 0.030, heatHaze: 0.0,
-      mistColor: [0.046, 0.060, 0.088], mist: [16.0, 62.0, 0.42]
+      exposure: 1.24, bloom: 0.34, aoStrength: 0.92, aoPower: 1.25,
+      shadowTint: [0.83, 0.90, 1.13], highlightTint: [1.10, 0.98, 0.86],
+      crushBlacks: 0.32, saturation: 1.08, ca: 0.0024, grain: 0.028, heatHaze: 0.0,
+      mistColor: [0.042, 0.056, 0.084], mist: [11.5, 40.0, 0.68]
     },
     town: {
-      exposure: 1.14, bloom: 0.30, aoStrength: 0.95, aoPower: 1.35,
-      shadowTint: [0.87, 0.94, 0.90], highlightTint: [1.10, 1.01, 0.85],
-      crushBlacks: 0.26, saturation: 1.07, ca: 0.0026, grain: 0.030, heatHaze: 0.0,
-      mistColor: [0.046, 0.054, 0.056], mist: [20.0, 82.0, 0.48]
+      exposure: 1.26, bloom: 0.32, aoStrength: 0.92, aoPower: 1.28,
+      shadowTint: [0.88, 0.95, 0.90], highlightTint: [1.10, 1.01, 0.86],
+      crushBlacks: 0.20, saturation: 1.09, ca: 0.0024, grain: 0.026, heatHaze: 0.0,
+      mistColor: [0.046, 0.054, 0.056], mist: [22.0, 86.0, 0.44]
     },
     cathedral: {
-      exposure: 1.22, bloom: 0.34, aoStrength: 1.02, aoPower: 1.35,
+      exposure: 1.26, bloom: 0.36, aoStrength: 0.98, aoPower: 1.32,
       shadowTint: [0.82, 0.91, 1.14], highlightTint: [1.11, 0.98, 0.85],
-      crushBlacks: 0.36, saturation: 1.10, ca: 0.0030, grain: 0.030, heatHaze: 0.0,
-      mistColor: [0.050, 0.070, 0.102], mist: [20.0, 78.0, 0.55]
+      crushBlacks: 0.32, saturation: 1.10, ca: 0.0028, grain: 0.028, heatHaze: 0.0,
+      mistColor: [0.048, 0.068, 0.100], mist: [20.0, 80.0, 0.52]
     },
     catacombs: {
       // TRUE D2R dark gothic slate-charcoal shadows (NO radioactive green cast)
       // against warm flickering amber torchlight.
-      exposure: 1.20, bloom: 0.32, aoStrength: 1.02, aoPower: 1.35,
+      exposure: 1.32, bloom: 0.34, aoStrength: 0.98, aoPower: 1.30,
       shadowTint: [0.86, 0.90, 0.96], highlightTint: [1.10, 0.96, 0.84],
-      crushBlacks: 0.36, saturation: 1.06, ca: 0.0030, grain: 0.032, heatHaze: 0.0,
-      mistColor: [0.027, 0.028, 0.032], mist: [16.0, 68.0, 0.52]
+      crushBlacks: 0.30, saturation: 1.06, ca: 0.0028, grain: 0.030, heatHaze: 0.0,
+      mistColor: [0.025, 0.027, 0.032], mist: [18.0, 72.0, 0.48]
     },
     molten: {
       // Deep obsidian-charcoal shadows vs incandescent volcanic gold-crimson highlights.
-      exposure: 1.17, bloom: 0.40, aoStrength: 1.00, aoPower: 1.35,
+      exposure: 1.28, bloom: 0.42, aoStrength: 0.96, aoPower: 1.28,
       shadowTint: [0.92, 0.86, 0.90], highlightTint: [1.12, 0.96, 0.84],
-      crushBlacks: 0.28, saturation: 1.12, ca: 0.0032, grain: 0.032, heatHaze: 1.0,
-      mistColor: [0.085, 0.040, 0.020], mist: [18.0, 74.0, 0.52]
+      crushBlacks: 0.24, saturation: 1.12, ca: 0.0030, grain: 0.030, heatHaze: 1.0,
+      mistColor: [0.085, 0.040, 0.020], mist: [20.0, 78.0, 0.46]
     }
   };
 

@@ -3093,7 +3093,12 @@
       hpOk ? numOr(hp.headRy, headYaw) : headYaw,
       hpOk ? numOr(hp.headRz, headRoll) : headRoll,
       1, 1, 1);
-    msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', 'skin_hero', ['white'], skinTint, { ...statusBase, roughness: 0.62, metallic: 0.0, sss: 0.14 });
+    const headSkinTint = (isPreview && isWarrior)
+      ? [0.14, 0.11, 0.10]
+      : (isPreview && isArcher)
+        ? [skinTint[0] * 0.72, skinTint[1] * 0.70, skinTint[2] * 0.72]
+        : skinTint;
+    msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', 'skin_hero', ['white'], headSkinTint, { ...statusBase, roughness: (isPreview && isWarrior) ? 0.85 : 0.62, metallic: 0.0, sss: (isPreview && isWarrior) ? 0.0 : 0.14 });
 
     // Hair & Helms anchored at EXACT same origin (0,0,0) as head_human!
     // Carved brow ridges & deeply recessed eye sockets catch natural chiaroscuro shadow (ZERO painted black dot-eyes!)
@@ -4257,7 +4262,7 @@
           numOr(genPose.pelvisRy, 0) + numOr(genPose.spineRy, 0) + dTorsoYaw,
           numOr(genPose.pelvisRz, Math.sin(timeVal * 2.1 + phase) * 0.08) + numOr(genPose.spineRz, 0) + dTorsoRoll,
           1, 1, 1);
-        msDraw('wraith_body', 'cloth_ranger_cloak', ['cloth'], tint || [0.22, 0.44, 0.56], { ...opts, emissive: [0.12, 0.32, 0.56], alpha: 0.9 });
+        msDraw('wraith_body', 'cloth_ranger_cloak', ['cloth'], tint || [0.12, 0.20, 0.28], { ...opts, emissive: [0.012, 0.032, 0.056], alpha: 0.76, roughness: 0.74 });
         if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.55, 0.35, glintVal, 0.55, 0.92, 1.0);
         msPush();
         msMulTRS(0, 0.64, 0.22,
@@ -4269,7 +4274,7 @@
         return;
       }
       M.mat4TRS(matSub, 0, hover, 0, 0.10 - wCoil * 0.28, 0, Math.sin(timeVal * 2.1 + phase) * 0.08, 1, 1, 1);
-      M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('wraith_body', matJoint, 'cloth_ranger_cloak', tint || [0.22, 0.44, 0.56], { ...opts, emissive: [0.12, 0.32, 0.56], alpha: 0.9 }, ['cloth']);
+      M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('wraith_body', matJoint, 'cloth_ranger_cloak', tint || [0.12, 0.20, 0.28], { ...opts, emissive: [0.012, 0.032, 0.056], alpha: 0.76, roughness: 0.74 }, ['cloth']);
       if (glintVal > 0) recordTelegraphGlintFromMat(matJoint, 0, 0.55, 0.35, glintVal, 0.55, 0.92, 1.0);
       M.mat4TRS(matSub, 0, hover + 0.64, 0.22, 0, 0, 0, 0.18, 0.06, 0.06);
       M.mat4Multiply(matJoint, matChar, matSub); drawPBRMesh('sphere', matJoint, 'white', [1, 1, 1], { emissive: eyeGlow });
@@ -4766,6 +4771,19 @@
       const windFactor = (propMotion && matDef.wind) ? clampPoseVal(propMotion.windAmpBoost, 0.08, 3.0, 1) : 1;
       M.mat4TRS(matTmp, p.x || 0, effY + mOffY, p.z || 0, mPitch, pAng + mYawOff, mRoll, effSx, effSy, effSz);
 
+      // Campfire prop: built from camp_stones + camp_logs + glowing burning_coals bed (never fallback cube!)
+      if (m === 'campfire') {
+        const cfl = 0.88 + Math.sin(timeVal * 8.4 + i * 1.7) * 0.14;
+        M.mat4TRS(matTmp, p.x || 0, 0, p.z || 0, 0, pAng, 0, sx, sy, sz);
+        drawPBRMesh('camp_stones', matTmp, 'moss_boulder', [0.44, 0.42, 0.40], { roughness: 0.88, isWorld: true }, ['stone_wall']);
+        drawPBRMesh('camp_logs', matTmp, 'bark_oak', [0.28, 0.19, 0.12], { roughness: 0.88, isWorld: true }, ['wood_planks']);
+        M.mat4TRS(matTmp, p.x || 0, 0.075 * sy, p.z || 0, 0, pAng, 0, 0.42 * sx, 0.13 * sy, 0.42 * sz);
+        drawPBRMesh('sphere', matTmp, 'burning_coals', [0.92, 0.46, 0.14], {
+          emissive: [1.85 * cfl, 0.48 * cfl, 0.07 * cfl], roughness: 0.72, noRim: true
+        }, ['white']);
+        continue;
+      }
+
       const pulseEm = m === 'forge_coals'
         ? [0.95 + Math.sin(timeVal * 6.5 + i) * 0.16, 0.22 + Math.sin(timeVal * 8.1 + i) * 0.045, 0.03]
         : (p.emissive || matDef.emissive || [0, 0, 0]);
@@ -4807,12 +4825,6 @@
         drawPBRMesh('sphere', matTmp, 'burning_coals', accent, {
           emissive: [accent[0] * 2.5 * fl, accent[1] * 1.15 * fl, accent[2] * 0.35 * fl], noRim: true
         }, ['white']);
-      }
-      // Campfire prop
-      if (m === 'campfire') {
-        M.mat4TRS(matTmp, p.x || 0, 0, p.z || 0, 0, pAng, 0, sx, sy, sz);
-        drawPBRMesh('camp_stones', matTmp, 'moss_boulder', [0.46, 0.44, 0.42], { isWorld: true }, ['stone_wall']);
-        drawPBRMesh('camp_logs', matTmp, 'bark_oak', [0.34, 0.24, 0.16], { isWorld: true }, ['wood_planks']);
       }
     }
 
@@ -4959,10 +4971,10 @@
     const pickMesh = (name, fb) => (hasMesh(name) ? name : fb);
 
     // ---- 1) EXPANSIVE OPEN-AIR NIGHT CLEARING GROUND ----
-    // Dark muddy rocky earth & mossy cobble (34 x 34), damp enough for the campfire to pool warm amber reflections
-    M.mat4TRS(matTmp, 0, -0.02, 0.0, 0, 0, 0, 34, 1, 34);
-    drawPBRMesh('plane', matTmp, 'dirt_cobble', [0.16, 0.14, 0.12], {
-      uvScale: [11.5, 11.5], pomScale: 0.016, normalStrength: 1.15, wetnessBoost: 0.22,
+    // Dark muddy rocky earth & mossy cobble (96 x 96) blending seamlessly into far mountain mist (zero horizon cutoff!)
+    M.mat4TRS(matTmp, 0, -0.02, -14.0, 0, 0, 0, 96, 1, 96);
+    drawPBRMesh('plane', matTmp, 'dirt_cobble', [0.15, 0.135, 0.12], {
+      uvScale: [28.0, 28.0], pomScale: 0.016, normalStrength: 1.15, wetnessBoost: 0.24,
       roughness: 0.84, worldMacro: 0.85
     }, ['grass_town', 'stone_wall']);
 
@@ -5071,20 +5083,20 @@
     M.mat4TRS(matTmp, 0.98, 0.05, 2.18, 0, -0.42, 0.0, 0.52, 0.52, 0.52);
     drawPBRMesh('camp_logs', matTmp, 'bark_oak', [0.16, 0.11, 0.08], { roughness: 0.90, isWorld: true }, ['wood_planks']);
 
-    // ---- 5) CENTRAL FOREGROUND ROARING CAMPFIRE (CENTER-FRONT BETWEEN / IN FRONT OF THE HEROES' BOOTS) ----
-    const fireX = 0.0, fireY = -0.05, fireZ = 1.72;
-    M.mat4TRS(matTmp, fireX, fireY, fireZ, 0, 0.30, 0, 0.78, 0.78, 0.78);
+    // ---- 5) CENTRAL FOREGROUND ROARING CAMPFIRE (LOW & CLEAR IN FRONT OF HERO BOOTS LIKE D2R!) ----
+    const fireX = 0.0, fireY = -0.05, fireZ = 2.08;
+    M.mat4TRS(matTmp, fireX, fireY, fireZ, 0, 0.30, 0, 0.72, 0.72, 0.72);
     drawPBRMesh('camp_stones', matTmp, 'moss_boulder', [0.34, 0.32, 0.30], { roughness: 0.88, worldMacro: 0.45, isWorld: true }, ['stone_wall']);
     drawPBRMesh('camp_logs', matTmp, 'bark_oak', [0.18, 0.115, 0.075], { roughness: 0.88, worldMacro: 0.4, isWorld: true }, ['wood_planks']);
-    M.mat4TRS(matTmp, fireX, fireY + 0.075, fireZ, 0, 0, 0, 0.37, 0.115, 0.37);
-    drawPBRMesh('sphere', matTmp, 'burning_coals', [0.86, 0.44, 0.14], { emissive: [1.45, 0.40, 0.06], roughness: 0.74, noRim: true }, ['white']);
+    M.mat4TRS(matTmp, fireX, fireY + 0.070, fireZ, 0, 0, 0, 0.34, 0.105, 0.34);
+    drawPBRMesh('sphere', matTmp, 'burning_coals', [0.86, 0.44, 0.14], { emissive: [1.35, 0.36, 0.05], roughness: 0.74, noRim: true }, ['white']);
 
     // 3 HEROES: Warrior (Left), Sorceress/Mage (Center), Ranger/Archer (Right)
     // Use rarity: 'common' in diorama so steel stays cool burnished silver & bow/staff stay dark wood!
     const heroes = [
-      { id: 'warrior', bx: -1.16, bz: -0.24, baseAng: 0.28, wep: 'sword', off: 'shield', arm: 'plate' },
-      { id: 'mage',    bx:  0.00, bz: -0.02, baseAng: -0.06, wep: 'staff', off: 'focus', arm: 'robe' },
-      { id: 'archer',  bx:  1.16, bz: -0.20, baseAng: -0.32, wep: 'bow', off: 'quiver', arm: 'leather' }
+      { id: 'warrior', bx: -1.30, bz: -0.34, baseAng: 0.28, wep: 'sword', off: 'shield', arm: 'plate' },
+      { id: 'mage',    bx:  0.00, bz: -0.24, baseAng: -0.06, wep: 'staff', off: 'focus', arm: 'robe' },
+      { id: 'archer',  bx:  1.30, bz: -0.30, baseAng: -0.32, wep: 'bow', off: 'quiver', arm: 'leather' }
     ];
     for (const h of heroes) {
       const f = titleStep[h.id];
@@ -5116,24 +5128,25 @@
 
     if (isTitle) {
       const fl = 0.88 + Math.sin(timeVal * 8.9) * 0.12 + Math.sin(timeVal * 15.3) * 0.06;
-      // Central foreground roaring campfire (0.0, 0.50, 1.72): strong warm orange upward bounce
-      // illuminating all 3 heroes' boots, greaves, shields, armor & robes from below
-      add(0.0, 0.50, 1.72, [1.0, 0.44, 0.09], 6.2 * fl, 8.5);
-      // Mid-height warm fire key wrapping torsos, faces, shields & chased-gold trim
-      add(0.0, 1.22, 1.42, [1.0, 0.54, 0.17], 2.55 * fl, 5.0);
+      // Central foreground roaring campfire (0.0, 0.38, 2.08): warm orange upward bounce
+      // illuminating all 3 heroes' boots, greaves, shields, armor & robes without scorching faces!
+      add(0.0, 0.38, 2.08, [1.0, 0.42, 0.08], 4.6 * fl, 8.8);
+      // Mid-height warm fire key softly wrapping torsos, shields & chased-gold trim
+      add(0.0, 1.15, 1.75, [1.0, 0.52, 0.16], 1.75 * fl, 5.4);
       // Low foreground ember bounce skimming boots & greaves across the muddy clearing floor
-      add(0.0, 0.30, 2.10, [1.0, 0.46, 0.12], 2.0 * fl, 5.2);
+      add(0.0, 0.26, 2.38, [1.0, 0.46, 0.12], 1.85 * fl, 5.6);
       // Tight smoky-amethyst orb rim strictly near Sorceress's staff orb
-      add(titleOrbWorld[0], titleOrbWorld[1], titleOrbWorld[2], [0.64, 0.24, 0.98], 0.78 + Math.sin(timeVal * 4.5) * 0.10, 2.05);
-      // Cool silver-blue moonlight key/fill from behind-right & behind-left to separate hero silhouettes from the night sky
-      add(3.2, 4.8, -3.2, [0.42, 0.60, 1.0], 2.7, 16.0);
-      add(-3.4, 4.5, -3.0, [0.34, 0.50, 0.92], 2.1, 15.0);
-      // Soft cool moonlit rim grazing Archer on screen-right so her hood & bow read cleanly against the dark ruins
-      add(2.1, 2.0, 0.5, [0.46, 0.68, 1.0], 1.5, 5.2);
+      add(titleOrbWorld[0], titleOrbWorld[1], titleOrbWorld[2], [0.64, 0.24, 0.98], 0.85 + Math.sin(timeVal * 4.5) * 0.10, 2.2);
+      // Crisp cool silver-blue moonlight key/fill illuminating watchtower, dead trees, armor & silhouettes
+      add(3.6, 5.2, -3.5, [0.46, 0.64, 1.0], 3.4, 22.0);
+      add(-3.8, 5.0, -3.2, [0.38, 0.56, 0.96], 2.8, 20.0);
+      // Soft cool moonlit rim grazing Archer & Warrior flanks so armor/leather gleam cleanly
+      add(2.4, 2.1, 0.7, [0.50, 0.70, 1.0], 1.75, 5.8);
+      add(-2.4, 2.1, 0.7, [0.48, 0.66, 1.0], 1.65, 5.8);
       // Gentle focused warm key on the currently selected hero
       const sel = state.previewClass || 'mage';
-      const selX = sel === 'warrior' ? -1.16 : sel === 'archer' ? 1.16 : 0.0;
-      add(selX, 1.42, 1.55, [1.0, 0.72, 0.42], 1.1, 4.2);
+      const selX = sel === 'warrior' ? -1.30 : sel === 'archer' ? 1.30 : 0.0;
+      add(selX, 1.42, 1.65, [1.0, 0.72, 0.42], 0.95, 4.2);
     } else {
       if (state.player) {
         const p = state.player;
@@ -5154,16 +5167,17 @@
           const m = p.mesh || p.type;
           if (m === 'brazier' || m === 'tripod_brazier' || m === 'torch_stand' || m === 'campfire') {
             const fl = 0.84 + Math.sin(timeVal * 9.3 + i * 2.7) * 0.16;
-            const ly = m === 'torch_stand' ? 2.35 : m === 'campfire' ? 0.68 : 1.58;
-            add(p.x, ly, p.z, curBiome.accentLight || [1.0, 0.50, 0.14], (m === 'torch_stand' ? 2.3 : 3.4) * fl, 13.0);
+            const ly = m === 'torch_stand' ? 2.35 : m === 'campfire' ? 0.72 : 1.58;
+            const baseI = m === 'campfire' ? 5.2 : m === 'torch_stand' ? 3.4 : 4.2;
+            const baseR = m === 'campfire' ? 14.5 : 13.5;
+            add(p.x, ly, p.z, curBiome.accentLight || [1.0, 0.50, 0.14], baseI * fl, baseR);
             if (m === 'campfire') {
-              // Subtle warm amber glow pooled at the flame base
-              add(p.x, 0.92, p.z, [1.0, 0.55, 0.20], 1.6 * fl, 5.5);
+              add(p.x, 0.95, p.z, [1.0, 0.55, 0.20], 2.2 * fl, 7.2);
             }
           } else if (m === 'candelabra_cluster') {
-            // Warm subtle amber candle point light for iron candelabra clusters
+            // Warm amber candle point light for iron candelabra clusters
             const fl = 0.90 + Math.sin(timeVal * 11.7 + i * 2.1) * 0.10;
-            add(p.x, 1.78, p.z, [1.0, 0.62, 0.26], 1.6 * fl, 5.5);
+            add(p.x, 1.78, p.z, [1.0, 0.62, 0.26], 2.4 * fl, 7.4);
           } else if (m === 'forge_dome' || m === 'forge_coals') {
             const fl = 0.90 + Math.sin(timeVal * 7.4 + i) * 0.14;
             add(p.x, 1.35, p.z, [1.0, 0.42, 0.08], 5.4 * fl, 16.0);
@@ -5183,8 +5197,18 @@
       if (mapCache && mapCache.lavaGlowCenters.length > 0) {
         for (let i = 0; i < mapCache.lavaGlowCenters.length; i += 2) {
           const lc = mapCache.lavaGlowCenters[i];
-          const fl = 2.1 + 0.55 * (0.5 + 0.5 * Math.sin(timeVal * 2.8 + lc.x + lc.z));
-          add(lc.x, 0.55, lc.z, [1.0, 0.30, 0.04], fl, 9.2);
+          const fl = 2.6 + 0.60 * (0.5 + 0.5 * Math.sin(timeVal * 2.8 + lc.x + lc.z));
+          add(lc.x, 0.60, lc.z, [1.0, 0.32, 0.05], fl, 10.8);
+        }
+      }
+      // Dramatic molten volcanic under-light on Azrael so his obsidian armor, horns & greatsword gleam!
+      if (state.bossActive && !state.bossActive.dead && (state.bossActive.hp === undefined || state.bossActive.hp > 0)) {
+        const ba = state.bossActive;
+        const bIdent = String((ba.meshType || '') + ' ' + (ba.typeId || '') + ' ' + (ba.type || '') + ' ' + (ba.name || '')).toLowerCase();
+        if (bIdent.includes('dread') || bIdent.includes('azrael')) {
+          const bfl = 0.90 + 0.10 * Math.sin(timeVal * 4.5);
+          add(ba.x + 1.2, 1.55, ba.z + 1.5, [1.0, 0.42, 0.10], 4.2 * bfl, 11.0);
+          add(ba.x - 1.4, 2.80, ba.z + 0.8, [0.72, 0.78, 1.0], 1.9, 10.0);
         }
       }
       if (mapCache) {
@@ -5372,14 +5396,14 @@
       }
     }
 
-    // Title Screen: CENTRAL FOREGROUND ROARING CAMPFIRE (0.0, -0.05, 1.72) + dark smoke + low clearing mist + embers
+    // Title Screen: CENTRAL FOREGROUND ROARING CAMPFIRE (0.0, -0.05, 2.08) + dark smoke + low clearing mist + embers
     if (isTitle) {
-      const fx = 0.0, fy = -0.05, fz = 1.72;
+      const fx = 0.0, fy = -0.05, fz = 2.08;
       fxReset();
-      pushFlameBillboard(fx, fy + 0.11, fz, 0.72, 0.88, 1.06, 0.86, 0.60, 3.1);
-      pushFlameBillboard(fx + 0.11, fy + 0.13, fz - 0.05, 0.50, 0.66, 1.15, 0.78, 0.46, 11.7);
-      pushFlameBillboard(fx - 0.10, fy + 0.12, fz + 0.05, 0.46, 0.58, 1.08, 0.72, 0.42, 21.4);
-      pushFlameBillboard(fx + 0.02, fy + 0.16, fz + 0.10, 0.36, 0.46, 1.20, 0.84, 0.52, 31.8);
+      pushFlameBillboard(fx, fy + 0.09, fz, 0.62, 0.58, 1.06, 0.84, 0.56, 3.1);
+      pushFlameBillboard(fx + 0.11, fy + 0.10, fz - 0.04, 0.42, 0.46, 1.15, 0.76, 0.44, 11.7);
+      pushFlameBillboard(fx - 0.10, fy + 0.10, fz + 0.04, 0.40, 0.42, 1.08, 0.70, 0.40, 21.4);
+      pushFlameBillboard(fx + 0.02, fy + 0.12, fz + 0.08, 0.30, 0.34, 1.20, 0.82, 0.50, 31.8);
       fxFlush(progFlame, true, timeVal);
 
       // Dark backlit curling smoke column + low cool ground mist drifting across the clearing floor
@@ -5753,7 +5777,7 @@
           const co = candleClusterOffsets[k];
           const cfl = 0.86 + 0.14 * Math.sin(timeVal * (11.0 + k * 1.7) + i * 2.3 + k * 1.9);
           pushFlameBillboard((p.x || 0) + co[0] * cs, (p.y || 0) + 1.53 + co[1] * cs, (p.z || 0) + co[2] * cs,
-            0.08, 0.16 * cfl, 1.10, 0.86, 0.56, i * 17.3 + k * 7.1 + 2.4);
+            0.105, 0.21 * cfl, 1.18, 0.90, 0.58, i * 17.3 + k * 7.1 + 2.4);
         }
       }
     }
