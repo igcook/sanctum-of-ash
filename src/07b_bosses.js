@@ -474,6 +474,48 @@
     en.bossOrbiters = [];
   }
 
+  // --------------------------------------------------------------------------
+  // Boss Animation Telemetry (consumed by SOA.AnimEnemies / 03_renderer.js)
+  //   bossMovePhase    : 0..1 normalized progress across the active move
+  //   bossMoveSubphase : 'windup' | 'strike' | 'channel' | 'recovery' |
+  //                      'airborne' | 'dash' | 'phase_transition' | null
+  //   bossComboHit     : 0..3 combo hit index for multi-hit moves
+  //   bossSwingDir     : -1 forehand (right-to-left) | +1 backhand (left-to-right)
+  //   staggerProgress  : 0..1 progress through STAGGER_DURATION (0 when upright)
+  //   phaseTransTimer  : positive countdown during dramatic phase transitions
+  //   deathSeed        : deterministic (0.5) seed for consistent death pose
+  // --------------------------------------------------------------------------
+  function resetBossMoveTelemetry(en) {
+    en.bossMovePhase = 0;
+    en.bossMoveSubphase = null;
+    en.bossComboHit = 0;
+    en.bossSwingDir = -1;
+    en.windupTimer = 0;
+    en.telegraphGlint = 0;
+  }
+
+  function setBossMoveTelemetry(en, subphase, phase, opts) {
+    opts = opts || {};
+    en.bossMoveSubphase = subphase;
+    en.bossMovePhase = clamp(Number.isFinite(phase) ? phase : 0, 0, 1);
+    if (opts.comboHit !== undefined) {
+      en.bossComboHit = clamp(Math.round(opts.comboHit), 0, 3);
+    }
+    if (opts.swingDir !== undefined) {
+      en.bossSwingDir = opts.swingDir < 0 ? -1 : 1;
+    }
+    if (opts.windupElapsed !== undefined) {
+      const wd = Math.max(0.05, opts.windupDur !== undefined ? opts.windupDur : 0.5);
+      const wp = clamp(opts.windupElapsed / wd, 0, 1);
+      en.windupDuration = wd;
+      en.windupTimer = Math.max(0, wd * (1 - wp));
+      en.telegraphGlint = clamp(Math.pow(wp, 2.2), 0, 1);
+    } else {
+      en.windupTimer = 0;
+      en.telegraphGlint = 0;
+    }
+  }
+
   function addBossHazard(en, hazard, fx) {
     if (!en.bossHazards) en.bossHazards = [];
     en.bossHazards.push(hazard);
@@ -497,6 +539,7 @@
     en.bossMoveStage = 0;
     en.bossMoveData = null;
     clearMoveTelemetry(en);
+    resetBossMoveTelemetry(en);
     const phaseScale = en.bossPhase >= 3 ? 0.62 : (en.bossPhase === 2 ? 0.80 : 1.0);
     en.bossRecoverTimer = (recoverDuration !== undefined ? recoverDuration : 0.9) * phaseScale;
     en.isInvulnerable = false;
@@ -524,6 +567,9 @@
     en.poiseRegenDelay = 0;
     en.poiseRegenRate = cfg.basePoise * 0.075;
     en.staggerTimer = 0;
+    en.staggerProgress = 0;
+    en.phaseTransTimer = 0;
+    en.deathSeed = 0.5;
     en.invulnTimer = 0;
     en.isInvulnerable = false;
     en.bossMove = null;
@@ -531,6 +577,13 @@
     en.bossMoveStage = 0;
     en.bossMoveData = null;
     en.bossPhaseTransition = null;
+    en.bossMovePhase = 0;
+    en.bossMoveSubphase = null;
+    en.bossComboHit = 0;
+    en.bossSwingDir = -1;
+    en.windupTimer = 0;
+    if (!(en.windupDuration > 0)) en.windupDuration = 0.55;
+    en.telegraphGlint = 0;
     en.bossCooldowns = {};
     en.bossLastMove = null;
     en.bossRecoverTimer = 0.55;
@@ -579,7 +632,9 @@
     en.bossMoveStage = 0;
     en.bossMoveTimer = 0;
     en.staggerTimer = 0;
+    en.staggerProgress = 0;
     clearMoveTelemetry(en);
+    resetBossMoveTelemetry(en);
 
     // Escalate base stats on transition
     en.scale = (en.bossBaseScale || 1.72) * (threshold.scaleMult || 1.08);
@@ -594,6 +649,11 @@
     const dur = key === 'plague_warden' ? 2.25 : (key === 'dread_lord' ? (threshold.phase === 3 ? 1.75 : 1.95) : 1.65);
     en.invulnTimer = dur;
     en.isInvulnerable = true;
+    en.phaseTransTimer = dur;
+    en.bossMoveSubphase = 'phase_transition';
+    en.bossMovePhase = 0;
+    en.bossComboHit = 0;
+    en.bossSwingDir = -1;
     en.bossPhaseTransition = {
       key,
       phase: threshold.phase,
@@ -654,6 +714,13 @@
     en.isInvulnerable = true;
 
     const tNorm = clamp(pt.timer / pt.duration, 0, 1);
+    en.phaseTransTimer = Math.max(0, pt.duration - pt.timer);
+    en.bossMoveSubphase = 'phase_transition';
+    en.bossMovePhase = tNorm;
+    en.bossComboHit = 0;
+    en.bossSwingDir = -1;
+    en.windupTimer = 0;
+    en.telegraphGlint = 0;
 
     if (pt.key === 'archbishop') {
       // ECLIPSE ASCENSION: levitates up into blinding golden solar shockwave!
@@ -786,7 +853,9 @@
       en.bossPhaseTransition = null;
       en.invulnTimer = 0;
       en.isInvulnerable = false;
+      en.phaseTransTimer = 0;
       clearMoveTelemetry(en);
+      resetBossMoveTelemetry(en);
       setAirborne(en, (pt.key === 'archbishop' && en.bossPhase >= 2) ? 0.85 : 0);
       en.bossRecoverTimer = 0.45;
       // Immediately queue signature Phase 2/3 showcase move soon!
@@ -843,6 +912,7 @@
 
   function triggerPoiseBreak(en, fx) {
     en.staggerTimer = STAGGER_DURATION;
+    en.staggerProgress = 0;
     en.poise = 0;
     en.bossMove = null;
     en.bossMoveData = null;
@@ -851,6 +921,7 @@
     en.bossRecoverTimer = 0.65;
     en.isInvulnerable = false;
     clearMoveTelemetry(en);
+    resetBossMoveTelemetry(en);
     setAirborne(en, 0);
     setAnimState(en, 'stagger', 0);
 
@@ -1226,6 +1297,8 @@
     en.bossMoveStage = 0;
     en.bossMoveData = {};
     clearMoveTelemetry(en);
+    resetBossMoveTelemetry(en);
+    en.bossMoveSubphase = 'windup';
 
     // Base cooldowns per signature move
     const cds = {
@@ -1286,6 +1359,13 @@
       // 1. ECLIPSE LANCES: 5 sequentially tracked gold-crimson ground sigils erupting into sky pillars
       case 'eclipse_lances': {
         if (md.count === undefined) { md.count = 0; md.nextAt = 0.05; }
+        const lanceSub = t < 0.40 ? 'windup'
+          : ((md.count >= 5 && t >= md.nextAt) ? 'recovery' : 'channel');
+        setBossMoveTelemetry(en, lanceSub, clamp(t / 3.0, 0, 1), {
+          windupDur: 0.40,
+          windupElapsed: lanceSub === 'windup' ? t : undefined,
+          swingDir: -1
+        });
         en.ry = lerpAngle(en.ry, angle2D(en.x, en.z, p.x, p.z), clamp(dt * 8, 0, 1));
         setAnimState(en, 'cast', 0.5 + 0.3 * Math.sin(t * 8));
         if (md.count < 5 && t >= md.nextAt) {
@@ -1313,6 +1393,7 @@
 
       // 2. PHANTOM BLINK CLEAVE: Teleports behind player, 0.55s tense red-gold glint, giant 260° slash wave
       case 'phantom_blink_cleave': {
+        const blinkTotal = 1.03; // 0.55s blink windup + 0.48s cleave/recovery
         if (en.bossMoveStage === 0) {
           // Teleport disappear burst
           fx.burst(en.x, 1.3, en.z, [1.0, 0.78, 0.24], 16, 5.8, 0.45, 0.22, 0, 1.0);
@@ -1344,10 +1425,22 @@
           });
           emitBossTelegraph(en, { kind: 'cone', x: en.x, z: en.z, radius: 5.0, angle: md.aimAngle, arcSpan: span, color: [1.0, 0.26, 0.14], progress: 0 });
           setAnimState(en, 'windup', 0.2);
+          setBossMoveTelemetry(en, 'windup', 0, {
+            comboHit: 0,
+            swingDir: -1,
+            windupDur: 0.55,
+            windupElapsed: 0
+          });
           en.bossMoveStage = 1;
           en.bossMoveTimer = 0;
         } else if (en.bossMoveStage === 1) {
           // 0.55s tense glint charge!
+          setBossMoveTelemetry(en, 'windup', clamp(t / blinkTotal, 0, 1), {
+            comboHit: 0,
+            swingDir: -1,
+            windupDur: 0.55,
+            windupElapsed: t
+          });
           const pNorm = clamp(t / 0.55, 0, 1);
           if (en.bossTelegraphs[0]) en.bossTelegraphs[0].progress = pNorm;
           if (Math.random() < 0.7) {
@@ -1364,6 +1457,7 @@
             fx.slashArc(en.x, 1.35, en.z, md.aimAngle, 5.2, [1.0, 0.86, 0.32], span, 0.32);
             fx.slashArc(en.x, 1.25, en.z, md.aimAngle, 4.7, [1.0, 0.24, 0.14], span * 0.92, 0.28);
             setAnimState(en, 'attack', 1.0);
+            setBossMoveTelemetry(en, 'strike', clamp(0.55 / blinkTotal, 0, 1), { comboHit: 0, swingDir: -1 });
             // Hit check
             const d = dist2D(en.x, en.z, p.x, p.z);
             const diff = Math.abs(wrapAngle(angle2D(en.x, en.z, p.x, p.z) - md.aimAngle));
@@ -1379,8 +1473,13 @@
             en.bossMoveStage = 2;
             en.bossMoveTimer = 0;
           }
-        } else if (en.bossMoveStage === 2 && t >= 0.48) {
-          finishMove(en, 0.85);
+        } else if (en.bossMoveStage === 2) {
+          const blinkSub = t < 0.18 ? 'strike' : 'recovery';
+          setBossMoveTelemetry(en, blinkSub, clamp((0.55 + t) / blinkTotal, 0, 1), {
+            comboHit: 0,
+            swingDir: -1
+          });
+          if (t >= 0.48) finishMove(en, 0.85);
         }
         return;
       }
@@ -1395,8 +1494,26 @@
           fx.spawnAoEVisual('ring', en.x, en.z, 3.8, [1.0, 0.82, 0.28], 0.55);
           setAnimState(en, 'cast', 0.4);
         }
-        const hoverTarget = Math.min(1.35, t * 2.5);
-        setAirborne(en, Math.max(en.bossPhase >= 2 ? 0.85 : 0, hoverTarget));
+        const orbWindupDur = 0.50;
+        const orbSub = t < orbWindupDur ? 'windup'
+          : ((md.launched >= 8 && t >= 2.45) ? 'recovery' : 'channel');
+        setBossMoveTelemetry(en, orbSub, clamp(t / 2.8, 0, 1), {
+          windupDur: orbWindupDur,
+          windupElapsed: orbSub === 'windup' ? t : undefined
+        });
+        const orbBaseHover = en.bossPhase >= 2 ? 0.85 : 0;
+        let hoverTarget;
+        if (t < 0.55) {
+          const rise = clamp(t / 0.55, 0, 1);
+          hoverTarget = orbBaseHover + (1.35 - orbBaseHover) * Math.sin(rise * Math.PI * 0.5);
+        } else if (t < 2.45) {
+          hoverTarget = 1.35 + 0.10 * Math.sin(clamp((t - 0.55) / 1.90, 0, 1) * Math.PI);
+        } else {
+          const settle = clamp((t - 2.45) / 0.35, 0, 1);
+          const ease = settle * settle * (3 - 2 * settle);
+          hoverTarget = lerp(1.35, orbBaseHover, ease);
+        }
+        setAirborne(en, Math.max(orbBaseHover, hoverTarget));
         // Slowly advance toward player
         const ang = angle2D(en.x, en.z, p.x, p.z);
         en.ry = lerpAngle(en.ry, ang, clamp(dt * 4, 0, 1));
@@ -1441,6 +1558,27 @@
         md.subT += dt;
         const teleDur = md.dashIdx === 0 ? 0.42 : (md.dashIdx === 1 ? 0.30 : 0.34);
         const dashDur = 0.23;
+        const flurryHit = clamp(md.dashIdx, 0, 2);
+        const flurryDir = flurryHit % 2 === 0 ? -1 : 1;
+        let flurrySub;
+        if (md.sub === 'recover') flurrySub = 'recovery';
+        else if (md.sub === 'telegraph' && md.dashIdx === 0) flurrySub = 'airborne';
+        else flurrySub = flurryHit === 1 ? 'strike' : 'dash';
+        setBossMoveTelemetry(en, flurrySub, clamp(t / 2.45, 0, 1), {
+          comboHit: flurryHit,
+          swingDir: flurryDir,
+          windupDur: teleDur,
+          windupElapsed: md.sub === 'telegraph' ? md.subT : undefined
+        });
+        const flurryBaseHover = 0.85;
+        if (md.sub === 'telegraph' && md.dashIdx === 0) {
+          const rise = clamp(md.subT / teleDur, 0, 1);
+          setAirborne(en, flurryBaseHover + 0.55 * Math.sin(rise * Math.PI * 0.5));
+        } else if (md.sub !== 'recover') {
+          setAirborne(en, lerp(en.airborneHeight || flurryBaseHover, flurryBaseHover + 0.12, clamp(dt * 7, 0, 1)));
+        } else {
+          setAirborne(en, lerp(en.airborneHeight || flurryBaseHover, flurryBaseHover, clamp(dt * 8, 0, 1)));
+        }
 
         if (md.sub === 'telegraph') {
           if (md.subT <= dt * 1.2) {
@@ -1517,6 +1655,10 @@
         const BEAM_LEN = 15.0;
         const SWEEP_SPAN = (160 * Math.PI) / 180;
         const SWEEP_DUR = 2.4;
+        const BEAM_WINDUP = 0.70;
+        const BEAM_RECOVER = 0.60;
+        const BEAM_TOTAL = BEAM_WINDUP + SWEEP_DUR + BEAM_RECOVER;
+        const beamBaseHover = en.bossPhase >= 2 ? 0.85 : 0;
         if (en.bossMoveStage === 0) {
           const toP = angle2D(en.x, en.z, p.x, p.z);
           md.dirSign = Math.random() < 0.5 ? 1 : -1;
@@ -1534,10 +1676,22 @@
           });
           emitBossTelegraph(en, { kind: 'line', x: en.x, z: en.z, angle: md.startAngle, length: BEAM_LEN, width: 1.6, color: [1.0, 0.86, 0.32], progress: 0 });
           playSfx('arcane', 0.95);
+          setBossMoveTelemetry(en, 'windup', 0, {
+            swingDir: md.dirSign,
+            windupDur: BEAM_WINDUP,
+            windupElapsed: 0
+          });
           en.bossMoveStage = 1;
           en.bossMoveTimer = 0;
         } else if (en.bossMoveStage === 1) {
-          setAirborne(en, lerp(en.airborneHeight || 0.85, 1.65, clamp(dt * 4, 0, 1)));
+          const wuP = clamp(t / BEAM_WINDUP, 0, 1);
+          const wuEase = 1 - Math.pow(1 - wuP, 2);
+          setAirborne(en, beamBaseHover + (1.55 - beamBaseHover) * wuEase);
+          setBossMoveTelemetry(en, 'windup', clamp(t / BEAM_TOTAL, 0, 1), {
+            swingDir: md.dirSign,
+            windupDur: BEAM_WINDUP,
+            windupElapsed: t
+          });
           if (en.bossTelegraphs[0]) en.bossTelegraphs[0].progress = clamp(t / 0.70, 0, 1);
           // Telegraph glint particles along the line
           if (Math.random() < 0.85) {
@@ -1549,7 +1703,7 @@
               color: [1.0, 0.92, 0.48], size: 0.16, life: 0.18, gravity: 0, glow: true, additive: true
             });
           }
-          if (t >= 0.70) {
+          if (t >= BEAM_WINDUP) {
             en.bossMoveStage = 2;
             en.bossMoveTimer = 0;
             en.bossBeamActive = true;
@@ -1564,6 +1718,12 @@
           en.bossBeamAngle = curA;
           en.ry = curA;
           en.bossTelegraphAngle = curA;
+          setBossMoveTelemetry(en, 'channel', clamp((BEAM_WINDUP + t) / BEAM_TOTAL, 0, 1), {
+            swingDir: md.dirSign
+          });
+          // Smooth levitating lift into the sweep, then gentle settle at the tail
+          const sweepLift = 1.55 + 0.50 * Math.sin(pNorm * Math.PI) - 0.25 * pNorm;
+          setAirborne(en, Math.max(beamBaseHover, sweepLift));
           setAnimState(en, 'cast', 0.85);
           const ex = en.x + Math.sin(curA) * BEAM_LEN;
           const ez = en.z + Math.cos(curA) * BEAM_LEN;
@@ -1603,8 +1763,14 @@
             en.bossMoveStage = 3;
             en.bossMoveTimer = 0;
           }
-        } else if (en.bossMoveStage === 3 && t >= 0.60) {
-          finishMove(en, 1.0);
+        } else if (en.bossMoveStage === 3) {
+          const settle = clamp(t / BEAM_RECOVER, 0, 1);
+          const settleEase = settle * settle * (3 - 2 * settle);
+          setAirborne(en, lerp(1.30, beamBaseHover, settleEase));
+          setBossMoveTelemetry(en, 'recovery', clamp((BEAM_WINDUP + SWEEP_DUR + t) / BEAM_TOTAL, 0, 1), {
+            swingDir: md.dirSign
+          });
+          if (t >= BEAM_RECOVER) finishMove(en, 1.0);
         }
         return;
       }
@@ -1626,6 +1792,11 @@
       // 1. ROT LEAP FISSURES: Leaps to height 7.0, tracks then locks floor ring, slams with 6 branching rot fissures + acid pools
       case 'rot_leap_fissures': {
         if (en.bossMoveStage === 0) {
+          setBossMoveTelemetry(en, 'windup', clamp(t / 2.0, 0, 1), {
+            windupDur: 0.28,
+            windupElapsed: t,
+            swingDir: -1
+          });
           if (t <= dt * 1.2) {
             playSfx('heavy_hit', 0.65);
             fx.burst(en.x, 0.5, en.z, [0.24, 0.96, 0.48], 12, 4.5, 0.45, 0.22, 6.0, 1.0);
@@ -1643,6 +1814,7 @@
         } else if (en.bossMoveStage === 1) {
           const leapDur = 1.12;
           const pNorm = clamp(t / leapDur, 0, 1);
+          setBossMoveTelemetry(en, 'airborne', clamp((0.28 + t) / 2.0, 0, 1), { swingDir: -1 });
           // Soaring parabola up to height 7.0!
           setAirborne(en, Math.sin(pNorm * Math.PI) * 7.0);
           // Track player for first 0.62s, then lock!
@@ -1712,14 +1884,22 @@
             en.bossMoveStage = 2;
             en.bossMoveTimer = 0;
           }
-        } else if (en.bossMoveStage === 2 && t >= 0.60) {
-          finishMove(en, 0.95);
+        } else if (en.bossMoveStage === 2) {
+          const slamSub = t < 0.18 ? 'strike' : 'recovery';
+          setBossMoveTelemetry(en, slamSub, clamp((1.40 + t) / 2.0, 0, 1), { swingDir: -1 });
+          if (t >= 0.60) finishMove(en, 0.95);
         }
         return;
       }
 
       // 2. PLAGUE SWARM: Staggered double-wave fan of eerie homing plague skulls
       case 'plague_swarm': {
+        const swarmSub = t < 0.38 ? 'windup' : (t >= 1.18 ? 'recovery' : 'channel');
+        setBossMoveTelemetry(en, swarmSub, clamp(t / 1.55, 0, 1), {
+          windupDur: 0.38,
+          windupElapsed: swarmSub === 'windup' ? t : undefined,
+          swingDir: -1
+        });
         en.ry = lerpAngle(en.ry, angle2D(en.x, en.z, p.x, p.z), clamp(dt * 7, 0, 1));
         setAnimState(en, 'cast', 0.45);
         if (en.bossMoveStage === 0 && t >= 0.38) {
@@ -1752,6 +1932,12 @@
       // 3. CRYPT SIPHON: Summons 3 plague thralls from green ritual circles (heal siphon after 5s!)
       case 'crypt_siphon': {
         const S = getState();
+        const siphonSub = t < 0.45 ? 'windup' : (t >= 1.10 ? 'recovery' : 'channel');
+        setBossMoveTelemetry(en, siphonSub, clamp(t / 1.45, 0, 1), {
+          windupDur: 0.45,
+          windupElapsed: siphonSub === 'windup' ? t : undefined,
+          swingDir: -1
+        });
         if (en.bossMoveStage === 0) {
           const activeThralls = (S && S.enemies ? S.enemies.filter(m => m && m.isSummoned && m.hp > 0).length : 0);
           if (activeThralls >= 4) {
@@ -1874,6 +2060,18 @@
           }
         }
 
+        const comboHitIdx = Math.min(md.comboStep || 0, 2);
+        const comboDir = comboHitIdx % 2 === 0 ? -1 : 1;
+        const scytheSub = md.comboStep < 3
+          ? (md.comboWindup ? 'windup' : 'strike')
+          : 'recovery';
+        setBossMoveTelemetry(en, scytheSub, clamp(t / TOTAL, 0, 1), {
+          comboHit: comboHitIdx,
+          swingDir: comboDir,
+          windupDur: windups[comboHitIdx],
+          windupElapsed: scytheSub === 'windup' ? md.comboT : undefined
+        });
+
         if (t >= TOTAL) {
           finishMove(en, 0.95);
         }
@@ -1883,6 +2081,12 @@
       // 5. [P2] PESTILENCE VORTEX: Pulls player gently inward while 4 concentric poison geyser rings erupt outward!
       case 'pestilence_vortex': {
         if (md.ringIdx === undefined) { md.ringIdx = 0; md.nextRing = 0.2; }
+        const vortexSub = t < 0.45 ? 'windup' : (t >= 3.32 ? 'recovery' : 'channel');
+        setBossMoveTelemetry(en, vortexSub, clamp(t / 3.82, 0, 1), {
+          windupDur: 0.45,
+          windupElapsed: vortexSub === 'windup' ? t : undefined,
+          swingDir: -1
+        });
         setAnimState(en, 'cast', 0.65 + 0.2 * Math.sin(t * 10));
         en.bossAuraScale = 1.9 + 0.2 * Math.sin(t * 12);
 
@@ -1947,6 +2151,17 @@
       case 'cinder_4hit_combo': {
         if (md.step === undefined) { md.step = 0; md.windup = true; md.st = 0; }
         md.st += dt;
+        const comboWindupDur = md.step === 0 ? 0.55 : (md.step === 1 ? 0.28 : (md.step === 2 ? 0.42 : 0.60));
+        const cinderHit = clamp(md.step, 0, 3);
+        let cinderSub = 'strike';
+        if (md.windup) cinderSub = 'windup';
+        else if (md.step === 3 && md.st > 0.26) cinderSub = 'recovery';
+        setBossMoveTelemetry(en, cinderSub, clamp(t / 3.25, 0, 1), {
+          comboHit: cinderHit,
+          swingDir: cinderHit % 2 === 0 ? -1 : 1,
+          windupDur: comboWindupDur,
+          windupElapsed: cinderSub === 'windup' ? md.st : undefined
+        });
         const toP = angle2D(en.x, en.z, p.x, p.z);
 
         if (md.step === 0) {
@@ -2045,6 +2260,12 @@
 
       // 2. MAGMA FAULTLINES: 3 glowing cracks fanned toward player erupting sequentially!
       case 'magma_faultlines': {
+        const faultSub = t < 0.50 ? 'windup' : (t < 0.95 ? 'strike' : 'recovery');
+        setBossMoveTelemetry(en, faultSub, clamp(t / 1.75, 0, 1), {
+          windupDur: 0.50,
+          windupElapsed: faultSub === 'windup' ? t : undefined,
+          swingDir: -1
+        });
         if (en.bossMoveStage === 0) {
           md.aim = angle2D(en.x, en.z, p.x, p.z);
           en.ry = md.aim;
@@ -2079,6 +2300,12 @@
       // 3. ABYSSAL METEORS: 7 staggering flaming meteors with vivid ground target rings!
       case 'abyssal_meteors': {
         if (md.count === undefined) { md.count = 0; md.nextAt = 0.2; }
+        const meteorSub = t < 0.42 ? 'windup' : (t >= 2.64 ? 'recovery' : 'channel');
+        setBossMoveTelemetry(en, meteorSub, clamp(t / 3.16, 0, 1), {
+          windupDur: 0.42,
+          windupElapsed: meteorSub === 'windup' ? t : undefined,
+          swingDir: -1
+        });
         setAnimState(en, 'cast', 0.6);
         if (md.count < 7 && t >= md.nextAt) {
           md.count++;
@@ -2107,7 +2334,16 @@
 
       // 4. [P2] RADAHN COMET DIVE: Shoots to height 18.0, locks massive sigil, crashes with TWIN expanding fire shockwave rings!
       case 'radahn_comet_dive': {
+        const DIVE_WINDUP = 0.42;
+        const DIVE_AIR = 1.80;
+        const DIVE_CRASH = 1.15;
+        const DIVE_TOTAL = DIVE_WINDUP + DIVE_AIR + DIVE_CRASH;
         if (en.bossMoveStage === 0) {
+          setBossMoveTelemetry(en, 'windup', clamp(t / DIVE_TOTAL, 0, 1), {
+            windupDur: DIVE_WINDUP,
+            windupElapsed: t,
+            swingDir: -1
+          });
           if (t <= dt * 1.2) {
             playSfx('boss_roar', 1.0);
             playSfx('fire', 1.0);
@@ -2115,7 +2351,7 @@
             fx.burst(en.x, 1.0, en.z, [1.0, 0.58, 0.14], 22, 7.2, 0.6, 0.28, 3.0, 1.5);
             setAnimState(en, 'windup', 0.5);
           }
-          if (t >= 0.42) {
+          if (t >= DIVE_WINDUP) {
             md.targetX = p.x;
             md.targetZ = p.z;
             md.locked = false;
@@ -2126,9 +2362,11 @@
           }
         } else if (en.bossMoveStage === 1) {
           // Airborne comet ascent & descent (1.8s total!)
-          const airDur = 1.80;
+          const airDur = DIVE_AIR;
+          setBossMoveTelemetry(en, 'airborne', clamp((DIVE_WINDUP + t) / DIVE_TOTAL, 0, 1), { swingDir: -1 });
           if (t < 0.45) {
-            setAirborne(en, lerp(0, 18.0, t / 0.45));
+            const ascent = clamp(t / 0.45, 0, 1);
+            setAirborne(en, 18.0 * (1 - Math.pow(1 - ascent, 2)));
             fx.spawnParticle({ x: en.x + randRange(-0.8, 0.8), y: en.airborneHeight, z: en.z + randRange(-0.8, 0.8), vy: -6.0, color: [1.0, 0.68, 0.18], size: 0.34, life: 0.45, gravity: 0, glow: true, additive: true });
           } else if (t < 1.15) {
             // High in embers above — track player!
@@ -2167,6 +2405,7 @@
           if (t >= airDur) {
             // METEOR IMPACT + TWIN STAGGERED EXPANDING FIRE SHOCKWAVE RINGS!
             setAirborne(en, 0);
+            setBossMoveTelemetry(en, 'strike', clamp((DIVE_WINDUP + DIVE_AIR) / DIVE_TOTAL, 0, 1), { swingDir: -1 });
             en.isInvulnerable = false;
             const safe = fx.clampWalkable(md.targetX, md.targetZ, en.radius || 1.2);
             en.x = safe.x; en.z = safe.z;
@@ -2194,6 +2433,8 @@
             en.bossMoveTimer = 0;
           }
         } else if (en.bossMoveStage === 2) {
+          const crashSub = t < 0.22 ? 'strike' : 'recovery';
+          setBossMoveTelemetry(en, crashSub, clamp((DIVE_WINDUP + DIVE_AIR + t) / DIVE_TOTAL, 0, 1), { swingDir: -1 });
           if (!md.didRing2 && t >= 0.52) {
             md.didRing2 = true;
             playSfx('fire', 1.0);
@@ -2214,7 +2455,10 @@
       case 'cinder_breath_sweep': {
         const CONE_LEN = 10.6;
         const SWEEP_ARC = (110 * Math.PI) / 180;
+        const BREATH_WINDUP = 0.65;
         const BREATH_DUR = 2.2;
+        const BREATH_RECOVER = 0.32;
+        const BREATH_TOTAL = BREATH_WINDUP + BREATH_DUR + BREATH_RECOVER;
         if (en.bossMoveStage === 0) {
           const toP = angle2D(en.x, en.z, p.x, p.z);
           md.dirSign = Math.random() < 0.5 ? 1 : -1;
@@ -2227,15 +2471,30 @@
           });
           playSfx('fire', 0.9);
           setAnimState(en, 'windup', 0.45);
+          setBossMoveTelemetry(en, 'windup', 0, {
+            swingDir: md.dirSign,
+            windupDur: BREATH_WINDUP,
+            windupElapsed: 0
+          });
           en.bossMoveStage = 1;
-        } else if (en.bossMoveStage === 1 && t >= 0.65) {
-          playSfx('boss_roar', 0.8);
-          en.bossMoveStage = 2;
-          en.bossMoveTimer = 0;
+        } else if (en.bossMoveStage === 1) {
+          setBossMoveTelemetry(en, 'windup', clamp(t / BREATH_TOTAL, 0, 1), {
+            swingDir: md.dirSign,
+            windupDur: BREATH_WINDUP,
+            windupElapsed: t
+          });
+          if (t >= BREATH_WINDUP) {
+            playSfx('boss_roar', 0.8);
+            en.bossMoveStage = 2;
+            en.bossMoveTimer = 0;
+          }
         } else if (en.bossMoveStage === 2) {
           const pNorm = clamp(t / BREATH_DUR, 0, 1);
           const curA = md.startA + md.dirSign * SWEEP_ARC * pNorm;
           en.ry = curA;
+          setBossMoveTelemetry(en, 'channel', clamp((BREATH_WINDUP + t) / BREATH_TOTAL, 0, 1), {
+            swingDir: md.dirSign
+          });
           setAnimState(en, 'cast', 0.8);
           // Roaring white-hot flame jet particles!
           const mx = en.x + Math.sin(curA) * 1.4;
@@ -2260,7 +2519,15 @@
               fx.damagePlayer(en.dmg * 1.08, en);
             }
           }
-          if (t >= BREATH_DUR) finishMove(en, 0.9);
+          if (t >= BREATH_DUR) {
+            en.bossMoveStage = 3;
+            en.bossMoveTimer = 0;
+          }
+        } else if (en.bossMoveStage === 3) {
+          setBossMoveTelemetry(en, 'recovery', clamp((BREATH_WINDUP + BREATH_DUR + t) / BREATH_TOTAL, 0, 1), {
+            swingDir: md.dirSign
+          });
+          if (t >= BREATH_RECOVER) finishMove(en, 0.9);
         }
         return;
       }
@@ -2269,7 +2536,13 @@
       case 'infernal_charge': {
         if (md.chargeIdx === undefined) { md.chargeIdx = 0; md.sub = 'telegraph'; md.subT = 0; }
         md.subT += dt;
+        const chargeDir = md.chargeIdx % 2 === 0 ? -1 : 1;
         if (md.sub === 'telegraph') {
+          setBossMoveTelemetry(en, 'windup', clamp(t / 2.08, 0, 1), {
+            swingDir: chargeDir,
+            windupDur: 0.42,
+            windupElapsed: md.subT
+          });
           if (md.subT <= dt * 1.2) {
             md.dir = angle2D(en.x, en.z, p.x, p.z);
             en.ry = md.dir;
@@ -2287,6 +2560,9 @@
             fx.shake(0.35);
           }
         } else if (md.sub === 'charge') {
+          setBossMoveTelemetry(en, md.subT < 0.20 ? 'dash' : 'strike', clamp(t / 2.08, 0, 1), {
+            swingDir: chargeDir
+          });
           fx.moveEntity(en, Math.sin(md.dir) * 28.0 * dt, Math.cos(md.dir) * 28.0 * dt);
           en.ry = md.dir;
           setAnimState(en, 'attack', 0.95);
@@ -2313,8 +2589,11 @@
               md.sub = 'recover'; md.subT = 0;
             }
           }
-        } else if (md.subT >= 0.48) {
-          finishMove(en, 0.85);
+        } else {
+          setBossMoveTelemetry(en, 'recovery', clamp(t / 2.08, 0, 1), { swingDir: chargeDir });
+          if (md.subT >= 0.48) {
+            finishMove(en, 0.85);
+          }
         }
         return;
       }
@@ -2324,6 +2603,9 @@
         const BEAM_LEN = 14.0;
         const SWEEP_SPAN = (195 * Math.PI) / 180;
         const SWEEP_DUR = 3.0;
+        const CATA_WINDUP = 0.75;
+        const CATA_RECOVER = 0.55;
+        const CATA_TOTAL = CATA_WINDUP + SWEEP_DUR + CATA_RECOVER;
         if (en.bossMoveStage === 0) {
           md.startA = angle2D(en.x, en.z, p.x, p.z) + Math.PI * 0.35;
           md.dirSign = Math.random() < 0.5 ? 1 : -1;
@@ -2339,15 +2621,27 @@
           fx.spawnAoEVisual('boss_telegraph', en.x, en.z, 2.0, [0.92, 0.22, 0.06], 0.75, { warnColor: [1.0, 0.36, 0.08], shape: 'line', angle: md.startA + Math.PI, length: BEAM_LEN, width: 1.5 });
           playSfx('arcane', 1.0);
           setAnimState(en, 'windup', 0.6);
+          setBossMoveTelemetry(en, 'windup', 0, {
+            swingDir: md.dirSign,
+            windupDur: CATA_WINDUP,
+            windupElapsed: 0
+          });
           en.bossMoveStage = 1;
-        } else if (en.bossMoveStage === 1 && t >= 0.75) {
-          en.bossMoveStage = 2;
-          en.bossMoveTimer = 0;
-          en.bossBeamActive = true;
-          en.bossBeam2Active = true;
-          playSfx('boss_roar', 0.9);
-          playSfx('fire', 1.0);
-          fx.shake(0.65);
+        } else if (en.bossMoveStage === 1) {
+          setBossMoveTelemetry(en, 'windup', clamp(t / CATA_TOTAL, 0, 1), {
+            swingDir: md.dirSign,
+            windupDur: CATA_WINDUP,
+            windupElapsed: t
+          });
+          if (t >= CATA_WINDUP) {
+            en.bossMoveStage = 2;
+            en.bossMoveTimer = 0;
+            en.bossBeamActive = true;
+            en.bossBeam2Active = true;
+            playSfx('boss_roar', 0.9);
+            playSfx('fire', 1.0);
+            fx.shake(0.65);
+          }
         } else if (en.bossMoveStage === 2) {
           const pNorm = clamp(t / SWEEP_DUR, 0, 1);
           const a1 = md.startA + md.dirSign * SWEEP_SPAN * pNorm;
@@ -2355,6 +2649,9 @@
           en.bossBeamAngle = a1;
           en.bossBeam2Angle = a2;
           en.ry = a1;
+          setBossMoveTelemetry(en, 'channel', clamp((CATA_WINDUP + t) / CATA_TOTAL, 0, 1), {
+            swingDir: md.dirSign
+          });
           setAnimState(en, 'cast', 0.9);
           md.hitCd = Math.max(0, md.hitCd - dt);
 
@@ -2388,8 +2685,11 @@
             en.bossMoveStage = 3;
             en.bossMoveTimer = 0;
           }
-        } else if (en.bossMoveStage === 3 && t >= 0.55) {
-          finishMove(en, 0.78);
+        } else if (en.bossMoveStage === 3) {
+          setBossMoveTelemetry(en, 'recovery', clamp((CATA_WINDUP + SWEEP_DUR + t) / CATA_TOTAL, 0, 1), {
+            swingDir: md.dirSign
+          });
+          if (t >= CATA_RECOVER) finishMove(en, 0.78);
         }
         return;
       }
@@ -2496,14 +2796,20 @@
     // POISE BROKEN / STAGGERED kneel (2.2s punish window taking 1.6x damage!)
     if (en.staggerTimer > 0) {
       en.staggerTimer = Math.max(0, en.staggerTimer - dt);
+      en.staggerProgress = en.staggerTimer > 0
+        ? clamp(1 - en.staggerTimer / STAGGER_DURATION, 0, 1)
+        : 0;
       setAnimState(en, 'stagger', 0);
       if (en.staggerTimer <= 0) {
+        en.staggerProgress = 0;
         en.poise = en.maxPoise;
         en.bossRecoverTimer = 0.4;
         setAnimState(en, 'idle', 0);
         fx.spawnAoEVisual('ring', en.x, en.z, 3.0, en.bossGlowColor, 0.35);
       }
       return true;
+    } else if (en.staggerProgress !== 0) {
+      en.staggerProgress = 0;
     }
 
     // Poise slow regeneration after 4.0s without taking direct hits
