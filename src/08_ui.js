@@ -278,47 +278,95 @@
     ctx.fillStyle = rimArc;
     ctx.fillRect(0, 0, W, H);
 
+    // 2b. Deep seated occlusion where carved stone meets the orb bezel: the glass
+    // sits pressed into a dark chiselled socket, never floating on top of stone.
+    const seatAO = ctx.createRadialGradient(orbX, orbY, orbR * 0.94, orbX, orbY, orbR * 1.13);
+    seatAO.addColorStop(0.0, 'rgba(4, 5, 7, 0.88)');
+    seatAO.addColorStop(0.42, 'rgba(4, 5, 7, 0.56)');
+    seatAO.addColorStop(0.78, 'rgba(4, 5, 7, 0.18)');
+    seatAO.addColorStop(1.0, 'rgba(4, 5, 7, 0)');
+    ctx.fillStyle = seatAO;
+    ctx.fillRect(0, 0, W, H);
+
     // 3. Soft overhead cathedral moonlight top-down sculptural falloff
     const topLight = ctx.createLinearGradient(0, 0, 0, H);
-    topLight.addColorStop(0.0, 'rgba(196, 198, 206, 0.11)');
+    topLight.addColorStop(0.0, 'rgba(196, 198, 206, 0.13)');
     topLight.addColorStop(0.36, 'rgba(0, 0, 0, 0)');
-    topLight.addColorStop(0.84, 'rgba(5, 4, 8, 0.22)');
-    topLight.addColorStop(1.0, 'rgba(3, 2, 5, 0.44)');
+    topLight.addColorStop(0.82, 'rgba(4, 5, 7, 0.26)');
+    topLight.addColorStop(1.0, 'rgba(4, 5, 7, 0.56)');
     ctx.fillStyle = topLight;
     ctx.fillRect(0, 0, W, H);
 
     // 4. Subtle stone tonal mottling (natural aged cathedral basalt patina)
-    for (let m = 0; m < 44; m++) {
+    for (let m = 0; m < 58; m++) {
       const mx = rng() * W;
       const my = rng() * H;
-      const mr = 10 + rng() * 26;
+      const mr = 10 + rng() * 28;
       const dark = rng() < 0.62;
       paintSoftDab(
         ctx, mx, my, mr, mr * (0.65 + rng() * 0.6), rng() * Math.PI,
-        dark ? 'rgba(6, 5, 8, 0.14)' : 'rgba(162, 156, 148, 0.06)',
+        dark ? 'rgba(4, 5, 7, 0.20)' : 'rgba(162, 168, 174, 0.075)',
         null, 'rgba(0,0,0,0)'
       );
     }
 
     // 5. Fine weathered basalt pitting & pale mineral grain
-    for (let i = 0; i < 3600; i++) {
+    for (let i = 0; i < 5200; i++) {
       const px = rng() * W;
       const py = rng() * H;
-      const sz = 0.65 + rng() * 1.85;
+      const sz = 0.65 + rng() * 2.15;
       const roll = rng();
-      if (roll < 0.64) {
-        ctx.fillStyle = `rgba(5, 4, 8, ${(0.09 + rng() * 0.23).toFixed(3)})`;
-      } else if (roll < 0.90) {
-        ctx.fillStyle = `rgba(128, 124, 118, ${(0.04 + rng() * 0.085).toFixed(3)})`;
+      if (roll < 0.62) {
+        ctx.fillStyle = `rgba(4, 5, 7, ${(0.11 + rng() * 0.30).toFixed(3)})`;
+      } else if (roll < 0.88) {
+        ctx.fillStyle = `rgba(128, 132, 138, ${(0.04 + rng() * 0.095).toFixed(3)})`;
       } else {
-        ctx.fillStyle = `rgba(192, 184, 170, ${(0.04 + rng() * 0.08).toFixed(3)})`;
+        ctx.fillStyle = `rgba(180, 184, 192, ${(0.05 + rng() * 0.11).toFixed(3)})`;
       }
-      ctx.fillRect(px, py, sz, sz * (0.7 + rng() * 0.55));
+      ctx.fillRect(px, py, sz, sz * (0.7 + rng() * 0.6));
+    }
+
+    // 5b. Deep weather-eroded granite pores: dark cavity paired with a tiny
+    // cool chisel-lit lower lip so the surface reads as hand-dressed stone.
+    for (let p = 0; p < 170; p++) {
+      const px = 6 + rng() * (W - 12);
+      const py = 18 + rng() * (H - 30);
+      const pr = 1.2 + rng() * 3.0;
+      const tilt = rng() * Math.PI;
+      paintSoftDab(ctx, px, py, pr, pr * (0.55 + rng() * 0.6), tilt,
+        `rgba(4, 5, 7, ${(0.38 + rng() * 0.34).toFixed(3)})`, null, 'rgba(0,0,0,0)');
+      if (rng() < 0.72) {
+        paintSoftDab(ctx, px + 1.0, py + 1.15, pr * 0.72, pr * 0.48, tilt,
+          `rgba(178, 184, 194, ${(0.13 + rng() * 0.16).toFixed(3)})`, null, 'rgba(0,0,0,0)');
+      }
+    }
+
+    // 5c. Hand-carved chisel tooling: thousands of short parallel chisel bites
+    // (dark cut trough + cool pale ridge offset toward the top-left light).
+    for (let i = 0; i < 420; i++) {
+      const px = rng() * W;
+      const py = rng() * H;
+      const len = 4 + rng() * 11;
+      const ang = (rng() < 0.7 ? -0.58 : 2.36) + (rng() - 0.5) * 0.5;
+      const ex = px + Math.cos(ang) * len;
+      const ey = py + Math.sin(ang) * len;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(ex, ey);
+      ctx.strokeStyle = `rgba(4, 5, 7, ${(0.16 + rng() * 0.26).toFixed(3)})`;
+      ctx.lineWidth = 0.7 + rng() * 0.9;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px + 0.9, py - 1.0);
+      ctx.lineTo(ex + 0.9, ey - 1.0);
+      ctx.strokeStyle = `rgba(178, 184, 194, ${(0.07 + rng() * 0.13).toFixed(3)})`;
+      ctx.lineWidth = 0.55 + rng() * 0.45;
+      ctx.stroke();
     }
 
     // 6. Natural carved stone weathering fractures (dark crevice + faint lit lip)
     ctx.lineCap = 'round';
-    for (let c = 0; c < 24; c++) {
+    for (let c = 0; c < 34; c++) {
       let cx = 22 + rng() * (W - 44);
       let cy = 44 + rng() * (H - 72);
       const pts = [[cx, cy]];
@@ -331,14 +379,14 @@
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
-      ctx.strokeStyle = 'rgba(4, 3, 7, 0.44)';
-      ctx.lineWidth = 0.85 + rng() * 0.55;
+      ctx.strokeStyle = 'rgba(4, 5, 7, 0.58)';
+      ctx.lineWidth = 0.9 + rng() * 0.65;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.moveTo(pts[0][0] + 0.8, pts[0][1] - 0.5);
-      for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0] + 0.8, pts[s][1] - 0.5);
-      ctx.strokeStyle = 'rgba(175, 168, 158, 0.11)';
+      ctx.moveTo(pts[0][0] + 0.9, pts[0][1] - 0.6);
+      for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0] + 0.9, pts[s][1] - 0.6);
+      ctx.strokeStyle = 'rgba(178, 184, 194, 0.17)';
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
@@ -346,11 +394,11 @@
     // 7. Crisp top-left cathedral stone directional rim sheen: cool pale granite
     // specular catchlight along top-left ridges, warm-charcoal falloff to bottom-right.
     const diagLight = ctx.createLinearGradient(0, 0, W, H);
-    diagLight.addColorStop(0.0, 'rgba(205, 208, 214, 0.17)');
-    diagLight.addColorStop(0.32, 'rgba(170, 166, 162, 0.05)');
-    diagLight.addColorStop(0.58, 'rgba(0, 0, 0, 0)');
-    diagLight.addColorStop(0.82, 'rgba(18, 13, 10, 0.16)');
-    diagLight.addColorStop(1.0, 'rgba(8, 5, 7, 0.30)');
+    diagLight.addColorStop(0.0, 'rgba(205, 212, 222, 0.21)');
+    diagLight.addColorStop(0.30, 'rgba(170, 174, 180, 0.07)');
+    diagLight.addColorStop(0.56, 'rgba(0, 0, 0, 0)');
+    diagLight.addColorStop(0.80, 'rgba(14, 12, 12, 0.20)');
+    diagLight.addColorStop(1.0, 'rgba(4, 5, 7, 0.38)');
     ctx.fillStyle = diagLight;
     ctx.fillRect(0, 0, W, H);
 
@@ -762,11 +810,116 @@
     // 8. WEATHERED BASALT PATINA & WARM CRIMSON RIM BOUNCE-LIGHT
     applyBasaltFinish(
       ctx, W, H, 1337,
-      'rgba(232, 42, 24, 0.36)',
-      'rgba(172, 22, 16, 0.14)',
-      'rgba(255, 84, 52, 0.32)',
+      'rgba(236, 56, 32, 0.42)',
+      'rgba(172, 22, 16, 0.18)',
+      'rgba(255, 96, 62, 0.38)',
       358, 246, 142, 1
     );
+
+    // 9. FINAL CARVED GRANITE RELIEF PASS — deep-cavity occlusion, crisp pale-basalt
+    // chisel edges and crimson glass-orb bounce on cheek, inner hand & wing edge.
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 9a. Deep chiselled cavity ambient occlusion (brow, eye sockets, mouth, neck, drapery folds, wing bays)
+    paintSoftDab(ctx, 224, 101, 15, 7.5, -0.16, 'rgba(4, 5, 7, 0.88)', 'rgba(6, 6, 10, 0.50)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 226, 99.5, 9.5, 4.2, -0.12, 'rgba(3, 3, 5, 0.92)', 'rgba(5, 5, 8, 0.55)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 232, 113.5, 6, 4, -0.2, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 227.5, 122.2, 6.5, 2.8, -0.16, 'rgba(4, 5, 7, 0.86)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 205, 135, 19, 7, 0.12, 'rgba(4, 5, 7, 0.86)', 'rgba(6, 5, 9, 0.34)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 194, 142, 14, 8, 0.08, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 167, 176, 11, 26, 0.04, 'rgba(4, 5, 7, 0.82)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 197, 216, 25, 13, -0.1, 'rgba(4, 5, 7, 0.82)', 'rgba(6, 5, 9, 0.30)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 158, 284, 8, 62, 0.06, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 178, 286, 8, 60, -0.02, 'rgba(4, 5, 7, 0.86)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 200, 288, 8, 58, 0.03, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 222, 286, 9, 52, 0.1, 'rgba(4, 5, 7, 0.80)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 96, 288, 15, 38, 0.22, 'rgba(4, 5, 7, 0.80)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 128, 208, 32, 12, 0.32, 'rgba(4, 5, 7, 0.78)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 174, 334, 20, 11, 0.48, 'rgba(4, 5, 7, 0.80)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 164, 262, 8, 40, 0.04, 'rgba(4, 5, 7, 0.72)', null, 'rgba(0,0,0,0)');
+
+    // 9b. Crisp pale-cool basalt chisel highlights (brow, nose bridge, cheekbone, shoulder,
+    // wing shoulder, forearm, knuckles, drapery crests and pedestal lip)
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.42)';
+    ctx.lineWidth = 1.45;
+    // Crown & brow crest
+    ctx.beginPath();
+    ctx.moveTo(197, 69); ctx.quadraticCurveTo(214, 65, 227, 73);
+    ctx.moveTo(214, 82); ctx.quadraticCurveTo(223, 80, 230, 88);
+    ctx.stroke();
+    // Nose bridge & tip
+    ctx.strokeStyle = 'rgba(192, 198, 208, 0.44)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(231.5, 92); ctx.quadraticCurveTo(236, 100, 237.6, 107.6);
+    ctx.stroke();
+    // Cheekbone & chin ridge
+    ctx.beginPath();
+    ctx.moveTo(210, 108); ctx.quadraticCurveTo(218, 112, 225, 112);
+    ctx.moveTo(221, 133.4); ctx.quadraticCurveTo(226, 133, 230, 130);
+    ctx.stroke();
+    // Clavicle & shoulder cap
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(178, 149); ctx.quadraticCurveTo(195, 142, 212, 148);
+    ctx.moveTo(201, 153); ctx.quadraticCurveTo(240, 128, 288, 113.4);
+    ctx.stroke();
+    // Upper wing shoulder & coverts crest
+    ctx.lineWidth = 1.55;
+    ctx.beginPath();
+    ctx.moveTo(162, 129); ctx.quadraticCurveTo(126, 106, 88, 129);
+    ctx.moveTo(160, 142); ctx.quadraticCurveTo(128, 128, 96, 150);
+    ctx.stroke();
+    // Arm & forearm outer ridge
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.moveTo(146, 190); ctx.quadraticCurveTo(137, 238, 160, 282);
+    ctx.moveTo(212, 322); ctx.quadraticCurveTo(252, 344, 290, 360);
+    ctx.stroke();
+    // Fingers & lower claws catching light along the orb bezel
+    ctx.strokeStyle = 'rgba(190, 196, 206, 0.46)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(306, 110); ctx.quadraticCurveTo(324, 107, 342, 112);
+    ctx.moveTo(304, 116); ctx.quadraticCurveTo(322, 114, 338, 120);
+    ctx.moveTo(274, 355); ctx.quadraticCurveTo(294, 359, 312, 366);
+    ctx.moveTo(264, 362); ctx.quadraticCurveTo(284, 367, 300, 374);
+    ctx.stroke();
+    // Drapery pleat crests
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.36)';
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.moveTo(153, 198); ctx.quadraticCurveTo(141, 260, 130, 358);
+    ctx.moveTo(176, 198); ctx.quadraticCurveTo(173, 270, 174, 358);
+    ctx.moveTo(200, 202); ctx.quadraticCurveTo(206, 276, 206, 356);
+    ctx.stroke();
+    // Plinth chiselled top lip
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.32)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(80, 369); ctx.lineTo(292, 369);
+    ctx.moveTo(58, 387); ctx.lineTo(316, 387);
+    ctx.stroke();
+
+    // 9c. Subtle crimson glass-orb bounce-light licking inner hand, cheek, torso flank & inner wing edge
+    paintSoftDab(ctx, 296, 127, 36, 11, -0.32, 'rgba(236, 70, 44, 0.26)', 'rgba(200, 40, 26, 0.10)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 332, 118, 17, 8, 0.20, 'rgba(246, 86, 56, 0.30)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 230, 117, 11, 13, -0.10, 'rgba(232, 58, 36, 0.24)', 'rgba(180, 34, 22, 0.08)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 220, 226, 15, 46, -0.06, 'rgba(224, 48, 30, 0.22)', 'rgba(170, 30, 20, 0.08)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 130, 250, 22, 48, 0.10, 'rgba(214, 44, 28, 0.15)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 288, 360, 24, 10, 0.22, 'rgba(240, 74, 46, 0.28)', 'rgba(196, 40, 26, 0.10)', 'rgba(0,0,0,0)');
+    const angelRimBounce = ctx.createRadialGradient(358, 246, 148, 358, 246, 214);
+    angelRimBounce.addColorStop(0.0, 'rgba(255, 96, 62, 0.34)');
+    angelRimBounce.addColorStop(0.45, 'rgba(224, 50, 30, 0.14)');
+    angelRimBounce.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = angelRimBounce;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.restore();
   }
 
   function paintDemonStatue(canvas) {
@@ -1128,11 +1281,134 @@
     // 10. WEATHERED BASALT PATINA & COOL SAPPHIRE RIM BOUNCE-LIGHT
     applyBasaltFinish(
       ctx, W, H, 4242,
-      'rgba(48, 122, 255, 0.38)',
-      'rgba(24, 70, 204, 0.15)',
-      'rgba(96, 166, 255, 0.34)',
+      'rgba(64, 138, 255, 0.44)',
+      'rgba(24, 70, 204, 0.19)',
+      'rgba(110, 176, 255, 0.40)',
       -6, 246, 142, -1
     );
+
+    // 10b. FINAL CARVED GRANITE RELIEF PASS — deep cavity occlusion, crisp pale-basalt
+    // chisel edges and sapphire glass-orb bounce on inner claws, ribs, cheek & horn edge.
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Deep chiselled cavity ambient occlusion (brow overhang, cheeks, sternum, ribs, wing bays)
+    paintSoftDab(ctx, 130, 102, 23, 5.5, -0.10, 'rgba(4, 5, 7, 0.88)', 'rgba(6, 6, 10, 0.42)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 124, 122, 8, 8, -0.2, 'rgba(4, 5, 7, 0.82)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 146, 128, 13, 8, -0.30, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 132, 132.6, 16, 2.6, 0.08, 'rgba(4, 5, 7, 0.88)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 157, 143, 17, 7, -0.10, 'rgba(4, 5, 7, 0.86)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 186, 122, 8, 7, 0.3, 'rgba(4, 5, 7, 0.80)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 162, 214, 36, 12, 0.0, 'rgba(4, 5, 7, 0.86)', 'rgba(6, 5, 9, 0.36)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 162, 264, 8, 56, 0.0, 'rgba(4, 5, 7, 0.86)', null, 'rgba(0,0,0,0)');
+    [234, 254, 274, 296].forEach((ry) => {
+      paintSoftDab(ctx, 132, ry + 5, 16, 5.5, 0.22, 'rgba(4, 5, 7, 0.82)', null, 'rgba(0,0,0,0)');
+      paintSoftDab(ctx, 192, ry + 5, 16, 5.5, -0.22, 'rgba(4, 5, 7, 0.82)', null, 'rgba(0,0,0,0)');
+    });
+    paintSoftDab(ctx, 150, 318, 18, 14, 0.08, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 177, 318, 18, 14, -0.08, 'rgba(4, 5, 7, 0.82)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 282, 168, 24, 26, -0.30, 'rgba(4, 5, 7, 0.80)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 262, 232, 24, 30, -0.18, 'rgba(4, 5, 7, 0.78)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 238, 292, 20, 26, 0.14, 'rgba(4, 5, 7, 0.76)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 96, 147, 34, 10, 0.34, 'rgba(4, 5, 7, 0.80)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 164, 337, 38, 11, -0.46, 'rgba(4, 5, 7, 0.84)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 203, 232, 17, 30, 0.16, 'rgba(4, 5, 7, 0.78)', null, 'rgba(0,0,0,0)');
+
+    // Crisp pale-cool basalt chisel highlights (horn crests, brow, hooked nose,
+    // trapezius, ribs, wing bones, deltoid, talons and pedestal lip)
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.44)';
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    // Far swept horn crest
+    ctx.moveTo(158, 83); ctx.bezierCurveTo(166, 48, 186, 24, 213, 16);
+    // Near swept horn crest
+    ctx.moveTo(164, 88); ctx.bezierCurveTo(180, 52, 214, 26, 257, 25);
+    ctx.stroke();
+    // Furrowed brow ridge, hooked nose bridge, cheekbone arch
+    ctx.strokeStyle = 'rgba(190, 196, 206, 0.46)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(121, 95); ctx.quadraticCurveTo(138, 88.5, 157, 94.5);
+    ctx.moveTo(116.5, 107); ctx.quadraticCurveTo(114, 112, 114.5, 118);
+    ctx.moveTo(138, 116); ctx.quadraticCurveTo(146, 121, 155, 120.5);
+    ctx.stroke();
+    // Trapezius & clavicle
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(152, 147); ctx.quadraticCurveTo(180, 140, 208, 152);
+    ctx.moveTo(142, 162); ctx.quadraticCurveTo(158, 154, 176, 156);
+    ctx.moveTo(176, 156); ctx.quadraticCurveTo(192, 158, 206, 166);
+    ctx.stroke();
+    // Pectoral crests & lit rib arcs
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(126, 186); ctx.quadraticCurveTo(138, 182, 152, 187);
+    ctx.moveTo(170, 188); ctx.quadraticCurveTo(186, 184, 198, 190);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.36)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    [228, 248, 268, 288].forEach((ry) => {
+      ctx.moveTo(134, ry); ctx.quadraticCurveTo(150, ry + 7, 156, ry + 1);
+      ctx.moveTo(192, ry); ctx.quadraticCurveTo(176, ry + 7, 168, ry + 1);
+    });
+    ctx.stroke();
+    // Bat-wing leading arm & phalange ridges
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(190, 162); ctx.quadraticCurveTo(238, 112, 292, 103);
+    ctx.moveTo(294, 106); ctx.quadraticCurveTo(315, 122, 333, 157);
+    ctx.stroke();
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(270, 113); ctx.quadraticCurveTo(298, 164, 316, 224);
+    ctx.moveTo(240, 134); ctx.quadraticCurveTo(269, 204, 288, 284);
+    ctx.moveTo(212, 158); ctx.quadraticCurveTo(239, 246, 260, 350);
+    ctx.stroke();
+    // Deltoid & outer forearm ridge
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(194, 160); ctx.quadraticCurveTo(216, 194, 212, 238);
+    ctx.moveTo(209, 260); ctx.quadraticCurveTo(186, 302, 128, 346);
+    ctx.stroke();
+    // Splayed talons & knuckle ridges along sapphire bezel
+    ctx.strokeStyle = 'rgba(192, 198, 208, 0.46)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(48, 112); ctx.quadraticCurveTo(28, 108, 11, 115);
+    ctx.moveTo(46, 117); ctx.quadraticCurveTo(28, 115, 13, 123);
+    ctx.moveTo(76, 355); ctx.quadraticCurveTo(56, 360, 38, 366);
+    ctx.moveTo(82, 362); ctx.quadraticCurveTo(62, 367, 46, 374);
+    ctx.stroke();
+    // Plinth chiselled top lip
+    ctx.strokeStyle = 'rgba(178, 184, 194, 0.32)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(58, 369); ctx.lineTo(272, 369);
+    ctx.moveTo(36, 387); ctx.lineTo(292, 387);
+    ctx.stroke();
+
+    // Sapphire glass-orb bounce-light licking inner claws, cheek, ribs, horn base & wing edge
+    paintSoftDab(ctx, 122, 116, 12, 16, -0.12, 'rgba(86, 160, 255, 0.26)', 'rgba(40, 100, 220, 0.08)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 170, 74, 30, 19, -0.58, 'rgba(72, 146, 255, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 130, 258, 13, 58, 0.02, 'rgba(78, 152, 255, 0.25)', 'rgba(36, 92, 210, 0.08)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 132, 304, 14, 42, 0.06, 'rgba(72, 146, 255, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 32, 122, 26, 13, 0.28, 'rgba(92, 166, 255, 0.28)', 'rgba(44, 104, 224, 0.10)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 54, 130, 24, 12, 0.30, 'rgba(80, 152, 255, 0.20)', null, 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 64, 366, 32, 12, -0.28, 'rgba(96, 168, 255, 0.30)', 'rgba(46, 108, 228, 0.10)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 214, 248, 14, 52, -0.14, 'rgba(66, 138, 255, 0.15)', null, 'rgba(0,0,0,0)');
+    const demonRimBounce = ctx.createRadialGradient(-6, 246, 148, -6, 246, 214);
+    demonRimBounce.addColorStop(0.0, 'rgba(110, 178, 255, 0.36)');
+    demonRimBounce.addColorStop(0.45, 'rgba(52, 118, 240, 0.15)');
+    demonRimBounce.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = demonRimBounce;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.restore();
 
     // CRITICAL Demon eye fix: AFTER applyBasaltFinish, repaint soft dark-granite
     // recessed shadow strictly inside the stone silhouette (source-atop) so no
@@ -1140,10 +1416,13 @@
     // outside the face contour.
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
-    paintSoftDab(ctx, 136, 107, 15, 8.2, 0.18, 'rgba(3, 2, 6, 0.96)', 'rgba(6, 5, 10, 0.78)', 'rgba(0,0,0,0)');
-    paintSoftDab(ctx, 123, 106, 8.5, 6.4, -0.15, 'rgba(3, 2, 6, 0.95)', 'rgba(6, 5, 10, 0.74)', 'rgba(0,0,0,0)');
-    paintSoftDab(ctx, 136, 107, 9.5, 4.8, 0.18, 'rgba(2, 2, 5, 0.94)', 'rgba(4, 3, 7, 0.55)', 'rgba(0,0,0,0)');
-    paintSoftDab(ctx, 123, 106, 5.2, 3.6, -0.15, 'rgba(2, 2, 5, 0.92)', 'rgba(4, 3, 7, 0.50)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 136, 107, 16.5, 9.2, 0.18, 'rgba(3, 2, 6, 0.97)', 'rgba(6, 5, 10, 0.82)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 123, 106, 10, 7.4, -0.15, 'rgba(3, 2, 6, 0.96)', 'rgba(6, 5, 10, 0.80)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 136, 107, 10.5, 5.4, 0.18, 'rgba(2, 2, 5, 0.96)', 'rgba(4, 3, 7, 0.62)', 'rgba(0,0,0,0)');
+    paintSoftDab(ctx, 123, 106, 5.8, 4.0, -0.15, 'rgba(2, 2, 5, 0.95)', 'rgba(4, 3, 7, 0.58)', 'rgba(0,0,0,0)');
+    // Re-assert the heavy stone brow overhang immediately above the hollow sockets
+    // so the shadowed orbits read as blind carved granite — zero luminous eye dots.
+    paintSoftDab(ctx, 137, 99, 20, 4.4, -0.16, 'rgba(182, 186, 196, 0.34)', null, 'rgba(0,0,0,0)');
     ctx.restore();
   }
 
@@ -2344,13 +2623,13 @@
         showToast(title, d.subtitle || '', d.color || '#e4c475');
       });
       SOA.Events.on('areaEnter', (d) => {
-        if (d && d.name) showToast(d.name, d.subtitle || '', d.color || getBiomeColor(d.biomeId));
+        if (d && d.name) showToast(d.name, d.subtitle || '', d.color || getBiomeColor(d.biomeId), { isZone: true });
       });
       SOA.Events.on('zone_change', (d) => {
         if (!d) return;
         const fMeta = SOA.FLOOR_LIST[d.floor];
         const bMeta = SOA.BIOMES[d.biomeId];
-        if (fMeta) showToast(fMeta.name, (bMeta && bMeta.subtitle) || '', getBiomeColor(d.biomeId));
+        if (fMeta) showToast(fMeta.name, (bMeta && bMeta.subtitle) || '', getBiomeColor(d.biomeId), { isZone: true });
         refreshModal();
       });
       SOA.Events.on('ui_refresh', () => {
@@ -2502,9 +2781,72 @@
   // --------------------------------------------------------------------------
   const recentToasts = Object.create(null);
 
-  function showToast(title, subtitle, color) {
+  function isBossEncounterActive() {
+    const boss = SOA.State && SOA.State.bossActive;
+    const bossAlive = !!(boss && !boss.dead && (boss.hp === undefined || boss.hp > 0));
+    const barShowsBoss = !!(els.targetWrap && !els.targetWrap.classList.contains('hidden') && els.targetWrap.classList.contains('is-boss'));
+    return bossAlive || barShowsBoss;
+  }
+
+  function purgeZoneToasts() {
+    if (!toastContainer) return;
+    const staleZones = toastContainer.querySelectorAll('.soa-toast.is-zone');
+    for (let i = 0; i < staleZones.length; i++) {
+      const z = staleZones[i];
+      if (z.parentNode) z.parentNode.removeChild(z);
+    }
+    const keys = Object.keys(recentToasts);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const rec = recentToasts[k];
+      if (!rec || k.indexOf('zone:') === 0 || (rec.el && rec.el.classList && rec.el.classList.contains('is-zone'))) {
+        delete recentToasts[k];
+      }
+    }
+  }
+
+  // Called every frame while the Boss HP bar is on screen: any zone banner still
+  // lingering from floor entry collapses into the tiny single-line whisper, and
+  // any earlier compact whispers / boss-clear lane offset is cleaned up afterwards.
+  function collapseZoneToastsForBoss() {
+    if (!toastContainer) return;
+    const zones = toastContainer.querySelectorAll('.soa-toast.is-zone');
+    if (!zones.length) return;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const sub = z.querySelector('.soa-toast-sub');
+      if (sub && sub.parentNode) sub.parentNode.removeChild(sub);
+      if (!z.classList.contains('boss-compact')) {
+        z.classList.add('boss-compact');
+        z.style.animation = 'none';
+        void z.offsetWidth;
+        z.style.animation = '';
+      }
+    }
+    toastContainer.classList.add('boss-clear');
+  }
+
+  function clearBossCompactToasts() {
+    if (!toastContainer) return;
+    const compact = toastContainer.querySelectorAll('.soa-toast.boss-compact');
+    for (let i = 0; i < compact.length; i++) {
+      if (compact[i].parentNode) compact[i].parentNode.removeChild(compact[i]);
+    }
+    toastContainer.classList.remove('boss-clear');
+  }
+
+  function showToast(title, subtitle, color, opts) {
     if (!toastContainer || !title) return;
-    const key = String(title).trim().toLowerCase();
+    const isZone = !!(opts && opts.isZone);
+    const bossActive = isBossEncounterActive();
+    const compactBossZone = isZone && bossActive;
+
+    // Zone banners are strictly single-instance: wipe every previous zone banner
+    // and its dedupe entry BEFORE adding the new one, so teleporting / descending
+    // can never stack OAKHAVEN ENCAMPMENT above the new area name.
+    if (isZone) purgeZoneToasts();
+
+    const key = (isZone ? 'zone:' : '') + String(title).trim().toLowerCase();
     const now = performance.now();
     const prev = recentToasts[key];
 
@@ -2525,22 +2867,35 @@
     }
 
     const div = document.createElement('div');
-    div.className = 'soa-toast';
+    div.className = 'soa-toast' + (isZone ? ' is-zone' : '') + (compactBossZone ? ' boss-compact' : '');
     if (color) div.style.setProperty('--toast-color', color);
+    const showSubtitle = !!subtitle && !compactBossZone;
     div.innerHTML = `
       <div class="soa-toast-title">${escapeHtml(title)}</div>
-      ${subtitle ? `<div class="soa-toast-sub">${escapeHtml(subtitle)}</div>` : ''}
+      ${showSubtitle ? `<div class="soa-toast-sub">${escapeHtml(subtitle)}</div>` : ''}
     `;
-    // Keep at most 2 stacked banners
-    while (toastContainer.children.length >= 2) {
-      toastContainer.removeChild(toastContainer.firstChild);
+
+    if (compactBossZone) {
+      // Boss framing clearance: clear the lane under the Boss HP bar completely so
+      // only one tiny single-line zone whisper remains — the boss silhouette stays 100% unobstructed.
+      while (toastContainer.firstChild) toastContainer.removeChild(toastContainer.firstChild);
+      toastContainer.classList.add('boss-clear');
+    } else {
+      // Keep at most 2 stacked banners (and never more than 1 zone banner)
+      while (toastContainer.children.length >= 2) {
+        toastContainer.removeChild(toastContainer.firstChild);
+      }
     }
     toastContainer.appendChild(div);
     recentToasts[key] = { time: now, el: div };
+    const lifeMs = compactBossZone ? 1600 : 2450;
     setTimeout(() => {
       if (div.parentNode) div.parentNode.removeChild(div);
       if (recentToasts[key] && recentToasts[key].el === div) delete recentToasts[key];
-    }, 2450);
+      if (toastContainer && toastContainer.classList.contains('boss-clear') && !toastContainer.querySelector('.soa-toast.boss-compact')) {
+        toastContainer.classList.remove('boss-clear');
+      }
+    }, lifeMs);
   }
 
   let bossPhaseTimerId = null;
@@ -3961,7 +4316,9 @@
 
     if (!target) {
       els.targetWrap.classList.add('hidden');
+      els.targetWrap.classList.remove('is-boss', 'is-elite');
       lastTargetId = null;
+      clearBossCompactToasts();
       return;
     }
 
@@ -3979,6 +4336,8 @@
     els.targetWrap.classList.remove('hidden');
     els.targetWrap.classList.toggle('is-boss', isBoss);
     els.targetWrap.classList.toggle('is-elite', isElite && !isBoss);
+    if (isBoss) collapseZoneToastsForBoss();
+    else clearBossCompactToasts();
 
     els.targetName.textContent = target.name || 'Monster';
     els.targetLvl.textContent = `Lv. ${target.level || 1}`;
@@ -4113,7 +4472,17 @@
       ctx.fillStyle = palette.swirl;
       ctx.fill();
 
-      // Bright surface crest meniscus highlight
+      // Soft luminous meniscus body just beneath the surface (inner liquid glow band)
+      const menGlow = ctx.createLinearGradient(0, surfY - 4 * sScale, 0, surfY + 26 * sScale);
+      menGlow.addColorStop(0.0, palette.meniscusGlow || 'rgba(255, 130, 90, 0.34)');
+      menGlow.addColorStop(0.42, palette.meniscusMid || 'rgba(220, 48, 30, 0.14)');
+      menGlow.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = menGlow;
+      ctx.fillRect(0, surfY - 4 * sScale, size, 34 * sScale);
+
+      // Bright surface crest meniscus highlight (double-pass: wide soft glow + razor crest)
+      ctx.save();
+      ctx.lineCap = 'round';
       ctx.beginPath();
       for (let x = 0; x <= size; x += 4) {
         const y = surfY + Math.sin(x * freq + safeT * speed) * waveAmp + Math.cos(x * freq * 0.6 - safeT * speed * 0.72) * (waveAmp * 0.55);
@@ -4121,8 +4490,32 @@
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = palette.crest;
-      ctx.lineWidth = 2.4 * sScale;
+      ctx.lineWidth = 5.2 * sScale;
+      ctx.globalAlpha = 0.24;
       ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.2 * sScale;
+      ctx.stroke();
+
+      // Shimmering travelling caustic thread riding the meniscus (animated liquid sheen)
+      const shimmerPhase = Math.sin(safeT * 1.9) * 0.5 + 0.5;
+      const shimmerX = cx + Math.sin(safeT * 0.9) * r * 0.42;
+      const shimmerGrad = ctx.createLinearGradient(shimmerX - r * 0.55, 0, shimmerX + r * 0.55, 0);
+      shimmerGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+      shimmerGrad.addColorStop(0.30 + shimmerPhase * 0.08, 'rgba(255,255,255,0.16)');
+      shimmerGrad.addColorStop(0.50, 'rgba(255,255,255,0.70)');
+      shimmerGrad.addColorStop(0.70 - shimmerPhase * 0.08, 'rgba(255,255,255,0.16)');
+      shimmerGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.beginPath();
+      for (let x = 0; x <= size; x += 4) {
+        const y = surfY - 2.4 * sScale + Math.sin(x * freq + safeT * speed) * waveAmp + Math.cos(x * freq * 0.6 - safeT * speed * 0.72) * (waveAmp * 0.55);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = shimmerGrad;
+      ctx.lineWidth = 1.35 * sScale;
+      ctx.stroke();
+      ctx.restore();
 
       // Rising subtle translucent blown-glass bubbles / luminous arcane motes
       ctx.save();
@@ -4171,39 +4564,87 @@
     ctx.fillRect(0, 0, size, size);
 
     // Signature D2R Glossy Upper-Center Glass Dome Highlight
-    const domeSpec = ctx.createRadialGradient(cx * 0.96, cy * 0.44, 2 * sScale2, cx * 0.98, cy * 0.50, r * 0.56);
-    domeSpec.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
-    domeSpec.addColorStop(0.22, 'rgba(255, 255, 255, 0.28)');
-    domeSpec.addColorStop(0.58, 'rgba(255, 255, 255, 0.06)');
+    const domeSpec = ctx.createRadialGradient(cx * 0.94, cy * 0.42, 2 * sScale2, cx * 0.98, cy * 0.50, r * 0.60);
+    domeSpec.addColorStop(0.0, 'rgba(255, 255, 255, 0.78)');
+    domeSpec.addColorStop(0.20, 'rgba(255, 255, 255, 0.32)');
+    domeSpec.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
     domeSpec.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = domeSpec;
     ctx.beginPath();
-    ctx.ellipse(cx * 0.96, cy * 0.46, r * 0.48, r * 0.30, -0.14, 0, Math.PI * 2);
+    ctx.ellipse(cx * 0.96, cy * 0.46, r * 0.50, r * 0.31, -0.14, 0, Math.PI * 2);
     ctx.fill();
 
-    // Soft curved upper glass rim sheen
+    // Soft curved upper glass rim sheen (full arc)
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 6 * sScale2, -Math.PI * 0.82, -Math.PI * 0.18);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 4.6 * sScale2;
+    ctx.arc(cx, cy, r - 6 * sScale2, -Math.PI * 0.84, -Math.PI * 0.16);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 4.8 * sScale2;
     ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Signature thick translucent glass crescent reflection (top-left curved specular band, tapering ends)
+    const cresGrad = ctx.createLinearGradient(cx - r * 0.88, cy - r * 0.34, cx - r * 0.12, cy - r * 0.98);
+    cresGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+    cresGrad.addColorStop(0.22, 'rgba(255, 255, 255, 0.34)');
+    cresGrad.addColorStop(0.56, 'rgba(255, 255, 255, 0.74)');
+    cresGrad.addColorStop(0.82, 'rgba(255, 255, 255, 0.40)');
+    cresGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 13 * sScale2, -Math.PI * 0.88, -Math.PI * 0.24);
+    ctx.strokeStyle = cresGrad;
+    ctx.lineWidth = 8.6 * sScale2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Razor-thin inner crescent specular edge kissing the thick band
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 20.5 * sScale2, -Math.PI * 0.80, -Math.PI * 0.36);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.lineWidth = 2.2 * sScale2;
     ctx.stroke();
     ctx.restore();
 
-    // Crisp bright window reflection glint
+    // Crisp bright blown-glass window reflection glint + soft bloom + satellite spark
+    const glintGlow = ctx.createRadialGradient(cx * 0.84, cy * 0.36, 0, cx * 0.84, cy * 0.36, 22 * sScale2);
+    glintGlow.addColorStop(0.0, 'rgba(255, 255, 255, 0.42)');
+    glintGlow.addColorStop(0.42, 'rgba(255, 255, 255, 0.12)');
+    glintGlow.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glintGlow;
     ctx.beginPath();
-    ctx.ellipse(cx * 0.84, cy * 0.36, 7.5 * sScale2, 4.2 * sScale2, -0.35, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.arc(cx * 0.84, cy * 0.36, 22 * sScale2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx * 0.84, cy * 0.36, 7.8 * sScale2, 4.4 * sScale2, -0.35, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx * 1.64, cy * 0.30, 2.8 * sScale2, 1.7 * sScale2, 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
     ctx.fill();
 
-    // Delicate lower curved internal caustic reflection
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 5 * sScale2, Math.PI * 0.16, Math.PI * 0.48);
-    ctx.strokeStyle = palette.rimReflect;
-    ctx.lineWidth = 2.4 * sScale2;
+    // Bottom-right curved internal caustic bounce & glass thickness rim-light
+    ctx.save();
     ctx.lineCap = 'round';
+    ctx.shadowColor = palette.rimReflect;
+    ctx.shadowBlur = 12 * sScale2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 8 * sScale2, Math.PI * 0.14, Math.PI * 0.46);
+    ctx.strokeStyle = palette.rimReflect;
+    ctx.lineWidth = 4.4 * sScale2;
     ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 15.5 * sScale2, Math.PI * 0.22, Math.PI * 0.42);
+    ctx.strokeStyle = palette.causticHi;
+    ctx.lineWidth = 2.0 * sScale2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 4 * sScale2, Math.PI * 0.56, Math.PI * 0.80);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 2.2 * sScale2;
+    ctx.stroke();
+    ctx.restore();
 
     ctx.restore();
   }
@@ -4229,24 +4670,26 @@
     const mpSafe = Number.isFinite(displayMpPct) ? displayMpPct : mpPct;
 
     drawLiquidOrb(hpOrbCtx, 256, hpSafe, trailHpPct, t, {
-      emptyTop: '#160405', emptyBot: '#050102',
-      liqTop: '#e83424', liqMid: '#a60a0d', liqDeep: '#440306', liqGlow: '#780c0a',
-      nebulaCore: 'rgba(236, 48, 24, 0.52)', nebulaMid: 'rgba(148, 8, 12, 0.34)',
-      causticHi: 'rgba(255, 118, 66, 0.24)', fresnelRim: 'rgba(180, 26, 20, 0.26)',
+      emptyTop: '#160405', emptyBot: '#040102',
+      liqTop: '#e22a1e', liqMid: '#9e0b10', liqDeep: '#620609', liqGlow: '#4a0406',
+      nebulaCore: 'rgba(236, 48, 24, 0.52)', nebulaMid: 'rgba(148, 8, 12, 0.36)',
+      causticHi: 'rgba(255, 128, 78, 0.28)', fresnelRim: 'rgba(180, 26, 20, 0.30)',
       innerCore: `rgba(245, 58, 34, ${(0.18 + hpSafe * 0.28).toFixed(2)})`,
-      swirl: 'rgba(58, 2, 6, 0.46)', crest: 'rgba(255, 198, 168, 0.78)',
-      rimReflect: 'rgba(220, 74, 48, 0.40)',
+      swirl: 'rgba(58, 2, 6, 0.48)', crest: 'rgba(255, 206, 178, 0.82)',
+      meniscusGlow: 'rgba(255, 128, 84, 0.34)', meniscusMid: 'rgba(220, 48, 28, 0.15)',
+      rimReflect: 'rgba(232, 86, 54, 0.46)',
       bottomBounce: `rgba(218, 42, 22, ${(0.22 + hpSafe * 0.26).toFixed(2)})`
     }, hpBubbles, false);
 
     drawLiquidOrb(mpOrbCtx, 256, mpSafe, mpSafe, t, {
-      emptyTop: '#05091a', emptyBot: '#020309',
-      liqTop: '#4a88ff', liqMid: '#1138c8', liqDeep: '#060c58', liqGlow: '#1b1d8c',
-      nebulaCore: 'rgba(66, 134, 255, 0.52)', nebulaMid: 'rgba(28, 56, 198, 0.36)',
-      causticHi: 'rgba(136, 196, 255, 0.24)', fresnelRim: 'rgba(42, 102, 238, 0.28)',
+      emptyTop: '#05091a', emptyBot: '#010207',
+      liqTop: '#2e6cf2', liqMid: '#11379e', liqDeep: '#0a1f74', liqGlow: '#071442',
+      nebulaCore: 'rgba(66, 134, 255, 0.52)', nebulaMid: 'rgba(28, 56, 198, 0.38)',
+      causticHi: 'rgba(146, 204, 255, 0.28)', fresnelRim: 'rgba(42, 102, 238, 0.32)',
       innerCore: `rgba(68, 138, 255, ${(0.18 + mpSafe * 0.28).toFixed(2)})`,
-      swirl: 'rgba(14, 16, 98, 0.44)', crest: 'rgba(180, 220, 255, 0.78)',
-      rimReflect: 'rgba(84, 146, 255, 0.42)',
+      swirl: 'rgba(14, 16, 98, 0.46)', crest: 'rgba(192, 228, 255, 0.84)',
+      meniscusGlow: 'rgba(132, 190, 255, 0.34)', meniscusMid: 'rgba(56, 122, 240, 0.15)',
+      rimReflect: 'rgba(96, 158, 255, 0.48)',
       bottomBounce: `rgba(48, 110, 245, ${(0.22 + mpSafe * 0.26).toFixed(2)})`
     }, mpMotes, true);
   }
