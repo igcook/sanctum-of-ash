@@ -1463,11 +1463,11 @@
       pose.wepRx = 1.16; pose.wepRy = 0.12; pose.wepRz = 0.34; pose.wepOffX = 0.02; pose.wepOffY = -0.29; pose.wepOffZ = 0.04;
       pose.shieldRx = 0.65; pose.shieldRy = 0.46; pose.shieldRz = -0.06;
     } else if (isWarrior) {
-      // proud grounded battle-ready stance
-      pose.rShRx = -0.16 + breath * 0.025; pose.rShRy = 0.04; pose.rShRz = -0.24 - slowShift * 0.02; pose.rElbRx = -0.38 - breath * 0.030;
-      pose.lShRx = -0.28 + breath * 0.020; pose.lShRy = -0.18; pose.lShRz = 0.14; pose.lElbRx = -0.68 + breath * 0.025;
-      pose.wepRx = 0.98; pose.wepRy = 0.26; pose.wepRz = 0; pose.wepOffX = 0; pose.wepOffY = -0.264; pose.wepOffZ = 0.025;
-      pose.shieldRx = 0.82; pose.shieldRy = 0.32; pose.shieldRz = -0.06;
+      // D2R Campfire Warrior: right arm hangs relaxed/outward, sword points heroically down & out to his right side (never clips chest!)
+      pose.rShRx = -0.06 + breath * 0.020; pose.rShRy = -0.10; pose.rShRz = -0.34 - slowShift * 0.015; pose.rElbRx = -0.24 - breath * 0.022;
+      pose.lShRx = -0.28 + breath * 0.020; pose.lShRy = -0.18; pose.lShRz = 0.16; pose.lElbRx = -0.68 + breath * 0.025;
+      pose.wepRx = 2.15; pose.wepRy = -0.15; pose.wepRz = -0.26; pose.wepOffX = -0.02; pose.wepOffY = -0.264; pose.wepOffZ = 0.03;
+      pose.shieldRx = 0.80; pose.shieldRy = 0.34; pose.shieldRz = -0.06;
     } else {
       // archer watchful poised stance
       pose.rShRx = -0.14 + breath * 0.020; pose.rShRy = 0.08; pose.rShRz = -0.18; pose.rElbRx = -0.34 - breath * 0.025;
