@@ -1776,27 +1776,27 @@
       up('hero_wolf_mantle', g);
     }
 
-    // Gnarled twin-helical twisted wood staff cradling glowing violet orb (Screenshot 1!)
+    // Gnarled twin-helical twisted wood staff cradling glowing violet orb (grip at 0,0,0; -0.92..+0.92; orb at +0.86)
     {
       const g = new GB();
       const ptsA = [], ptsB = [];
       for (let i = 0; i <= 18; i++) {
         const t = i / 18;
-        const y = -0.58 + t * 2.15;
+        const y = -0.92 + t * 1.84;
         const ang = t * Math.PI * 5.2;
-        const spread = t > 0.78 ? 0.026 + (t - 0.78) * 0.42 : 0.014 + Math.sin(t * Math.PI) * 0.012;
-        const r = t > 0.85 ? 0.018 : 0.024 - t * 0.004;
+        const spread = t > 0.78 ? 0.024 + (t - 0.78) * 0.36 : 0.013 + Math.sin(t * Math.PI) * 0.011;
+        const r = t > 0.85 ? 0.017 : 0.023 - t * 0.004;
         ptsA.push([Math.cos(ang) * spread, y, Math.sin(ang) * spread, r]);
         ptsB.push([Math.cos(ang + Math.PI) * spread, y, Math.sin(ang + Math.PI) * spread, r * 0.92]);
       }
       g.addTube(ptsA, 6);
       g.addTube(ptsB, 6);
-      // Curved top crown prong cradling orb at y ~ 1.62
+      // Curved top crown prong cradling orb at (0, +0.86, 0)
       g.addTube([
-        [-0.08, 1.48, 0, 0.020],
-        [-0.12, 1.64, 0.02, 0.016],
-        [-0.03, 1.78, 0.01, 0.012],
-        [0.08, 1.72, -0.02, 0.011]
+        [-0.07, 0.72, 0, 0.019],
+        [-0.10, 0.86, 0.02, 0.015],
+        [-0.02, 0.98, 0.01, 0.011],
+        [0.07, 0.93, -0.02, 0.010]
       ], 6);
       up('hero_twisted_staff', g);
     }
@@ -1810,16 +1810,17 @@
       up('hero_kite_shield', gS);
 
       const gB = new GB();
+      // Left-hand riser grip at (0,0,0), limbs ±Y (-0.68..+0.68) sweeping toward -Z, string at z = -0.22
       gB.addTube([
-        [0, -0.68, -0.18, 0.016],
-        [0, -0.50,  0.03, 0.024],
-        [0, -0.22,  0.14, 0.030],
-        [0,  0.00,  0.11, 0.032],
-        [0,  0.22,  0.14, 0.030],
-        [0,  0.50,  0.03, 0.024],
-        [0,  0.68, -0.18, 0.016]
+        [0, -0.68, -0.22, 0.015],
+        [0, -0.50, -0.05, 0.022],
+        [0, -0.22,  0.03, 0.028],
+        [0,  0.00,  0.00, 0.030],
+        [0,  0.22,  0.03, 0.028],
+        [0,  0.50, -0.05, 0.022],
+        [0,  0.68, -0.22, 0.015]
       ], 6);
-      gB.addTube([[0, -0.67, -0.18, 0.006], [0, 0.67, -0.18, 0.006]], 4);
+      gB.addTube([[0, -0.67, -0.22, 0.006], [0, 0.67, -0.22, 0.006]], 4);
       up('hero_recurve_bow', gB);
     }
 
@@ -3047,11 +3048,11 @@
       msPop();
       msPush();
       msMulTRS(0, 0.018, 0.004, 0.03, 0, 0, 1.02, 1.0, 1.02);
-      msDraw('hero_pectoral_collar', 'gold_filigree', ['gold_trim'], goldTint, { ...statusBase, doubleSided: true, metallic: 0.94, roughness: 0.22 });
+      msDraw(hasMesh('hero_mage_collar_gold') ? 'hero_mage_collar_gold' : 'hero_pectoral_collar', 'gold_filigree', ['gold_trim'], goldTint, { ...statusBase, doubleSided: true, metallic: 0.95, roughness: 0.20 });
       msPop();
     } else if (isWarrior && hasMesh('torso_armored')) {
-      msDraw('torso_armored', 'steel_burnished', ['metal_dark'], steelTint, { ...statusBase, doubleSided: true, metallic: 0.88, roughness: 0.30, emissive: statusBase.emissive });
-      // Crisp subtle gold filigree chest cross & belt buckle
+      msDraw('torso_armored', 'armor_blackened_plate', ['steel_burnished', 'metal_dark'], steelTint, { ...statusBase, doubleSided: true, metallic: 0.90, roughness: 0.28, emissive: statusBase.emissive });
+      // Crisp subtle gold filigree chest cross & belt buckle / crest belt overlay
       msPush();
       msMulTRS(0, 0.34, 0.156, -0.06, 0, 0, 0.23, 0.028, 0.022);
       msDraw('cube', 'gold_filigree', ['gold_trim'], goldTint, { ...statusBase, metallic: 0.94, roughness: 0.22 });
@@ -3060,15 +3061,21 @@
       msMulTRS(0, 0.28, 0.152, -0.08, 0, 0, 0.032, 0.30, 0.022);
       msDraw('cube', 'gold_filigree', ['gold_trim'], goldTint, { ...statusBase, metallic: 0.94, roughness: 0.22 });
       msPop();
+      if (hasMesh('hero_warrior_crest_belt')) {
+        msPush();
+        msMulTRS(0, 0.0, 0.0, 0, 0, 0, 1.0, 1.0, 1.0);
+        msDraw('hero_warrior_crest_belt', 'metal_bronze_etched', ['gold_filigree', 'gold_trim'], goldTint, { ...statusBase, doubleSided: true, metallic: 0.92, roughness: 0.24 });
+        msPop();
+      }
     } else if (isArcher && hasMesh('torso_archer')) {
       msDraw('torso_archer', 'leather_weathered', ['cloth'], leatherTint, { ...statusBase, doubleSided: true, roughness: 0.78, metallic: 0.06 });
-      // Highlighted wolf fur mantle trim across shoulders
+      // Highlighted wolf fur mantle / ranger hood-mantle overlay across shoulders
       msPush();
       msMulTRS(0, 0.42, -0.01, 0.04, 0, 0, 0.88, 0.95, 0.92);
-      msDraw('hero_wolf_mantle', 'fur_wolf', ['cloth'], furTint, { ...statusBase, roughness: 0.94, metallic: 0.0 });
+      msDraw(hasMesh('hero_archer_hood_mantle') ? 'hero_archer_hood_mantle' : 'hero_wolf_mantle', 'fur_wolf', ['cloth'], furTint, { ...statusBase, roughness: 0.94, metallic: 0.0 });
       msPop();
     } else {
-      msDraw(isMage ? 'hero_torso_fem' : 'hero_torso_male', isWarrior ? 'steel_burnished' : isMage ? 'cloth_emerald_silk' : 'leather_weathered', ['cloth'], isWarrior ? steelTint : isMage ? emeraldTint : leatherTint, statusBase);
+      msDraw(isMage ? 'hero_torso_fem' : 'hero_torso_male', isWarrior ? 'armor_blackened_plate' : isMage ? 'cloth_emerald_silk' : 'leather_weathered', isWarrior ? ['steel_burnished', 'metal_dark'] : ['cloth'], isWarrior ? steelTint : isMage ? emeraldTint : leatherTint, isWarrior ? { ...statusBase, metallic: 0.90, roughness: 0.28 } : statusBase);
     }
 
     // 4) DYNAMIC FLOWING CLOAK (Warrior & Archer)
@@ -3093,12 +3100,19 @@
       hpOk ? numOr(hp.headRy, headYaw) : headYaw,
       hpOk ? numOr(hp.headRz, headRoll) : headRoll,
       1, 1, 1);
+    const faceTexKey = isWarrior ? 'face_warrior' : isMage ? 'face_mage' : 'face_archer';
+    const hasDedicatedFace = hasTex(faceTexKey);
     const headSkinTint = (isPreview && isWarrior)
-      ? [0.14, 0.11, 0.10]
+      ? (hasDedicatedFace ? [0.78, 0.72, 0.68] : [0.14, 0.11, 0.10])
       : (isPreview && isArcher)
-        ? [skinTint[0] * 0.72, skinTint[1] * 0.70, skinTint[2] * 0.72]
-        : skinTint;
-    msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', 'skin_hero', ['white'], headSkinTint, { ...statusBase, roughness: (isPreview && isWarrior) ? 0.85 : 0.62, metallic: 0.0, sss: (isPreview && isWarrior) ? 0.0 : 0.14 });
+        ? (hasDedicatedFace ? [0.88, 0.82, 0.78] : [skinTint[0] * 0.72, skinTint[1] * 0.70, skinTint[2] * 0.72])
+        : (hasDedicatedFace ? [0.94, 0.88, 0.84] : skinTint);
+    msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', faceTexKey, ['skin_hero', 'white'], headSkinTint, {
+      ...statusBase,
+      roughness: hasDedicatedFace ? 0.54 : ((isPreview && isWarrior) ? 0.85 : 0.62),
+      metallic: 0.0,
+      sss: hasDedicatedFace ? 0.42 : ((isPreview && isWarrior) ? 0.0 : 0.14)
+    });
 
     // Hair & Helms anchored at EXACT same origin (0,0,0) as head_human!
     // Carved brow ridges & deeply recessed eye sockets catch natural chiaroscuro shadow (ZERO painted black dot-eyes!)
@@ -3192,11 +3206,11 @@
       rElbRx = numOr(hp.rElbRx, rElbRx);
       rElbRz = numOr(hp.rElbRz, 0);
     }
-    const bowInLeftHand = isRanged && hpOk && !!hp.bowInLeftHand && !isPreview;
-    // SOA.Anim wepOffX/Y/Z are ABSOLUTE local positions in the hand/forearm socket (e.g. 0, -0.264, 0.025)
+    const bowInLeftHand = isRanged && ((hpOk && !!hp.bowInLeftHand) || isPreview);
+    // SOA.Anim wepOffX/Y/Z are ABSOLUTE local positions in the hand/forearm fist palm center (0, -0.264, 0.018)
     const wepPosX = hpOk ? numOr(hp.wepOffX, 0) : 0;
     const wepPosY = hpOk ? numOr(hp.wepOffY, -0.264) : -0.264;
-    const wepPosZ = hpOk ? numOr(hp.wepOffZ, 0.025) : 0.025;
+    const wepPosZ = hpOk ? numOr(hp.wepOffZ, 0.018) : 0.018;
 
     msPush();
     msMulTRS(-shX, shY, 0, rShRx, rShRy, rShRz, isMage ? 0.84 : 0.96, 1, isMage ? 0.84 : 0.96);
@@ -3213,27 +3227,27 @@
     msMulTRS(0, -0.30, 0, rElbRx, 0, rElbRz, 1, 1, 1);
     msDraw(faMesh, isWarrior ? 'steel_burnished' : isMage ? 'gold_filigree' : 'leather_weathered', isWarrior ? ['metal_dark'] : isMage ? ['gold_trim'] : ['wood_planks'], isWarrior ? steelTint : isMage ? goldTint : [0.24, 0.17, 0.12], { ...statusBase, metallic: isWarrior || isMage ? 0.88 : 0.08, roughness: isWarrior || isMage ? 0.26 : 0.78 });
 
-    // Weapon attached directly to forearm_gauntlet fist socket (0, -0.264, 0.008)
+    // Weapon attached directly to forearm_gauntlet fist palm center (0, -0.264, 0.018)
     if (wSubtype && !bowInLeftHand) {
       const wepEm = isPreview ? [0, 0, 0] : getRarityEmissive(wepItem, timeVal);
       msPush();
       if (isMage && isStaff) {
-        // Dark gnarled twisted wood staff angled outward so the glowing amethyst orb stays clearly framed
-        // well below the title roof lintel and clear of her head!
+        // Dark gnarled twisted wood staff planted cleanly on dirt (-0.92 butt) with glowing amethyst orb at (0, 0.86, 0)
         const staffFx = isPreview ? 1.16 : 1.08, staffFy = isPreview ? 0.12 : 0, staffFz = isPreview ? 0.34 : 0;
-        const staffPx = hpOk ? numOr(hp.wepOffX, 0.02) : 0.02;
-        const staffPy = hpOk ? numOr(hp.wepOffY, isPreview ? -0.29 : -0.264) : (isPreview ? -0.29 : -0.264);
-        const staffPz = hpOk ? numOr(hp.wepOffZ, 0.04) : 0.04;
+        const staffPx = hpOk ? numOr(hp.wepOffX, 0) : 0;
+        const staffPy = hpOk ? numOr(hp.wepOffY, -0.264) : -0.264;
+        const staffPz = hpOk ? numOr(hp.wepOffZ, 0.018) : 0.018;
+        const staffScale = isPreview ? 0.92 : 0.94;
         msMulTRS(
           staffPx, staffPy, staffPz,
           hpOk ? numOr(hp.wepRx, staffFx) : staffFx,
           hpOk ? numOr(hp.wepRy, staffFy) : staffFy,
           hpOk ? numOr(hp.wepRz, staffFz) : staffFz,
-          isPreview ? 0.76 : 0.88, isPreview ? 0.76 : 0.88, isPreview ? 0.76 : 0.88);
-        if (enchCol) captureEnchantBlade(msTop(), 0.95, enchCol);
-        if (!isShadowPass && !isPreview) pushEntityTrail(hero, 0.14, 1.15, heroTrailCol, hpOk && !!hp.isSwingTrailActive);
-        msDraw(hasMesh('weapon_staff') ? 'weapon_staff' : 'hero_twisted_staff', 'wood_twisted_staff', ['wood_planks'], eqWepTint || [0.26, 0.19, 0.13], { ...statusBase, roughness: 0.78, metallic: 0.04, emissive: [0, 0, 0] });
-        msMulTRS(0, hasMesh('weapon_staff') ? 0.92 : 1.56, 0, 0, timeVal * 1.4, 0, 0.78, 0.78, 0.78);
+          staffScale, staffScale, staffScale);
+        if (enchCol) captureEnchantBlade(msTop(), 0.92, enchCol);
+        if (!isShadowPass && !isPreview) pushEntityTrail(hero, 0.15, 0.92, heroTrailCol, hpOk && !!hp.isSwingTrailActive);
+        msDraw(hasMesh('weapon_staff') ? 'weapon_staff' : 'hero_twisted_staff', 'staff_gnarled_bark', ['wood_twisted_staff', 'wood_planks'], eqWepTint || [0.32, 0.24, 0.17], { ...statusBase, roughness: 0.78, metallic: 0.04, emissive: [0, 0, 0] });
+        msMulTRS(0, 0.86, 0, 0, timeVal * 1.4, 0, 0.78, 0.78, 0.78);
         if (isPreview) {
           const m = msTop();
           titleOrbWorld[0] = m[12]; titleOrbWorld[1] = m[13]; titleOrbWorld[2] = m[14];
@@ -3243,26 +3257,27 @@
         msMulTRS(
           hpOk ? numOr(hp.wepOffX, 0) : 0,
           hpOk ? numOr(hp.wepOffY, -0.264) : -0.264,
-          hpOk ? numOr(hp.wepOffZ, 0.03) : 0.03,
+          hpOk ? numOr(hp.wepOffZ, 0.018) : 0.018,
           hpOk ? numOr(hp.wepRx, 1.15) : 1.15,
           hpOk ? numOr(hp.wepRy, 0) : 0,
           hpOk ? numOr(hp.wepRz, 0) : 0,
           0.92, 0.92, 0.92);
         if (enchCol) captureEnchantBlade(msTop(), 0.82, enchCol);
-        msDraw(getWeaponMeshName(wSubtype), 'wood_twisted_staff', ['wood_planks'], eqWepTint || [0.25, 0.18, 0.12], { ...statusBase, emissive: wepEm, roughness: 0.80, metallic: 0.03, meshFallback: 'hero_recurve_bow' });
+        msDraw(getWeaponMeshName(wSubtype), 'wood_bow_yew', ['wood_twisted_staff', 'wood_planks'], eqWepTint || [0.34, 0.24, 0.16], { ...statusBase, emissive: wepEm, roughness: 0.76, metallic: 0.03, meshFallback: 'hero_recurve_bow' });
       } else {
         const wepMesh = getWeaponMeshName(wSubtype);
         const wepDefRx = isPreview ? 0.98 : (1.12 + atkStrike * 0.42);
         const wepDefRz = isPreview ? 0.26 : 0;
+        const heroTrailTip = wSubtype === 'greatsword' ? 1.55 : (isStaff ? 0.92 : 1.05);
         msMulTRS(
           wepPosX, wepPosY, wepPosZ,
           hpOk ? numOr(hp.wepRx, wepDefRx) : wepDefRx,
           hpOk ? numOr(hp.wepRy, 0) : 0,
           hpOk ? numOr(hp.wepRz, wepDefRz) : wepDefRz,
           0.90, 0.90, 0.90);
-        if (enchCol) captureEnchantBlade(msTop(), 1.08, enchCol);
-        if (!isShadowPass && !isPreview) pushEntityTrail(hero, 0.14, 1.15, heroTrailCol, hpOk && !!hp.isSwingTrailActive);
-        msDraw(wepMesh, 'steel_burnished', ['metal_dark'], eqWepTint || [0.50, 0.56, 0.64], { ...statusBase, emissive: wepEm, metallic: 0.92, roughness: 0.22 });
+        if (enchCol) captureEnchantBlade(msTop(), heroTrailTip, enchCol);
+        if (!isShadowPass && !isPreview) pushEntityTrail(hero, 0.15, heroTrailTip, heroTrailCol, hpOk && !!hp.isSwingTrailActive);
+        msDraw(wepMesh, 'blade_damascus_steel', ['steel_burnished', 'metal_dark'], eqWepTint || [0.58, 0.62, 0.68], { ...statusBase, emissive: wepEm, metallic: 0.94, roughness: 0.20 });
       }
       msPop();
     }
@@ -3310,15 +3325,15 @@
     msDraw(faMesh, isWarrior ? 'steel_burnished' : isMage ? 'gold_filigree' : 'leather_weathered', isWarrior ? ['metal_dark'] : isMage ? ['gold_trim'] : ['wood_planks'], isWarrior ? steelTint : isMage ? goldTint : [0.24, 0.17, 0.12], { ...statusBase, metallic: isWarrior || isMage ? 0.88 : 0.08, roughness: isWarrior || isMage ? 0.26 : 0.78 });
 
     if (isShield) {
-      const shDefRx = isPreview ? 0.82 : 0.65, shDefRy = isPreview ? 0.32 : 0.46, shDefRz = -0.06;
+      const shDefRx = isPreview ? 0.84 : 1.22, shDefRy = isPreview ? 0.58 : 0.48, shDefRz = -0.04;
       msPush();
-      msMulTRS(0.06, -0.18, 0.08,
+      msMulTRS(0.068, -0.16, 0.038,
         hpOk ? numOr(hp.shieldRx, shDefRx) : shDefRx,
         hpOk ? numOr(hp.shieldRy, shDefRy) : shDefRy,
         hpOk ? numOr(hp.shieldRz, shDefRz) : shDefRz,
         0.92, 0.92, 0.92);
       const shieldMesh = getOffhandMeshName(offSub) || 'hero_kite_shield';
-      msDraw(shieldMesh, 'shield_crest', ['steel_burnished', 'metal_dark'], eqOffTint || [0.50, 0.48, 0.46], { ...statusBase, doubleSided: true, metallic: 0.80, roughness: 0.34, meshFallback: 'hero_kite_shield' });
+      msDraw(shieldMesh, 'shield_crusader_embossed', ['shield_crest', 'steel_burnished', 'metal_dark'], eqOffTint || [0.58, 0.56, 0.54], { ...statusBase, doubleSided: true, metallic: 0.84, roughness: 0.30, meshFallback: 'hero_kite_shield' });
       msPop();
     }
 
@@ -3329,13 +3344,13 @@
       msMulTRS(
         hpOk ? numOr(hp.wepOffX, 0) : 0,
         hpOk ? numOr(hp.wepOffY, -0.264) : -0.264,
-        hpOk ? numOr(hp.wepOffZ, 0.03) : 0.03,
+        hpOk ? numOr(hp.wepOffZ, 0.018) : 0.018,
         hpOk ? numOr(hp.wepRx, 1.15) : 1.15,
         hpOk ? numOr(hp.wepRy, 0) : 0,
         hpOk ? numOr(hp.wepRz, 0) : 0,
         0.92, 0.92, 0.92);
       if (enchCol) captureEnchantBlade(msTop(), 0.82, enchCol);
-      msDraw(getWeaponMeshName(wSubtype), 'wood_twisted_staff', ['wood_planks'], eqWepTint || [0.25, 0.18, 0.12], { ...statusBase, emissive: bowEm, roughness: 0.80, metallic: 0.03, meshFallback: 'hero_recurve_bow' });
+      msDraw(getWeaponMeshName(wSubtype), 'wood_bow_yew', ['wood_twisted_staff', 'wood_planks'], eqWepTint || [0.34, 0.24, 0.16], { ...statusBase, emissive: bowEm, roughness: 0.76, metallic: 0.03, meshFallback: 'hero_recurve_bow' });
       msPop();
     }
     msPop(); // end left arm
@@ -3537,16 +3552,16 @@
         msDraw('hero_upper_arm', 'obsidian_wall', ['iron_forged'], obsArmor, { ...opts, metallic: 0.68, roughness: 0.34 });
         msMulTRS(0, -0.29, 0, numOr(azPose.rElbRx, isStaggered ? -0.45 : (-0.88 + atk * 0.45)), 0, 0.14, 1, 1, 1);
         msDraw('hero_forearm', 'iron_forged', ['metal_dark'], obsArmor, { ...opts, metallic: 0.84, roughness: 0.30 });
-        msMulTRS(0, -0.26, 0.06,
+        msMulTRS(0, -0.264, 0.022,
           numOr(azPose.wepRx, isStaggered ? 1.65 : (1.18 + atk * 0.38 - wCoil * 0.42)),
           numOr(azPose.wepRy, 0.10),
           numOr(azPose.wepRz, -0.16),
           1.48, 1.48, 1.48);
         if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.95, 0, glintVal * 1.2, 1.0, 0.62, 0.22);
-        if (!isShadowPass) pushEntityTrail(e, 0.22, 1.42, TRAIL_COL_AZRAEL, !!azPose.trailActive);
-        msDraw('weapon_greatsword', 'steel_burnished', ['iron_forged', 'metal_dark'], [0.15, 0.16, 0.20], { ...opts, emissive: [0.02, 0.004, 0.0], metallic: 0.90, roughness: 0.28 });
+        if (!isShadowPass) pushEntityTrail(e, 0.16, 1.55, TRAIL_COL_AZRAEL, !!azPose.trailActive);
+        msDraw('weapon_greatsword', 'blade_demonic_obsidian', ['steel_burnished', 'iron_forged', 'metal_dark'], [0.18, 0.16, 0.22], { ...opts, emissive: [0.02, 0.004, 0.0], metallic: 0.90, roughness: 0.26 });
         msPush();
-        msMulTRS(0, 0.84, 0, 0, 0, 0, 0.022, 1.04, 0.064);
+        msMulTRS(0, 0.82, 0, 0, 0, 0, 0.022, 1.04, 0.064);
         msDraw('cube', 'white', null, [1.0, 0.35, 0.06], { emissive: [2.8, 0.52, 0.06], noRim: true });
         msPop();
         msPush();
@@ -3621,11 +3636,11 @@
       msMulTRS(0, -0.29, 0, isStaggered ? -0.45 : (-0.88 + atk * 0.45), 0, 0.14, 1, 1, 1);
       msDraw('hero_forearm', 'iron_forged', ['metal_dark'], obsArmor, { ...opts, metallic: 0.84, roughness: 0.30 });
       // Notched obsidian greatsword (cool dark steel + razor-sharp glowing rune fuller core — NOT flat orange!)
-      msMulTRS(0, -0.26, 0.06, isStaggered ? 1.65 : (1.18 + atk * 0.38 - wCoil * 0.42), 0.10, -0.16, 1.48, 1.48, 1.48);
+      msMulTRS(0, -0.264, 0.022, isStaggered ? 1.65 : (1.18 + atk * 0.38 - wCoil * 0.42), 0.10, -0.16, 1.48, 1.48, 1.48);
       if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.95, 0, glintVal * 1.2, 1.0, 0.62, 0.22);
-      msDraw('weapon_greatsword', 'steel_burnished', ['iron_forged', 'metal_dark'], [0.15, 0.16, 0.20], { ...opts, emissive: [0.02, 0.004, 0.0], metallic: 0.90, roughness: 0.28 });
+      msDraw('weapon_greatsword', 'blade_demonic_obsidian', ['steel_burnished', 'iron_forged', 'metal_dark'], [0.18, 0.16, 0.22], { ...opts, emissive: [0.02, 0.004, 0.0], metallic: 0.90, roughness: 0.26 });
       msPush();
-      msMulTRS(0, 0.84, 0, 0, 0, 0, 0.022, 1.04, 0.064);
+      msMulTRS(0, 0.82, 0, 0, 0, 0, 0.022, 1.04, 0.064);
       msDraw('cube', 'white', null, [1.0, 0.35, 0.06], { emissive: [2.8, 0.52, 0.06], noRim: true });
       msPop();
       msPush();
@@ -3703,10 +3718,10 @@
           msMulTRS(0, -0.29, 0, elb, 0, 0, 1, 1, 1);
           msDraw('hero_forearm', 'flesh_demon', ['obsidian_wall'], dSkin, { ...opts, roughness: 0.55 }, ['obsidian_wall']);
           if (!isLeftArm) {
-            msMulTRS(0, -0.26, 0.08,
+            msMulTRS(0, -0.264, 0.018,
               numOr(genPose.wepRx, 1.3), numOr(genPose.wepRy, 0), numOr(genPose.wepRz, 0),
               0.90, 0.90, 0.90);
-            if (!isShadowPass) pushEntityTrail(e, 0.20, 1.10, TRAIL_COL_DEMON_AXE, !!genPose.trailActive);
+            if (!isShadowPass) pushEntityTrail(e, 0.15, 1.05, TRAIL_COL_DEMON_AXE, !!genPose.trailActive);
             msDraw('weapon_axe', 'iron_forged', ['metal_dark'], [0.30, 0.24, 0.24], { ...opts, metallic: 0.90, roughness: 0.32 });
           }
           msPop();
@@ -3893,13 +3908,13 @@
         msDraw('hero_upper_arm', 'cloth_crimson_velvet', ['cloth'], [0.22, 0.030, 0.040], opts);
         msMulTRS(0, -0.28, 0, numOr(malPose.rElbRx, -0.68), 0, 0, 1, 1, 1);
         msDraw('hero_forearm', 'gold_filigree', ['gold_trim'], [0.72, 0.54, 0.20], { ...opts, metallic: 0.88, roughness: 0.28 });
-        msMulTRS(0, -0.24, 0.08,
+        msMulTRS(0, -0.264, 0.020,
           numOr(malPose.wepRx, 1.32), numOr(malPose.wepRy, 0), numOr(malPose.wepRz, 0),
           1.24, 1.24, 1.24);
-        if (!isShadowPass) pushEntityTrail(e, 0.12, 1.20, TRAIL_COL_MALAKOR, !!malPose.trailActive);
-        msDraw('weapon_staff', 'gold_filigree', ['gold_trim'], [0.72, 0.52, 0.18], { ...opts, emissive: [0.06, 0.02, 0.005], metallic: 0.90, roughness: 0.24 });
-        // Dark iron eclipse core floating atop crozier prongs
-        msMulTRS(0, 0.98, 0, 0, timeVal * 1.6, 0, 1.0, 1.0, 1.0);
+        if (!isShadowPass) pushEntityTrail(e, 0.15, 1.05, TRAIL_COL_MALAKOR, !!malPose.trailActive);
+        msDraw('weapon_staff', 'metal_bronze_etched', ['gold_filigree', 'gold_trim'], [0.76, 0.56, 0.22], { ...opts, emissive: [0.06, 0.02, 0.005], metallic: 0.90, roughness: 0.24 });
+        // Dark iron eclipse core floating atop crozier prongs at (0, 0.86, 0)
+        msMulTRS(0, 0.86, 0, 0, timeVal * 1.6, 0, 1.0, 1.0, 1.0);
         msDraw('helm_crown', 'iron_forged', ['metal_dark'], [0.16, 0.12, 0.14], { ...opts, emissive: [0.35, 0.10, 0.02], metallic: 0.90, roughness: 0.26 });
         msMulTRS(0, 0.02, 0, 0, 0, 0, 0.11, 0.11, 0.11);
         msDraw('sphere', 'white', null, [1.0, 0.48, 0.10], { emissive: [2.8, 0.92, 0.16], noRim: true });
@@ -3907,31 +3922,33 @@
 
         // Left arm (+X): articulated crimson sleeve + gold gauntlet holding swaying bronze octagonal censer
         const censerSwing = numOr(malPose.censerSwing, 0);
+        const malLShRx = numOr(malPose.lShRx, -0.42);
+        const malLElbRx = numOr(malPose.lElbRx, -0.72);
         msPush();
         msMulTRS(0.44, 0.26, 0.05,
-          numOr(malPose.lShRx, -0.42), numOr(malPose.lShRy, 0), numOr(malPose.lShRz, 0.14),
+          malLShRx, numOr(malPose.lShRy, 0), numOr(malPose.lShRz, 0.14),
           0.86, 0.76, 0.86);
         msDraw('hero_upper_arm', 'cloth_crimson_velvet', ['cloth'], [0.22, 0.030, 0.040], opts);
-        msMulTRS(0, -0.28, 0, numOr(malPose.lElbRx, -0.72), 0, 0, 1, 1, 1);
+        msMulTRS(0, -0.28, 0, malLElbRx, 0, 0, 1, 1, 1);
         msDraw('hero_forearm', 'gold_filigree', ['gold_trim'], [0.72, 0.54, 0.20], { ...opts, metallic: 0.88, roughness: 0.28 });
-        // Hanging chain + bronze octagonal censer swinging under gravity (censerSwing)
+        // Hanging chain + bronze octagonal censer swinging naturally downward under gravity (cancel arm pitch!)
         msPush();
-        msMulTRS(0, -0.24, 0.06, censerSwing, 0, censerSwing * 0.55, 1, 1, 1);
+        msMulTRS(0, -0.264, 0.018, -(malLShRx + malLElbRx) + censerSwing, 0, censerSwing * 0.55, 1, 1, 1);
         // Chain links
         msPush();
         msMulTRS(0, -0.15, 0, 0, 0, 0, 0.022, 0.30, 0.022);
-        msDraw('cylinder', 'gold_filigree', ['gold_trim'], [0.58, 0.42, 0.18], { ...opts, metallic: 0.88, roughness: 0.30 });
+        msDraw('cylinder', 'metal_bronze_etched', ['gold_filigree', 'gold_trim'], [0.62, 0.46, 0.20], { ...opts, metallic: 0.88, roughness: 0.30 });
         msPop();
         // Censer body assembly at chain bottom
         msPush();
         msMulTRS(0, -0.38, 0, 0, timeVal * 0.35, 0, 1, 1, 1);
         msPush();
         msMulTRS(0, 0, 0, 0, Math.PI / 8, 0, 0.22, 0.17, 0.22);
-        msDraw('cylinder', 'bronze_engraved', ['gold_trim'], [0.72, 0.50, 0.20], { ...opts, metallic: 0.90, roughness: 0.30, emissive: [0.20, 0.06, 0.01] });
+        msDraw('cylinder', 'metal_bronze_etched', ['bronze_engraved', 'gold_trim'], [0.74, 0.52, 0.22], { ...opts, metallic: 0.90, roughness: 0.28, emissive: [0.20, 0.06, 0.01] });
         msPop();
         msPush();
         msMulTRS(0, 0.105, 0, 0, 0, 0, 0.16, 0.07, 0.16);
-        msDraw('cylinder', 'bronze_engraved', ['gold_trim'], [0.66, 0.46, 0.18], { ...opts, metallic: 0.90, roughness: 0.28 });
+        msDraw('cylinder', 'metal_bronze_etched', ['bronze_engraved', 'gold_trim'], [0.68, 0.48, 0.20], { ...opts, metallic: 0.90, roughness: 0.26 });
         msPop();
         msPush();
         msMulTRS(0, -0.15, 0, 0, 0, 0, 0.055, 0.10, 0.055);
@@ -4005,10 +4022,10 @@
       msDraw('hero_upper_arm', 'cloth_crimson_velvet', ['cloth'], [0.22, 0.030, 0.040], opts);
       msMulTRS(0, -0.28, 0, isStaggered ? -0.35 : -0.68, 0, 0, 1, 1, 1);
       msDraw('hero_forearm', 'gold_filigree', ['gold_trim'], [0.72, 0.54, 0.20], { ...opts, metallic: 0.88, roughness: 0.28 });
-      msMulTRS(0, -0.24, 0.08, 1.32, 0, 0, 1.24, 1.24, 1.24);
-      msDraw('weapon_staff', 'gold_filigree', ['gold_trim'], [0.72, 0.52, 0.18], { ...opts, emissive: [0.06, 0.02, 0.005], metallic: 0.90, roughness: 0.24 });
-      // Dark iron eclipse core floating atop crozier prongs
-      msMulTRS(0, 0.98, 0, 0, timeVal * 1.6, 0, 1.0, 1.0, 1.0);
+      msMulTRS(0, -0.264, 0.020, 1.32, 0, 0, 1.24, 1.24, 1.24);
+      msDraw('weapon_staff', 'metal_bronze_etched', ['gold_filigree', 'gold_trim'], [0.76, 0.56, 0.22], { ...opts, emissive: [0.06, 0.02, 0.005], metallic: 0.90, roughness: 0.24 });
+      // Dark iron eclipse core floating atop crozier prongs at (0, 0.86, 0)
+      msMulTRS(0, 0.86, 0, 0, timeVal * 1.6, 0, 1.0, 1.0, 1.0);
       msDraw('helm_crown', 'iron_forged', ['metal_dark'], [0.16, 0.12, 0.14], { ...opts, emissive: [0.35, 0.10, 0.02], metallic: 0.90, roughness: 0.26 });
       msMulTRS(0, 0.02, 0, 0, 0, 0, 0.11, 0.11, 0.11);
       msDraw('sphere', 'white', null, [1.0, 0.48, 0.10], { emissive: [2.8, 0.92, 0.16], noRim: true });
@@ -4072,12 +4089,12 @@
         msDraw('hero_upper_arm', 'iron_forged', ['metal_dark'], [0.22, 0.30, 0.24], opts);
         msMulTRS(0, -0.29, 0, numOr(morPose.rElbRx, -0.80), 0, 0, 1, 1, 1);
         msDraw('hero_forearm', 'iron_forged', ['metal_dark'], [0.22, 0.30, 0.24], opts);
-        msMulTRS(0, -0.26, 0.08,
+        msMulTRS(0, -0.264, 0.020,
           numOr(morPose.wepRx, 1.25), numOr(morPose.wepRy, 0), numOr(morPose.wepRz, 0),
           0.78, 0.78, 0.78);
         if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.95, 0, glintVal * 1.15, 0.42, 1.0, 0.55);
-        if (!isShadowPass) pushEntityTrail(e, 0.16, 1.22, TRAIL_COL_MORVATH, !!morPose.trailActive);
-        msDraw('weapon_hammer', 'iron_forged', ['metal_dark'], [0.24, 0.36, 0.26], { ...opts, emissive: [0.16, 0.85, 0.32], metallic: 0.85, roughness: 0.30 });
+        if (!isShadowPass) pushEntityTrail(e, 0.15, 1.08, TRAIL_COL_MORVATH, !!morPose.trailActive);
+        msDraw('weapon_hammer', 'blade_demonic_obsidian', ['iron_forged', 'metal_dark'], [0.24, 0.36, 0.26], { ...opts, emissive: [0.16, 0.85, 0.32], metallic: 0.86, roughness: 0.28 });
         msPop();
 
         // Left arm (+X): articulated armored claw / plague-channeling gauntlet
@@ -4124,7 +4141,7 @@
       M.mat4TRS(matSub, -0.52, 1.46, 0.16, -0.5 - atk * 1.25, 0, -0.14, 1.0, 0.78, 1.0);
       M.mat4Multiply(matTmp2, matChar, matSub); drawPBRMesh('limb', matTmp2, 'iron_forged', [0.22, 0.30, 0.24], opts, ['metal_dark']);
       M.mat4TRS(matSub, 0, -0.82, 0.10, 1.25, 0, 0, 1.18, 1.18, 1.18);
-      M.mat4Multiply(matJoint, matTmp2, matSub); drawPBRMesh('weapon_hammer', matJoint, 'iron_forged', [0.24, 0.36, 0.26], { ...opts, emissive: [0.16, 0.85, 0.32], metallic: 0.85, roughness: 0.30 }, ['metal_dark']);
+      M.mat4Multiply(matJoint, matTmp2, matSub); drawPBRMesh('weapon_hammer', matJoint, 'blade_demonic_obsidian', [0.24, 0.36, 0.26], { ...opts, emissive: [0.16, 0.85, 0.32], metallic: 0.86, roughness: 0.28 }, ['iron_forged', 'metal_dark']);
       return;
     }
 
@@ -4425,7 +4442,8 @@
       msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
       msPop();
 
-      // Right arm (-X): weapon arm, recoil/windup/strike + death arm splay
+      // Right arm (-X): weapon arm (melee/staff; bone_archer keeps right hand free to draw bowstring!)
+      const isBowMob = type.includes('archer');
       const huRShRx = numOr(genPose.rShRx, stRArmRx + wuRArmRx - atk * 1.45 - swing * 0.4);
       const huRShRy = numOr(genPose.rShRy, stRArmRy + wuRArmRy);
       const huRShRz = numOr(genPose.rShRz, stRArmRz + wuRArmRz) - dArmSplay;
@@ -4435,20 +4453,21 @@
       msDraw(upperArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
       msMulTRS(0, -0.27, 0, huRElb, 0, 0, 1, 1, 1);
       msDraw(foreArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
-      msMulTRS(0, -0.25, 0.04, numOr(genPose.wepRx, 1.15 + wuWepRx), numOr(genPose.wepRy, 0), numOr(genPose.wepRz, 0), 0.95, 0.95, 0.95);
-      if (glintVal > 0) {
-        const gc = isCult ? [0.68, 0.45, 1.0] : [1.0, 0.88, 0.56];
-        recordTelegraphGlintFromMat(msTop(), 0, isCult ? 0.92 : 0.78, 0, glintVal, gc[0], gc[1], gc[2]);
+      if (!isBowMob) {
+        msMulTRS(0, -0.264, 0.018, numOr(genPose.wepRx, 1.15 + wuWepRx), numOr(genPose.wepRy, 0), numOr(genPose.wepRz, 0), 0.95, 0.95, 0.95);
+        if (glintVal > 0) {
+          const gc = isCult ? [0.68, 0.45, 1.0] : [1.0, 0.88, 0.56];
+          recordTelegraphGlintFromMat(msTop(), 0, isCult ? 0.92 : 0.78, 0, glintVal, gc[0], gc[1], gc[2]);
+        }
+        if (!isShadowPass) {
+          const tcol = isCult ? TRAIL_COL_CULT : isSkel ? TRAIL_COL_SKEL : isGhoul ? TRAIL_COL_GHOUL : TRAIL_COL_KNIGHT;
+          pushEntityTrail(e, isCult ? 0.15 : 0.15, isCult ? 0.92 : 1.05, tcol, !!genPose.trailActive);
+        }
+        msDraw(isCult ? 'weapon_staff' : 'weapon_sword', isCult ? 'staff_gnarled_bark' : 'blade_damascus_steel', isCult ? ['wood_twisted_staff', 'wood_planks'] : ['iron_forged', 'metal_dark'], isCult ? [0.46, 0.34, 0.24] : [0.64, 0.68, 0.74], { ...opts, metallic: isCult ? 0.06 : 0.92, roughness: isCult ? 0.76 : 0.24 });
       }
-      if (!isShadowPass) {
-        const tcol = isCult ? TRAIL_COL_CULT : isSkel ? TRAIL_COL_SKEL : isGhoul ? TRAIL_COL_GHOUL : TRAIL_COL_KNIGHT;
-        const isBowMob = type.includes('archer');
-        pushEntityTrail(e, isCult ? 0.20 : 0.10, isBowMob ? 0.0 : (isCult ? 1.12 : 1.00), tcol, !isBowMob && !!genPose.trailActive);
-      }
-      msDraw(type.includes('archer') ? 'hero_recurve_bow' : isCult ? 'weapon_staff' : 'weapon_sword', isCult ? 'wood_twisted_staff' : 'iron_forged', isCult ? ['wood_planks'] : ['metal_dark'], [0.64, 0.66, 0.72], { ...opts, metallic: 0.88, roughness: 0.30 });
       msPop();
 
-      // Left arm (+X): off-hand / balance + death arm splay
+      // Left arm (+X): bow hand for bone_archer, buckler forearm for melee skeletons, or balance
       const huLShRx = numOr(genPose.lShRx, stLArmRx + wuLArmRx + swing * 0.4);
       const huLShRy = numOr(genPose.lShRy, 0);
       const huLShRz = numOr(genPose.lShRz, stLArmRz) + dArmSplay;
@@ -4458,10 +4477,15 @@
       msDraw(upperArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
       msMulTRS(0, -0.27, 0, huLElb, 0, 0, 1, 1, 1);
       msDraw(foreArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
-      // Battered round buckler strapped to the left forearm (+X) for melee skeletons
+      if (isBowMob) {
+        msMulTRS(0, -0.264, 0.018, numOr(genPose.wepRx, 1.15 + wuWepRx), numOr(genPose.wepRy, 0), numOr(genPose.wepRz, 0), 0.95, 0.95, 0.95);
+        if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.35, 0.25, glintVal, 1.0, 0.88, 0.56);
+        msDraw(hasMesh('weapon_bow') ? 'weapon_bow' : 'hero_recurve_bow', 'wood_bow_yew', ['wood_twisted_staff', 'wood_planks'], [0.46, 0.32, 0.20], { ...opts, roughness: 0.76, metallic: 0.04, meshFallback: 'hero_recurve_bow' });
+      }
+      // Battered round buckler strapped flush to the outer left forearm (+X) for melee skeletons
       if (isSkelMelee) {
         msPush();
-        msMulTRS(0.05, -0.17, 0.07, 0.72, 0.30, -0.06, 0.60, 0.60, 0.60);
+        msMulTRS(0.065, -0.16, 0.04, 0.95, 0.52, -0.04, 0.60, 0.60, 0.60);
         msDraw('skeleton_buckler', 'iron_forged', ['wood_planks', 'metal_dark'], [0.36, 0.30, 0.24], { ...opts, doubleSided: true, metallic: 0.58, roughness: 0.60 });
         msPop();
       }
@@ -4495,17 +4519,20 @@
     msDraw('sphere', 'white', null, [1, 1, 1], { emissive: eyeGlow });
     msPop();
 
+    const isBowMobFb = type.includes('archer');
     msPush();
     msMulTRS(-0.22, 0.28, 0, stRArmRx + wuRArmRx - atk * 1.45 - swing * 0.4, stRArmRy + wuRArmRy, stRArmRz + wuRArmRz, isSkel ? 0.72 : 0.95, 0.95, isSkel ? 0.72 : 0.95);
     msDraw(upperArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
     msMulTRS(0, -0.27, 0, stRElbRx + wuRElbRx + atk * 0.4, 0, 0, 1, 1, 1);
     msDraw(foreArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
-    msMulTRS(0, -0.25, 0.04, 1.15 + wuWepRx, 0, 0, 0.95, 0.95, 0.95);
-    if (glintVal > 0) {
-      const gc = isCult ? [0.68, 0.45, 1.0] : [1.0, 0.88, 0.56];
-      recordTelegraphGlintFromMat(msTop(), 0, isCult ? 0.92 : 0.78, 0, glintVal, gc[0], gc[1], gc[2]);
+    if (!isBowMobFb) {
+      msMulTRS(0, -0.264, 0.018, 1.15 + wuWepRx, 0, 0, 0.95, 0.95, 0.95);
+      if (glintVal > 0) {
+        const gc = isCult ? [0.68, 0.45, 1.0] : [1.0, 0.88, 0.56];
+        recordTelegraphGlintFromMat(msTop(), 0, isCult ? 0.92 : 0.78, 0, glintVal, gc[0], gc[1], gc[2]);
+      }
+      msDraw(isCult ? 'weapon_staff' : 'weapon_sword', isCult ? 'staff_gnarled_bark' : 'blade_damascus_steel', isCult ? ['wood_twisted_staff', 'wood_planks'] : ['iron_forged', 'metal_dark'], isCult ? [0.46, 0.34, 0.24] : [0.64, 0.68, 0.74], { ...opts, metallic: isCult ? 0.06 : 0.92, roughness: isCult ? 0.76 : 0.24 });
     }
-    msDraw(type.includes('archer') ? 'hero_recurve_bow' : isCult ? 'weapon_staff' : 'weapon_sword', isCult ? 'wood_twisted_staff' : 'iron_forged', isCult ? ['wood_planks'] : ['metal_dark'], [0.64, 0.66, 0.72], { ...opts, metallic: 0.88, roughness: 0.30 });
     msPop();
 
     msPush();
@@ -4513,9 +4540,14 @@
     msDraw(upperArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
     msMulTRS(0, -0.27, 0, stLElbRx, 0, 0, 1, 1, 1);
     msDraw(foreArmMesh, bodyTex, bodyFallback, bodyCol, hOpts);
+    if (isBowMobFb) {
+      msMulTRS(0, -0.264, 0.018, 1.15 + wuWepRx, 0, 0, 0.95, 0.95, 0.95);
+      if (glintVal > 0) recordTelegraphGlintFromMat(msTop(), 0, 0.35, 0.25, glintVal, 1.0, 0.88, 0.56);
+      msDraw(hasMesh('weapon_bow') ? 'weapon_bow' : 'hero_recurve_bow', 'wood_bow_yew', ['wood_twisted_staff', 'wood_planks'], [0.46, 0.32, 0.20], { ...opts, roughness: 0.76, metallic: 0.04, meshFallback: 'hero_recurve_bow' });
+    }
     if (isSkelMelee) {
       msPush();
-      msMulTRS(0.05, -0.17, 0.07, 0.72, 0.30, -0.06, 0.60, 0.60, 0.60);
+      msMulTRS(0.065, -0.16, 0.04, 0.95, 0.52, -0.04, 0.60, 0.60, 0.60);
       msDraw('skeleton_buckler', 'iron_forged', ['wood_planks', 'metal_dark'], [0.36, 0.30, 0.24], { ...opts, doubleSided: true, metallic: 0.58, roughness: 0.60 });
       msPop();
     }
@@ -4574,17 +4606,36 @@
       npcPoseOk ? numOr(npcPose.spineRy, 0) : 0,
       npcPoseOk ? numOr(npcPose.spineRz, 0) : 0,
       isSmith ? 1.08 : 0.98, 1.0, isSmith ? 1.08 : 0.98);
-    msDraw(isSmith ? (hasMesh('torso_archer') ? 'torso_archer' : 'hero_torso_male') : 'torso_robe', bodyTex, ['cloth'], bodyCol, { ...opts, doubleSided: true, roughness: 0.86 });
-    if (isSmith && hasMesh('apron_smith')) {
+    const npcTorsoMesh = isSmith
+      ? (hasMesh('npc_garrick_torso') ? 'npc_garrick_torso' : (hasMesh('torso_archer') ? 'torso_archer' : 'hero_torso_male'))
+      : isApoth
+        ? (hasMesh('npc_lyra_torso') ? 'npc_lyra_torso' : 'torso_robe')
+        : isElder
+          ? (hasMesh('npc_aldric_torso') ? 'npc_aldric_torso' : 'torso_robe')
+          : 'torso_robe';
+    const npcTorsoTex = isSmith ? 'npc_garrick_apron' : isApoth ? 'npc_lyra_garb' : isElder ? 'npc_aldric_robe' : bodyTex;
+    const npcTorsoFb = isSmith ? ['leather_weathered', 'cloth'] : isApoth ? ['cloth_emerald_silk', 'cloth'] : ['cloth_ranger_cloak', 'cloth'];
+    msDraw(npcTorsoMesh, npcTorsoTex, npcTorsoFb, bodyCol, { ...opts, doubleSided: true, roughness: 0.84 });
+    if (isSmith && hasMesh('apron_smith') && !hasMesh('npc_garrick_torso')) {
       msPush();
       msMulTRS(0, -0.02, 0.04, 0.02, 0, 0, 0.72, 0.78, 0.72);
-      msDraw('apron_smith', 'leather_weathered', ['cloth'], [0.22, 0.10, 0.05], { ...opts, roughness: 0.90 });
+      msDraw('apron_smith', 'npc_garrick_apron', ['leather_weathered', 'cloth'], [0.22, 0.10, 0.05], { ...opts, roughness: 0.90 });
       msPop();
     }
     if (isApoth) {
+      // Herbalist belt vials
+      for (const vx of [-0.16, 0.18, 0.24]) {
+        msPush();
+        msMulTRS(vx, -0.04, 0.16, 0, 0, vx > 0.2 ? -0.18 : 0.06, vx > 0.2 ? 0.05 : 0.07, vx > 0.2 ? 0.10 : 0.13, vx > 0.2 ? 0.05 : 0.07);
+        msDraw('cylinder', 'crystal_arcane', ['white'], vx < 0 ? [0.78, 0.26, 0.28] : [0.22, 0.92, 0.65], { emissive: vx < 0 ? [0.42, 0.10, 0.12] : [0.14, 0.62, 0.42] });
+        msPop();
+      }
+    }
+    if (isElder) {
+      // Gold-embroidered trim along scholar robe stole
       msPush();
-      msMulTRS(0.20, -0.04, 0.16, 0, 0, 0, 0.08, 0.13, 0.08);
-      msDraw('cylinder', 'crystal_arcane', ['white'], [0.22, 0.92, 0.65], { emissive: [0.14, 0.62, 0.42] });
+      msMulTRS(0, 0.02, 0.19, 0, 0, 0, 0.07, 0.78, 0.024);
+      msDraw('cube', 'gold_filigree', ['gold_trim'], [0.80, 0.60, 0.22], { ...opts, metallic: 0.90, roughness: 0.26 });
       msPop();
     }
 
@@ -4594,15 +4645,33 @@
       npcPoseOk ? numOr(npcPose.headRy, 0) : 0,
       npcPoseOk ? numOr(npcPose.headRz, 0) : 0,
       1, 1, 1);
-    msDraw(useSculpt ? 'head_human' : 'hero_head_sculpt', 'skin_hero', ['white'], skinCol, { ...opts, roughness: 0.70, sss: 0.18 });
+    const npcHeadMesh = isSmith
+      ? (hasMesh('npc_garrick_head') ? 'npc_garrick_head' : (useSculpt ? 'head_human' : 'hero_head_sculpt'))
+      : isApoth
+        ? (hasMesh('npc_lyra_head') ? 'npc_lyra_head' : (useSculpt ? 'head_human' : 'hero_head_sculpt'))
+        : isElder
+          ? (hasMesh('npc_aldric_head') ? 'npc_aldric_head' : (useSculpt ? 'head_human' : 'hero_head_sculpt'))
+          : (useSculpt ? 'head_human' : 'hero_head_sculpt');
+    const npcHeadTex = isSmith ? 'face_warrior' : isApoth ? 'face_mage' : 'skin_hero';
+    const npcHeadFb = ['skin_hero', 'white'];
+    msDraw(npcHeadMesh, npcHeadTex, npcHeadFb, skinCol, { ...opts, roughness: 0.62, sss: isApoth ? 0.42 : isSmith ? 0.38 : 0.36 });
     if (isSmith) {
       msDraw(hasMesh('hair_warrior') ? 'hair_warrior' : 'hero_hair_short', 'hair_sorceress', ['cloth'], [0.08, 0.06, 0.05], { ...opts, roughness: 0.76 });
+      // Sculpted weathered beard overlay
+      msPush();
+      msMulTRS(0, 0.015, 0.072, 0.14, 0, 0, 0.115, 0.135, 0.068);
+      msDraw('cube', 'npc_garrick_beard', ['fur_wolf', 'cloth'], [0.22, 0.16, 0.12], { ...opts, roughness: 0.92 });
+      msPop();
     } else if (isApoth) {
       msDraw(hasMesh('hair_sorceress') ? 'hair_sorceress' : 'hero_hair_long', 'hair_sorceress', ['cloth'], [0.14, 0.09, 0.07], { ...opts, doubleSided: true, roughness: 0.46 });
       if (hasMesh('helm_hood')) msDraw('helm_hood', 'cloth_emerald_silk', ['cloth'], [0.14, 0.36, 0.26], { ...opts, roughness: 0.84 });
     } else if (isElder) {
       if (hasMesh('helm_hood')) msDraw('helm_hood', 'cloth_ranger_cloak', ['cloth'], [0.22, 0.19, 0.32], { ...opts, roughness: 0.86 });
-      msPush(); msMulTRS(0, 0.03, 0.075, 0.16, 0, 0, 0.11, 0.18, 0.07); msDraw('cube', 'fur_wolf', ['cloth'], [0.76, 0.74, 0.70], { ...opts, roughness: 0.92 }); msPop();
+      // Long silver scholar beard
+      msPush();
+      msMulTRS(0, -0.02, 0.076, 0.14, 0, 0, 0.115, 0.24, 0.072);
+      msDraw('cube', 'fur_wolf', ['cloth'], [0.80, 0.78, 0.74], { ...opts, roughness: 0.92 });
+      msPop();
     }
     msPop();
 
@@ -4611,17 +4680,26 @@
     const npcRShRy = npcPoseOk ? numOr(npcPose.rShRy, 0) : 0;
     const npcRShRz = npcPoseOk ? numOr(npcPose.rShRz, -0.10) : -0.10;
     const npcRElbRx = npcPoseOk ? numOr(npcPose.rElbRx, isSmith ? -0.62 : -0.42) : (isSmith ? -0.62 : -0.42);
+    const npcDefWepRx = isSmith ? 1.45 : isApoth ? 1.68 : 1.06;
+    const npcWepRx = npcPoseOk ? numOr(npcPose.wepRx, npcDefWepRx) : npcDefWepRx;
+    const npcWepRy = npcPoseOk ? numOr(npcPose.wepRy, 0) : 0;
+    const npcWepRz = npcPoseOk ? numOr(npcPose.wepRz, 0) : 0;
     msPush();
     msMulTRS(-0.20, 0.42, 0, npcRShRx, npcRShRy, npcRShRz, 1, 1, 1);
     msDraw(useSculpt ? 'upper_arm' : 'hero_upper_arm', bodyTex, ['cloth'], bodyCol, opts);
     msMulTRS(0, -0.30, 0, npcRElbRx, 0, 0, 1, 1, 1);
-    msDraw(useSculpt ? 'forearm_gauntlet' : 'hero_forearm', 'skin_hero', ['white'], skinCol, opts);
+    msDraw(useSculpt ? 'forearm_gauntlet' : 'hero_forearm', 'skin_hero', ['white'], skinCol, { ...opts, roughness: 0.64, sss: isSmith ? 0.36 : 0.38 });
     if (isSmith) {
-      msMulTRS(0, -0.264, 0.04, 1.25, 0, 0, 0.72, 0.72, 0.72);
-      msDraw('weapon_hammer', 'iron_forged', ['metal_dark'], [0.40, 0.40, 0.44], { metallic: 0.90, roughness: 0.30 });
+      msMulTRS(0, -0.264, 0.018, npcWepRx, npcWepRy, npcWepRz, 0.72, 0.72, 0.72);
+      msDraw(hasMesh('npc_smith_hammer') ? 'npc_smith_hammer' : 'weapon_hammer', 'iron_forged', ['metal_dark'], [0.40, 0.40, 0.44], { metallic: 0.90, roughness: 0.30 });
+    } else if (isApoth) {
+      msMulTRS(0, -0.264, 0.022, npcWepRx, npcWepRy, npcWepRz, 0.85, 0.85, 0.85);
+      msDraw(hasMesh('npc_alchemy_flask') ? 'npc_alchemy_flask' : 'cylinder', 'crystal_arcane', ['white'], [0.22, 0.92, 0.65], { emissive: [0.16, 0.72, 0.46], roughness: 0.16, metallic: 0.12 });
     } else if (isElder) {
-      msMulTRS(0, -0.264, 0.06, 0.28, 0, 0, 0.82, 0.86, 0.82);
-      msDraw(hasMesh('weapon_staff') ? 'weapon_staff' : 'hero_twisted_staff', 'wood_twisted_staff', ['wood_planks'], [0.46, 0.34, 0.22], { emissive: [0.08, 0.16, 0.34] });
+      msMulTRS(0, -0.264, 0.018, npcWepRx, npcWepRy, npcWepRz, 0.88, 0.90, 0.88);
+      msDraw(hasMesh('npc_elder_staff') ? 'npc_elder_staff' : (hasMesh('weapon_staff') ? 'weapon_staff' : 'hero_twisted_staff'), 'staff_gnarled_bark', ['wood_twisted_staff', 'wood_planks'], [0.46, 0.34, 0.22], { ...opts, roughness: 0.78, metallic: 0.04 });
+      msMulTRS(0, 0.86, 0, 0, timeVal * 1.1, 0, 0.56, 0.56, 0.56);
+      msDraw(hasMesh('orb_crystal') ? 'orb_crystal' : 'sphere', 'crystal_arcane', ['white'], [0.34, 0.56, 0.96], { emissive: [0.22, 0.48, 1.05], metallic: 0.16, roughness: 0.14 });
     }
     msPop();
 
@@ -4633,7 +4711,7 @@
     msMulTRS(0.20, 0.42, 0, npcLShRx, npcLShRy, npcLShRz, 1, 1, 1);
     msDraw(useSculpt ? 'upper_arm' : 'hero_upper_arm', bodyTex, ['cloth'], bodyCol, opts);
     msMulTRS(0, -0.30, 0, npcLElbRx, 0, 0, 1, 1, 1);
-    msDraw(useSculpt ? 'forearm_gauntlet' : 'hero_forearm', 'skin_hero', ['white'], skinCol, opts);
+    msDraw(useSculpt ? 'forearm_gauntlet' : 'hero_forearm', 'skin_hero', ['white'], skinCol, { ...opts, roughness: 0.64, sss: isSmith ? 0.36 : 0.38 });
     msPop();
   }
 
