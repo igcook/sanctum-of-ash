@@ -8,8 +8,12 @@ const srcDir = path.join(root, 'src');
 const jsOrder = [
   '00_constants.js',
   '01_textures.js',
+  '01b_char_textures.js',
+  '01c_weapon_textures.js',
   '02_meshes.js',
   '02b_arch_clutter.js',
+  '02c_char_npc_meshes.js',
+  '02d_weapons_gear.js',
   '03a_anim.js',
   '03b_anim_enemies.js',
   '03c_postfx.js',
