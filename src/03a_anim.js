@@ -360,15 +360,15 @@
       lElbRx: createSpring(12, 0.82, 0.74, -0.60),
       lElbRz: createSpring(11, 0.85, 0.80, 0),
       // --- weapon / shield ---
-      wepRx: createSpring(12, 0.80, 0.72, 1.12),
-      wepRy: createSpring(12, 0.80, 0.72, 0),
-      wepRz: createSpring(12, 0.80, 0.72, 0),
+      wepRx: createSpring(12, 0.80, 0.72, 1.78),
+      wepRy: createSpring(12, 0.80, 0.72, 0.04),
+      wepRz: createSpring(12, 0.80, 0.72, 0.14),
       wepOffX: createSpring(11, 0.85, 0.80, 0),
       wepOffY: createSpring(11, 0.85, 0.80, -0.264),
-      wepOffZ: createSpring(11, 0.85, 0.80, 0.025),
-      shieldRx: createSpring(11, 0.82, 0.76, 0.65),
-      shieldRy: createSpring(11, 0.82, 0.76, 0.46),
-      shieldRz: createSpring(11, 0.82, 0.76, -0.06),
+      wepOffZ: createSpring(11, 0.85, 0.80, 0.018),
+      shieldRx: createSpring(11, 0.82, 0.76, 1.22),
+      shieldRy: createSpring(11, 0.82, 0.76, 0.48),
+      shieldRz: createSpring(11, 0.82, 0.76, -0.04),
       // --- secondary cloth ---
       cloakRx: createSpring(4.0, 0.45, 0.55, 0.10),
       cloakRz: createSpring(3.4, 0.42, 0.50, 0),
@@ -410,9 +410,9 @@
     headRx: 0, headRy: 0, headRz: 0,
     rShRx: 0, rShRy: 0, rShRz: 0, rElbRx: 0, rElbRz: 0,
     lShRx: 0, lShRy: 0, lShRz: 0, lElbRx: 0, lElbRz: 0,
-    wepRx: 1.12, wepRy: 0, wepRz: 0, wepOffX: 0, wepOffY: -0.264, wepOffZ: 0.025,
+    wepRx: 1.78, wepRy: 0.04, wepRz: 0.14, wepOffX: 0, wepOffY: -0.264, wepOffZ: 0.018,
     bowInLeftHand: false,
-    shieldRx: 0.65, shieldRy: 0.46, shieldRz: -0.06,
+    shieldRx: 1.22, shieldRy: 0.48, shieldRz: -0.04,
     cloakRx: 0.1, cloakRz: 0,
     isSwingTrailActive: false, trailColorHint: null
   };
@@ -449,8 +449,8 @@
     headRx: 0, headRy: 0, headRz: 0,
     rShRx: -0.26, rShRy: 0.06, rShRz: -0.22, rElbRx: -0.66, rElbRz: 0,
     lShRx: -0.24, lShRy: -0.06, lShRz: 0.18, lElbRx: -0.60, lElbRz: 0,
-    wepRx: 1.12, wepRy: 0, wepRz: 0, wepOffX: 0, wepOffY: -0.264, wepOffZ: 0.025,
-    shieldRx: 0.65, shieldRy: 0.46, shieldRz: -0.06,
+    wepRx: 1.78, wepRy: 0.04, wepRz: 0.14, wepOffX: 0, wepOffY: -0.264, wepOffZ: 0.018,
+    shieldRx: 1.22, shieldRy: 0.48, shieldRz: -0.04,
     cloakRx: 0, cloakRz: 0,
     swingTrail: 0, trailColor: null, bowLeft: false, legLock: 0
   };
@@ -458,7 +458,7 @@
   // Action descriptor (reused)
   const ACT = { kind: 0, id: '', p: 0, combo: 0, air: false };
   const EMPTY_OBJ = {};
-  const NPC_KEYS = ['pelvisY', 'pelvisRz', 'spineRx', 'spineRy', 'spineRz', 'headRx', 'headRy', 'headRz', 'rShRx', 'rShRy', 'rShRz', 'rElbRx', 'lShRx', 'lShRy', 'lShRz', 'lElbRx', 'hammerStrikeFlash'];
+  const NPC_KEYS = ['pelvisY', 'pelvisRz', 'spineRx', 'spineRy', 'spineRz', 'headRx', 'headRy', 'headRz', 'rShRx', 'rShRy', 'rShRz', 'rElbRx', 'lShRx', 'lShRy', 'lShRz', 'lElbRx', 'wepRx', 'wepRy', 'wepRz', 'hammerStrikeFlash'];
 
   // 18 class skill ids
   const SKILL_IDS = {
@@ -656,8 +656,8 @@
     T.headRx = 0; T.headRy = 0; T.headRz = 0;
     T.rShRx = -0.26; T.rShRy = 0.06; T.rShRz = -0.22; T.rElbRx = -0.66; T.rElbRz = 0;
     T.lShRx = -0.24; T.lShRy = -0.06; T.lShRz = 0.18; T.lElbRx = -0.60; T.lElbRz = 0;
-    T.wepRx = 1.12; T.wepRy = 0; T.wepRz = 0; T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.025;
-    T.shieldRx = 0.65; T.shieldRy = 0.46; T.shieldRz = -0.06;
+    T.wepRx = 1.78; T.wepRy = 0.04; T.wepRz = 0.14; T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.018;
+    T.shieldRx = 1.22; T.shieldRy = 0.48; T.shieldRz = -0.04;
     T.cloakRx = 0; T.cloakRz = 0;
     T.swingTrail = 0; T.trailColor = null; T.bowLeft = false; T.legLock = 0;
 
@@ -673,10 +673,10 @@
       T.spineRx = 0.055; T.spineRy = -0.10; T.spineRz = 0.015;
       T.headRy = 0.09; T.headRx = -0.015;
       T.rShRx = -0.32; T.rShRy = 0.04; T.rShRz = -0.27; T.rElbRx = -0.78; T.rElbRz = -0.05;
-      T.wepRx = 1.12; T.wepRy = 0.06; T.wepRz = 0.06;
-      T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.025;
-      T.lShRx = -0.55; T.lShRy = -0.24; T.lShRz = 0.24; T.lElbRx = -0.98;
-      T.shieldRx = 0.62; T.shieldRy = 0.42; T.shieldRz = -0.02;
+      T.wepRx = 1.78; T.wepRy = 0.04; T.wepRz = 0.14;
+      T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.018;
+      T.lShRx = -0.48; T.lShRy = 0.06; T.lShRz = 0.24; T.lElbRx = -0.82;
+      T.shieldRx = 1.22; T.shieldRy = 0.48; T.shieldRz = -0.04;
     } else if (isArcher) {
       if (isRanged) {
         T.pelvisY = 0.868; T.pelvisRy = -0.17; T.pelvisRx = 0.02;
@@ -686,7 +686,7 @@
         T.headRy = 0.38; T.headRx = -0.01; T.headRz = 0.02;
         T.lShRx = -0.66; T.lShRy = 0.36; T.lShRz = 0.22; T.lElbRx = -0.34;
         T.rShRx = -0.18; T.rShRy = 0.12; T.rShRz = -0.14; T.rElbRx = -0.72;
-        T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.03; T.wepRx = 1.22; T.wepRy = 0; T.wepRz = 0;
+        T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.018; T.wepRx = 1.06; T.wepRy = 0; T.wepRz = 0;
         T.bowLeft = true;
       } else {
         T.pelvisY = 0.874; T.pelvisRy = -0.08; T.pelvisRx = 0.03;
@@ -696,6 +696,7 @@
         T.headRy = 0.12; T.headRx = -0.01;
         T.rShRx = -0.30; T.rShRy = 0.06; T.rShRz = -0.25; T.rElbRx = -0.74;
         T.lShRx = -0.30; T.lShRy = -0.12; T.lShRz = 0.20; T.lElbRx = -0.66;
+        T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.018; T.wepRx = 1.72; T.wepRy = 0.04; T.wepRz = 0.12;
       }
     } else if (isMage) {
       T.pelvisY = 0.872; T.pelvisRy = -0.03; T.pelvisRx = 0.02;
@@ -703,9 +704,9 @@
       T.rHipRx = 0.07; T.rHipRy = 0.12; T.rHipRz = -0.07; T.rKneeRx = 0.12;
       T.spineRx = 0.035; T.spineRy = -0.07; T.spineRz = -0.02;
       T.headRy = 0.07; T.headRx = -0.005; T.headRz = -0.015;
-      T.rShRx = -0.48; T.rShRy = 0.22; T.rShRz = -0.30; T.rElbRx = -1.04; T.rElbRz = -0.05;
-      T.wepOffX = 0.02; T.wepOffY = -0.264; T.wepOffZ = 0.04; T.wepRx = 1.08; T.wepRy = 0; T.wepRz = 0;
-      T.lShRx = -0.16; T.lShRy = -0.06; T.lShRz = 0.19; T.lElbRx = -0.64; T.lElbRz = 0.04;
+      T.rShRx = -0.44; T.rShRy = 0.12; T.rShRz = -0.26; T.rElbRx = -0.86; T.rElbRz = -0.04;
+      T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.018; T.wepRx = 1.42; T.wepRy = 0; T.wepRz = 0.14;
+      T.lShRx = -0.18; T.lShRy = -0.06; T.lShRz = 0.19; T.lElbRx = -0.64; T.lElbRz = 0.04;
     }
 
     // ---- idle breathing & subtle weight shift ----
@@ -811,8 +812,8 @@
     mixTo('headRx', 0.55, kIn); mixTo('headRy', 0, kIn); mixTo('headRz', 0.05, kIn);
     mixTo('rShRx', -0.88, kIn); mixTo('rShRy', 0.22, kIn); mixTo('rShRz', 0.55, kIn); mixTo('rElbRx', -1.65, kIn); mixTo('rElbRz', 0.10, kIn);
     mixTo('lShRx', -0.98, kIn); mixTo('lShRy', -0.25, kIn); mixTo('lShRz', -0.35, kIn); mixTo('lElbRx', -1.75, kIn); mixTo('lElbRz', -0.10, kIn);
-    mixTo('wepRx', 0.65, kIn); mixTo('wepRy', 0.10, kIn); mixTo('wepRz', 0.15, kIn); mixTo('wepOffZ', 0.0, kIn);
-    mixTo('shieldRx', 0.50, kIn); mixTo('shieldRy', 0.35, kIn); mixTo('shieldRz', -0.10, kIn);
+    mixTo('wepRx', 2.85, kIn); mixTo('wepRy', 0.08, kIn); mixTo('wepRz', (cid === 'archer' && isRanged) ? -0.16 : 0.22, kIn); mixTo('wepOffX', 0, kIn); mixTo('wepOffY', -0.264, kIn); mixTo('wepOffZ', 0.018, kIn);
+    mixTo('shieldRx', 1.45, kIn); mixTo('shieldRy', 0.40, kIn); mixTo('shieldRz', -0.06, kIn);
     T.cloakRx += (0.55 + 0.18 * Math.sin(ang * 2)) * kIn;
     T.cloakRz += 0.15 * Math.sin(ang) * kIn;
     T.swingTrail = 0; T.trailColor = null;
@@ -827,7 +828,7 @@
     T.headRx = 0.42; T.headRy = 0.12; T.headRz = 0.10;
     T.rShRx = 0.10; T.rShRy = 0.0; T.rShRz = -0.35; T.rElbRx = -0.25; T.rElbRz = 0;
     T.lShRx = 0.20; T.lShRy = 0.0; T.lShRz = 0.40; T.lElbRx = -0.30; T.lElbRz = 0;
-    T.wepRx = 1.45; T.wepRy = 0.0; T.wepRz = 0.10; T.wepOffY = -0.25;
+    T.wepRx = 1.68; T.wepRy = 0.0; T.wepRz = 0.25; T.wepOffX = 0; T.wepOffY = -0.264; T.wepOffZ = 0.018;
     T.shieldRx = 0.70; T.shieldRy = 0.40; T.shieldRz = -0.10;
     T.cloakRx = 0.10; T.cloakRz = 0.05;
     T.squashAdd = 0.06; T.stretchAdd = 0; T.trailColor = null; T.swingTrail = 0;
@@ -851,9 +852,9 @@
       mixTo('rHipRx', -0.72, crouch); mixTo('rKneeRx', 1.05, crouch); mixTo('rHipRz', -0.12, crouch);
       mixTo('spineRx', 0.38, crouch); mixTo('spineRy', 0, crouch); mixTo('spineRz', 0, crouch); mixTo('headRx', 0.12, crouch);
       mixTo('rShRx', 0.40, crouch); mixTo('rShRy', -0.10, crouch); mixTo('rShRz', -0.30, crouch); mixTo('rElbRx', -0.55, crouch);
-      mixTo('wepRx', 1.25, crouch);
+      mixTo('wepRx', 1.40, crouch); mixTo('wepOffX', 0, crouch); mixTo('wepOffY', -0.264, crouch); mixTo('wepOffZ', 0.018, crouch);
       mixTo('lShRx', 0.35, crouch); mixTo('lShRy', 0.05, crouch); mixTo('lShRz', 0.35, crouch); mixTo('lElbRx', -0.60, crouch);
-      mixTo('shieldRx', 0.60, crouch);
+      mixTo('shieldRx', 0.55, crouch);
       T.squashAdd += 0.06 * crouch;
     }
     if (raise > 0.001) {
@@ -863,9 +864,9 @@
       mixTo('spineRx', -0.30, raise); mixTo('spineRy', 0.06, raise); mixTo('spineRz', 0.0, raise);
       mixTo('headRx', 0.22, raise); mixTo('headRy', 0, raise); mixTo('headRz', 0, raise);
       mixTo('rShRx', -2.60, raise); mixTo('rShRy', 0.12, raise); mixTo('rShRz', -0.14, raise); mixTo('rElbRx', -0.62, raise); mixTo('rElbRz', 0, raise);
-      mixTo('wepRx', 2.62, raise); mixTo('wepRy', 0.10, raise); mixTo('wepRz', 0, raise);
+      mixTo('wepRx', 2.62, raise); mixTo('wepRy', 0.10, raise); mixTo('wepRz', 0.10, raise);
       mixTo('lShRx', -2.52, raise); mixTo('lShRy', -0.28, raise); mixTo('lShRz', -0.10, raise); mixTo('lElbRx', -0.72, raise); mixTo('lElbRz', 0, raise);
-      mixTo('shieldRx', 0.50, raise); mixTo('shieldRy', 0.20, raise); mixTo('shieldRz', -0.06, raise);
+      mixTo('shieldRx', 1.25, raise); mixTo('shieldRy', 0.25, raise); mixTo('shieldRz', -0.06, raise);
       T.stretchAdd += 0.05 * raise;
       T.rootPitchAdd += -0.10 * raise;
       T.cloakRx += 0.45 * raise;
@@ -876,9 +877,9 @@
       mixTo('rHipRx', -0.50, slamK); mixTo('rKneeRx', 1.12, slamK); mixTo('rHipRz', -0.16, slamK);
       mixTo('spineRx', 0.62, slamK); mixTo('spineRy', 0, slamK); mixTo('spineRz', 0, slamK); mixTo('headRx', 0.24, slamK);
       mixTo('rShRx', -0.55, slamK); mixTo('rShRy', 0.12, slamK); mixTo('rShRz', -0.04, slamK); mixTo('rElbRx', -0.20, slamK); mixTo('rElbRz', 0, slamK);
-      mixTo('wepRx', 2.98, slamK); mixTo('wepRy', 0.0, slamK); mixTo('wepRz', 0.0, slamK);
+      mixTo('wepRx', 2.92, slamK); mixTo('wepRy', 0.0, slamK); mixTo('wepRz', 0.06, slamK);
       mixTo('lShRx', -0.72, slamK); mixTo('lShRy', -0.10, slamK); mixTo('lShRz', -0.05, slamK); mixTo('lElbRx', -0.28, slamK); mixTo('lElbRz', 0, slamK);
-      mixTo('shieldRx', 0.70, slamK); mixTo('shieldRy', 0.42, slamK); mixTo('shieldRz', -0.06, slamK);
+      mixTo('shieldRx', 1.00, slamK); mixTo('shieldRy', 0.42, slamK); mixTo('shieldRz', -0.06, slamK);
       T.squashAdd += 0.10 * slamK;
       T.rootPitchAdd += 0.08 * slamK;
       T.cloakRx += 0.25 * slamK;
@@ -925,8 +926,8 @@
       // bow arm drawn downward across the body; off hand trails/grabs string
       mixTo('lShRx', -1.05, tuck); mixTo('lShRy', -0.15, tuck); mixTo('lShRz', 0.30, tuck); mixTo('lElbRx', -1.25, tuck); mixTo('lElbRz', 0, tuck);
       mixTo('rShRx', -0.95, tuck); mixTo('rShRy', 0.45, tuck); mixTo('rShRz', 0.42, tuck); mixTo('rElbRx', -1.55, tuck); mixTo('rElbRz', 0, tuck);
-      mixTo('wepRx', 2.05, tuck); mixTo('wepRy', 0.0, tuck); mixTo('wepRz', 0.0, tuck);
-      mixTo('wepOffX', 0, tuck); mixTo('wepOffY', -0.264, tuck); mixTo('wepOffZ', 0.03, tuck);
+      mixTo('wepRx', 2.38, tuck); mixTo('wepRy', 0.0, tuck); mixTo('wepRz', -0.12, tuck);
+      mixTo('wepOffX', 0, tuck); mixTo('wepOffY', -0.264, tuck); mixTo('wepOffZ', 0.018, tuck);
       T.cloakRx += 0.50 * tuck;
     }
     if (lunge > 0.001) {
@@ -937,7 +938,7 @@
       mixTo('headRy', 0.34, lunge); mixTo('headRx', 0.02, lunge); mixTo('headRz', 0, lunge);
       mixTo('lShRx', -0.72, lunge); mixTo('lShRy', 0.40, lunge); mixTo('lShRz', 0.24, lunge); mixTo('lElbRx', -0.45, lunge); mixTo('lElbRz', 0, lunge);
       mixTo('rShRx', 0.35, lunge); mixTo('rShRy', -0.15, lunge); mixTo('rShRz', -0.35, lunge); mixTo('rElbRx', -0.55, lunge); mixTo('rElbRz', 0, lunge);
-      mixTo('wepRx', 1.75, lunge); mixTo('wepRy', 0.0, lunge); mixTo('wepRz', 0.0, lunge);
+      mixTo('wepRx', 1.25, lunge); mixTo('wepRy', 0.0, lunge); mixTo('wepRz', -0.08, lunge);
       T.squashAdd += 0.08 * lunge;
       T.cloakRx += 0.25 * lunge;
     }
@@ -965,10 +966,10 @@
     mixTo('spineRx', 0.26, kIn); mixTo('spineRy', -0.34 + 0.08 * wob, kIn); mixTo('spineRz', 0.06 + 0.03 * wob, kIn);
     mixTo('headRx', -0.10, kIn); mixTo('headRy', 0.28 - 0.06 * wob, kIn); mixTo('headRz', -0.04, kIn);
     mixTo('rShRx', -0.16, kIn); mixTo('rShRy', 0.42, kIn); mixTo('rShRz', -1.40, kIn); mixTo('rElbRx', -0.14, kIn); mixTo('rElbRz', -0.05, kIn);
-    mixTo('wepRx', 0.20, kIn); mixTo('wepRy', 0.12, kIn); mixTo('wepRz', 2.85, kIn);
-    mixTo('wepOffX', 0, kIn); mixTo('wepOffY', -0.264, kIn); mixTo('wepOffZ', 0.03, kIn);
+    mixTo('wepRx', 0.22, kIn); mixTo('wepRy', 0.08, kIn); mixTo('wepRz', 2.95, kIn);
+    mixTo('wepOffX', 0, kIn); mixTo('wepOffY', -0.264, kIn); mixTo('wepOffZ', 0.018, kIn);
     mixTo('lShRx', -0.95, kIn); mixTo('lShRy', -0.36, kIn); mixTo('lShRz', -0.44, kIn); mixTo('lElbRx', -1.96, kIn); mixTo('lElbRz', -0.10, kIn);
-    mixTo('shieldRx', 0.42, kIn); mixTo('shieldRy', 0.30, kIn); mixTo('shieldRz', -0.08, kIn);
+    mixTo('shieldRx', 1.65, kIn); mixTo('shieldRy', 0.30, kIn); mixTo('shieldRz', -0.08, kIn);
     T.cloakRx += (0.95 + 0.26 * Math.sin(rig.whirlSpin + 0.6)) * kIn;
     T.cloakRz += 0.45 * Math.sin(rig.whirlSpin + 1.0) * kIn;
     T.squashAdd += 0.02 * kIn;
@@ -993,10 +994,10 @@
           bl('pelvisY', 0.90, 0.62, w, s, rec); bl('pelvisZ', -0.03, 0.10, w, s, rec); bl('pelvisRx', -0.10, 0.16, w, s, rec); bl('pelvisRy', -0.04, 0.0, w, s, rec);
           bl('rShRx', -2.60, -0.60, w, s, rec); bl('rShRy', 0.10, 0.10, w, s, rec); bl('rShRz', -0.16, -0.05, w, s, rec); bl('rElbRx', -0.62, -0.20, w, s, rec); bl('rElbRz', 0, 0, w, s, rec);
           bl('lShRx', -2.52, -0.72, w, s, rec); bl('lShRy', -0.26, -0.10, w, s, rec); bl('lShRz', -0.08, -0.05, w, s, rec); bl('lElbRx', -0.70, -0.26, w, s, rec); bl('lElbRz', 0, 0, w, s, rec);
-          bl('wepRx', 2.62, 2.98, w, s, rec); bl('wepRy', 0.10, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+          bl('wepRx', 2.62, 2.85, w, s, rec); bl('wepRy', 0.10, 0.0, w, s, rec); bl('wepRz', 0.08, 0.06, w, s, rec);
           bl('lHipRx', -0.22, -0.92, w, s, rec); bl('lKneeRx', 0.34, 1.26, w, s, rec); bl('lHipRz', 0.10, 0.16, w, s, rec);
           bl('rHipRx', -0.18, -0.50, w, s, rec); bl('rKneeRx', 0.30, 1.12, w, s, rec); bl('rHipRz', -0.10, -0.16, w, s, rec);
-          bl('shieldRx', 0.62, 0.70, w, s, rec); bl('shieldRy', 0.44, 0.30, w, s, rec);
+          bl('shieldRx', 1.20, 1.00, w, s, rec); bl('shieldRy', 0.44, 0.30, w, s, rec);
           const act = 1 - rec;
           T.rootPitchAdd += -0.10 * w * (1 - s) * act + 0.08 * s * act;
           T.stretchAdd += 0.06 * w * (1 - s) * act;
@@ -1013,11 +1014,11 @@
           bl('pelvisRy', 0.18, -0.20, w, s, rec); bl('pelvisY', 0.82, 0.76, w, s, rec); bl('pelvisZ', -0.02, 0.08, w, s, rec);
           bl('rShRx', -1.12, -1.02, w, s, rec); bl('rShRy', 1.02, -1.05, w, s, rec); bl('rShRz', 0.30, -0.62, w, s, rec);
           bl('rElbRx', -1.52, -0.24, w, s, rec); bl('rElbRz', 0.10, -0.10, w, s, rec);
-          bl('wepRx', 2.95, 2.72, w, s, rec); bl('wepRy', 0.25, -0.30, w, s, rec); bl('wepRz', 0.10, -0.10, w, s, rec);
+          bl('wepRx', 2.95, 2.83, w, s, rec); bl('wepRy', 0.25, -0.30, w, s, rec); bl('wepRz', 0.12, 0.22, w, s, rec);
           bl('lShRx', -0.38, -0.52, w, s, rec); bl('lShRy', -0.10, 0.05, w, s, rec); bl('lShRz', 0.52, 0.26, w, s, rec); bl('lElbRx', -0.82, -0.95, w, s, rec);
           bl('lHipRx', -0.46, -0.40, w, s, rec); bl('lKneeRx', 0.62, 0.72, w, s, rec); bl('lHipRz', 0.12, 0.10, w, s, rec);
           bl('rHipRx', 0.20, -0.30, w, s, rec); bl('rKneeRx', 0.34, 0.55, w, s, rec); bl('rHipRz', -0.12, -0.14, w, s, rec);
-          bl('shieldRx', 0.65, 0.55, w, s, rec); bl('shieldRy', 0.46, 0.56, w, s, rec);
+          bl('shieldRx', 1.15, 1.38, w, s, rec); bl('shieldRy', 0.46, 0.56, w, s, rec);
           T.cloakRx += 0.25 * w + 0.32 * (1 - rec) * s;
           T.cloakRz += 0.22 * s * (1 - rec);
           T.stretchAdd += 0.02 * s * (1 - rec);
@@ -1031,11 +1032,11 @@
           bl('pelvisRy', -0.16, 0.20, w, s, rec); bl('pelvisY', 0.83, 0.74, w, s, rec); bl('pelvisZ', -0.04, 0.12, w, s, rec);
           bl('rShRx', -1.62, -0.56, w, s, rec); bl('rShRy', -0.82, 1.00, w, s, rec); bl('rShRz', -0.86, -0.10, w, s, rec);
           bl('rElbRx', -1.30, -0.18, w, s, rec); bl('rElbRz', -0.15, 0.10, w, s, rec);
-          bl('wepRx', 2.72, 2.95, w, s, rec); bl('wepRy', -0.25, 0.25, w, s, rec); bl('wepRz', -0.10, 0.15, w, s, rec);
+          bl('wepRx', 2.72, 2.65, w, s, rec); bl('wepRy', -0.25, 0.25, w, s, rec); bl('wepRz', 0.18, 0.16, w, s, rec);
           bl('lShRx', -0.80, -0.14, w, s, rec); bl('lShRy', -0.24, 0.10, w, s, rec); bl('lShRz', 0.26, 0.42, w, s, rec); bl('lElbRx', -1.10, -0.58, w, s, rec);
           bl('lHipRx', -0.28, -0.72, w, s, rec); bl('lKneeRx', 0.42, 0.86, w, s, rec); bl('lHipRz', 0.10, 0.08, w, s, rec);
           bl('rHipRx', 0.14, 0.36, w, s, rec); bl('rKneeRx', 0.30, 0.26, w, s, rec); bl('rHipRz', -0.12, -0.10, w, s, rec);
-          bl('shieldRx', 0.66, 0.56, w, s, rec); bl('shieldRy', 0.44, 0.34, w, s, rec);
+          bl('shieldRx', 1.55, 0.72, w, s, rec); bl('shieldRy', 0.44, 0.34, w, s, rec);
           T.cloakRx += 0.22 * w + 0.32 * (1 - rec) * s;
           T.cloakRz += -0.20 * s * (1 - rec);
           if (p > 0.25 && p < 0.64) { T.swingTrail = 1; T.trailColor = COL_STEEL; }
@@ -1058,8 +1059,8 @@
         bl('rElbRx', -1.90, -0.52, w, s, rec); bl('rElbRz', 0.0, -0.16, w, s, rec);
         bl('lShRx', -0.65, 0.18, w, s, rec); bl('lShRy', -0.38, 0.20, w, s, rec); bl('lShRz', -0.24, 1.36, w, s, rec);
         bl('lElbRx', -1.85, -0.52, w, s, rec); bl('lElbRz', 0.0, 0.16, w, s, rec);
-        bl('wepRx', 2.90, 1.55, w, s, rec); bl('wepRy', 0.15, 0.10, w, s, rec); bl('wepRz', 0.25, -0.15, w, s, rec);
-        bl('shieldRx', 0.75, 0.50, w, s, rec); bl('shieldRy', 0.52, 0.25, w, s, rec); bl('shieldRz', 0.0, -0.25, w, s, rec);
+        bl('wepRx', 2.90, 1.55, w, s, rec); bl('wepRy', 0.15, 0.10, w, s, rec); bl('wepRz', 0.25, 0.28, w, s, rec);
+        bl('shieldRx', 1.65, 0.42, w, s, rec); bl('shieldRy', 0.52, 0.35, w, s, rec); bl('shieldRz', 0.0, -0.18, w, s, rec);
         T.pelvisY += tremor * 0.5; T.spineRx += tremor; T.rShRx += tremor * 1.5; T.lShRx -= tremor * 1.5;
         T.stretchAdd += 0.05 * hold;
         T.squashAdd += 0.06 * w * (1 - s) * (1 - rec);
@@ -1079,10 +1080,10 @@
         bl('pelvisY', 0.92, 0.58, w, s, rec); bl('pelvisZ', -0.05, 0.12, w, s, rec); bl('pelvisRx', -0.12, 0.14, w, s, rec); bl('pelvisRy', 0, 0, w, s, rec);
         bl('rShRx', -2.85, -0.42, w, s, rec); bl('rShRy', 0.10, 0.0, w, s, rec); bl('rShRz', -0.15, 0.05, w, s, rec); bl('rElbRx', -0.70, -0.15, w, s, rec); bl('rElbRz', 0, 0, w, s, rec);
         bl('lShRx', -2.75, -0.50, w, s, rec); bl('lShRy', -0.20, 0.0, w, s, rec); bl('lShRz', -0.10, -0.05, w, s, rec); bl('lElbRx', -0.75, -0.18, w, s, rec); bl('lElbRz', 0, 0, w, s, rec);
-        bl('wepRx', 2.88, 2.92, w, s, rec); bl('wepRy', 0.12, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+        bl('wepRx', 2.88, 2.82, w, s, rec); bl('wepRy', 0.12, 0.0, w, s, rec); bl('wepRz', 0.06, 0.06, w, s, rec);
         bl('lHipRx', -0.10, -1.00, w, s, rec); bl('lKneeRx', 0.14, 1.30, w, s, rec); bl('lHipRz', 0.10, 0.20, w, s, rec);
         bl('rHipRx', -0.10, -0.52, w, s, rec); bl('rKneeRx', 0.14, 1.15, w, s, rec); bl('rHipRz', -0.10, -0.20, w, s, rec);
-        bl('shieldRx', 0.62, 0.72, w, s, rec); bl('shieldRy', 0.40, 0.30, w, s, rec);
+        bl('shieldRx', 1.40, 0.72, w, s, rec); bl('shieldRy', 0.40, 0.30, w, s, rec);
         const act = 1 - rec;
         T.rootPitchAdd += -0.07 * w * (1 - s) * act + 0.08 * s * act;
         T.stretchAdd += 0.07 * w * (1 - s) * act;
@@ -1105,9 +1106,9 @@
         bl('lHipRx', -1.05, -0.05, w, s, rec); bl('lKneeRx', 1.15, 0.06, w, s, rec); bl('lHipRz', 0.10, 0.12, w, s, rec); bl('lHipRy', -0.10, -0.05, w, s, rec);
         bl('rHipRx', 0.15, 0.08, w, s, rec); bl('rKneeRx', 1.65, 0.06, w, s, rec); bl('rHipRz', -0.10, -0.12, w, s, rec); bl('rHipRy', 0.10, 0.05, w, s, rec);
         bl('rShRx', -0.62, -2.95, w, s, rec); bl('rShRy', 0.45, 0.10, w, s, rec); bl('rShRz', 0.30, -0.18, w, s, rec); bl('rElbRx', -1.95, -0.10, w, s, rec); bl('rElbRz', 0, 0, w, s, rec);
-        bl('wepRx', 2.85, 2.95, w, s, rec); bl('wepRy', 0.10, 0.0, w, s, rec); bl('wepRz', 0.15, 0.0, w, s, rec);
+        bl('wepRx', 2.85, 3.05, w, s, rec); bl('wepRy', 0.10, 0.0, w, s, rec); bl('wepRz', 0.15, 0.06, w, s, rec);
         bl('lShRx', -0.70, 0.10, w, s, rec); bl('lShRy', -0.30, 0.15, w, s, rec); bl('lShRz', -0.15, 0.95, w, s, rec); bl('lElbRx', -1.80, -0.38, w, s, rec); bl('lElbRz', 0.0, 0.15, w, s, rec);
-        bl('shieldRx', 0.62, 0.50, w, s, rec); bl('shieldRy', 0.46, 0.35, w, s, rec);
+        bl('shieldRx', 1.55, 0.36, w, s, rec); bl('shieldRy', 0.46, 0.35, w, s, rec);
         T.stretchAdd += 0.06 * hold;
         T.squashAdd += 0.08 * w * (1 - s) * (1 - rec);
         T.rootYOff += 0.06 * hold;
@@ -1148,7 +1149,8 @@
         // draw hand (right): pull to cheek -> snap open & follow-through
         bl('rShRx', -1.28, -0.88, w, s, rec); bl('rShRy', longDraw ? 0.34 : 0.22, longDraw ? -0.62 : -0.46, w, s, rec);
         bl('rShRz', longDraw ? 0.70 : 0.62, 0.06, w, s, rec); bl('rElbRx', longDraw ? -2.35 : -2.15, longDraw ? -0.26 : -0.44, w, s, rec); bl('rElbRz', 0.10, 0.0, w, s, rec);
-        bl('wepRx', 1.55, 1.62, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+        bl('wepRx', 1.55, 1.55, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+        bl('wepOffX', 0, 0, w, s, rec); bl('wepOffY', -0.264, -0.264, w, s, rec); bl('wepOffZ', 0.018, 0.018, w, s, rec);
         bl('lHipRx', -0.34, -0.22, w, s, rec); bl('lKneeRx', 0.40, 0.30, w, s, rec); bl('lHipRz', 0.10, 0.08, w, s, rec);
         bl('rHipRx', longDraw ? 0.30 : 0.22, 0.18, w, s, rec); bl('rKneeRx', 0.30, 0.22, w, s, rec); bl('rHipRz', -0.14, -0.14, w, s, rec);
         T.rShRx += trem; T.rShRy += trem * 0.9; T.rElbRx -= trem * 1.4; T.lShRx += trem * 0.5;
@@ -1169,7 +1171,8 @@
         bl('pelvisRy', -0.26, 0.06, w, s, rec); bl('pelvisY', 0.82, 0.84, w, s, rec); bl('pelvisZ', -0.02, 0.04, w, s, rec);
         bl('lShRx', -1.36, -1.30, w, s, rec); bl('lShRy', 0.28, 0.92, w, s, rec); bl('lShRz', 0.24, 0.36, w, s, rec); bl('lElbRx', -0.08, -0.14, w, s, rec);
         bl('rShRx', -1.34, -0.94, w, s, rec); bl('rShRy', 0.30, -0.52, w, s, rec); bl('rShRz', 0.68, 0.08, w, s, rec); bl('rElbRx', -2.26, -0.52, w, s, rec); bl('rElbRz', 0.10, 0.0, w, s, rec);
-        bl('wepRx', 1.55, 1.50, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec); bl('wepRz', -0.15, 0.38, w, s, rec);
+        bl('wepRx', 1.48, 1.48, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec); bl('wepRz', -0.18, -0.32, w, s, rec);
+        bl('wepOffX', 0, 0, w, s, rec); bl('wepOffY', -0.264, -0.264, w, s, rec); bl('wepOffZ', 0.018, 0.018, w, s, rec);
         bl('lHipRx', -0.34, -0.28, w, s, rec); bl('lKneeRx', 0.42, 0.36, w, s, rec); bl('lHipRz', 0.12, 0.10, w, s, rec);
         bl('rHipRx', 0.24, 0.22, w, s, rec); bl('rKneeRx', 0.30, 0.26, w, s, rec); bl('rHipRz', -0.14, -0.14, w, s, rec);
         T.spineRz += -0.06 * sweep * (1 - rec); T.headRz += 0.04 * sweep * (1 - rec);
@@ -1193,7 +1196,8 @@
         bl('headRy', 0.60, 0.44, w, s, rec); bl('headRx', 0.0, -0.10, w, s, rec); bl('headRz', -0.06, 0.0, w, s, rec);
         bl('lShRx', -1.46, -1.58, w, s, rec); bl('lShRy', 0.56, 0.42, w, s, rec); bl('lShRz', 0.10, 0.14, w, s, rec); bl('lElbRx', -0.05, -0.32, w, s, rec);
         bl('rShRx', -1.36, -0.62, w, s, rec); bl('rShRy', 0.32, -0.62, w, s, rec); bl('rShRz', 0.66, 0.02, w, s, rec); bl('rElbRx', -2.30, -0.30, w, s, rec); bl('rElbRz', 0.10, 0.0, w, s, rec);
-        bl('wepRx', 1.55, 1.66, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec);
+        bl('wepRx', 1.53, 1.92, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+        bl('wepOffX', 0, 0, w, s, rec); bl('wepOffY', -0.264, -0.264, w, s, rec); bl('wepOffZ', 0.018, 0.018, w, s, rec);
         bl('lHipRx', -0.86, -0.80, w, s, rec); bl('lKneeRx', 1.10, 1.04, w, s, rec); bl('lHipRz', 0.20, 0.18, w, s, rec);
         bl('rHipRx', 0.14, 0.20, w, s, rec); bl('rKneeRx', 0.95, 0.88, w, s, rec); bl('rHipRz', -0.20, -0.18, w, s, rec); bl('rHipRy', 0.22, 0.20, w, s, rec);
         T.rShRx += trem; T.rShRy += trem; T.rElbRx -= trem * 1.5; T.spineRx += trem * 0.6; T.lShRx += trem * 0.4;
@@ -1214,7 +1218,8 @@
         bl('lHipRx', -0.95, -0.88, w, s, rec); bl('lKneeRx', 1.35, 1.28, w, s, rec); bl('lHipRz', 0.16, 0.16, w, s, rec);
         bl('rHipRx', -0.55, -0.48, w, s, rec); bl('rKneeRx', 1.20, 1.12, w, s, rec); bl('rHipRz', -0.16, -0.16, w, s, rec);
         bl('lShRx', -0.36, -0.10, w, s, rec); bl('lShRy', 0.10, 0.15, w, s, rec); bl('lShRz', 0.55, 0.62, w, s, rec); bl('lElbRx', -0.55, -0.35, w, s, rec);
-        bl('wepRx', 1.35, 1.45, w, s, rec); bl('wepRz', 0.20, 0.0, w, s, rec);
+        bl('wepRx', 0.98, 0.55, w, s, rec); bl('wepRz', -0.18, -0.14, w, s, rec);
+        bl('wepOffX', 0, 0, w, s, rec); bl('wepOffY', -0.264, -0.264, w, s, rec); bl('wepOffZ', 0.018, 0.018, w, s, rec);
         bl('rShRx', 0.55, -0.86, w, s, rec); bl('rShRy', -0.10, 0.30, w, s, rec); bl('rShRz', -0.30, -0.06, w, s, rec); bl('rElbRx', -0.45, -0.15, w, s, rec); bl('rElbRz', 0.0, 0.20, w, s, rec);
         T.squashAdd += 0.10 * w * (1 - s) * (1 - rec) + 0.06 * s * (1 - rec);
         T.cloakRx += 0.15 * w * (1 - s) + 0.20 * s * (1 - rec);
@@ -1233,7 +1238,8 @@
         bl('spineRx', -0.30, -0.42, w, s, rec); bl('spineRy', -0.50, -0.38, w, s, rec); bl('spineRz', 0.04, -0.02, w, s, rec);
         bl('headRx', -0.42, -0.54, w, s, rec); bl('headRy', 0.42, 0.34, w, s, rec);
         bl('lShRx', -2.25, -2.46, w, s, rec); bl('lShRy', 0.28, 0.24, w, s, rec); bl('lShRz', 0.22, 0.26, w, s, rec); bl('lElbRx', -0.20, -0.06, w, s, rec);
-        bl('wepRx', 1.72, 1.80, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec);
+        bl('wepRx', 1.72, 1.80, w, s, rec); bl('wepRy', 0.0, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+        bl('wepOffX', 0, 0, w, s, rec); bl('wepOffY', -0.264, -0.264, w, s, rec); bl('wepOffZ', 0.018, 0.018, w, s, rec);
         bl('rShRx', -1.76, -1.46, w, s, rec); bl('rShRy', 0.28, -0.36, w, s, rec); bl('rShRz', 0.58, 0.16, w, s, rec); bl('rElbRx', -2.05, -0.66, w, s, rec);
         bl('lHipRx', -0.30, -0.08, w, s, rec); bl('lKneeRx', 0.42, 0.10, w, s, rec); bl('lHipRz', 0.12, 0.10, w, s, rec);
         bl('rHipRx', 0.22, 0.14, w, s, rec); bl('rKneeRx', 0.34, 0.10, w, s, rec); bl('rHipRz', -0.12, -0.10, w, s, rec);
@@ -1255,11 +1261,11 @@
           bl('headRy', 0.26, -0.28, w, s, rec); bl('headRx', 0.0, 0.02, w, s, rec);
           bl('pelvisRy', -0.12, 0.16, w, s, rec); bl('pelvisY', 0.85, 0.84, w, s, rec); bl('pelvisZ', -0.02, 0.05, w, s, rec);
           bl('rShRx', -0.82, -0.55, w, s, rec); bl('rShRy', 0.25, -0.55, w, s, rec); bl('rShRz', 0.15, -0.72, w, s, rec); bl('rElbRx', -1.05, -0.85, w, s, rec); bl('rElbRz', 0.0, -0.10, w, s, rec);
-          bl('wepRx', 1.85, 2.35, w, s, rec); bl('wepRy', -0.20, 0.15, w, s, rec); bl('wepRz', 0.0, -0.35, w, s, rec);
+          bl('wepRx', 2.05, 2.15, w, s, rec); bl('wepRy', -0.14, 0.12, w, s, rec); bl('wepRz', 0.18, 0.26, w, s, rec);
           bl('lShRx', -0.50, -1.34, w, s, rec); bl('lShRy', 0.35, -0.25, w, s, rec); bl('lShRz', 0.70, 0.04, w, s, rec); bl('lElbRx', -1.35, -0.16, w, s, rec); bl('lElbRz', 0.0, -0.28, w, s, rec);
           bl('lHipRx', -0.16, -0.30, w, s, rec); bl('lKneeRx', 0.22, 0.38, w, s, rec); bl('lHipRz', 0.10, 0.08, w, s, rec);
           bl('rHipRx', 0.10, 0.16, w, s, rec); bl('rKneeRx', 0.16, 0.20, w, s, rec); bl('rHipRz', -0.10, -0.10, w, s, rec);
-          bl('wepOffZ', 0.04, 0.06, w, s, rec);
+          bl('wepOffZ', 0.018, 0.018, w, s, rec);
           T.cloakRx += 0.10 * w + 0.22 * s * (1 - rec);
           T.cloakRz += -0.16 * s * (1 - rec);
         } else if (combo === 2) {
@@ -1268,11 +1274,11 @@
           bl('headRy', -0.36, 0.34, w, s, rec); bl('headRx', 0.0, 0.04, w, s, rec);
           bl('pelvisRy', 0.18, -0.20, w, s, rec); bl('pelvisY', 0.82, 0.82, w, s, rec); bl('pelvisZ', -0.03, 0.09, w, s, rec);
           bl('rShRx', -1.55, -1.62, w, s, rec); bl('rShRy', -0.62, 0.24, w, s, rec); bl('rShRz', -0.45, -0.10, w, s, rec); bl('rElbRx', -1.55, -0.08, w, s, rec); bl('rElbRz', -0.15, 0.0, w, s, rec);
-          bl('wepRx', 2.55, 3.14, w, s, rec); bl('wepRy', 0.20, -0.15, w, s, rec); bl('wepRz', -0.25, 0.32, w, s, rec);
+          bl('wepRx', 3.25, 2.85, w, s, rec); bl('wepRy', 0.12, -0.10, w, s, rec); bl('wepRz', 0.14, 0.16, w, s, rec);
           bl('lShRx', -0.75, -0.95, w, s, rec); bl('lShRy', 0.55, -0.45, w, s, rec); bl('lShRz', 0.75, 0.12, w, s, rec); bl('lElbRx', -0.65, -0.35, w, s, rec); bl('lElbRz', 0.0, 0.35, w, s, rec);
           bl('lHipRx', -0.22, -0.42, w, s, rec); bl('lKneeRx', 0.30, 0.52, w, s, rec); bl('lHipRz', 0.10, 0.08, w, s, rec);
           bl('rHipRx', 0.12, 0.26, w, s, rec); bl('rKneeRx', 0.20, 0.24, w, s, rec); bl('rHipRz', -0.10, -0.10, w, s, rec);
-          bl('wepOffZ', 0.04, 0.11, w, s, rec);
+          bl('wepOffZ', 0.018, 0.018, w, s, rec);
           T.cloakRx += 0.12 * w + 0.30 * s * (1 - rec);
           T.cloakRz += 0.18 * s * (1 - rec);
         } else {
@@ -1281,11 +1287,11 @@
           bl('headRy', -0.28, 0.30, w, s, rec); bl('headRx', 0.0, 0.03, w, s, rec);
           bl('pelvisRy', 0.12, -0.16, w, s, rec); bl('pelvisY', 0.85, 0.84, w, s, rec); bl('pelvisZ', -0.02, 0.07, w, s, rec);
           bl('rShRx', -0.95, -1.42, w, s, rec); bl('rShRy', -0.55, 0.30, w, s, rec); bl('rShRz', -0.52, -0.06, w, s, rec); bl('rElbRx', -1.75, -0.14, w, s, rec); bl('rElbRz', -0.15, 0.0, w, s, rec);
-          bl('wepRx', 2.35, 3.10, w, s, rec); bl('wepRy', 0.25, -0.12, w, s, rec); bl('wepRz', -0.30, 0.22, w, s, rec);
+          bl('wepRx', 2.85, 2.68, w, s, rec); bl('wepRy', 0.12, -0.08, w, s, rec); bl('wepRz', 0.12, 0.16, w, s, rec);
           bl('lShRx', -0.60, -1.18, w, s, rec); bl('lShRy', 0.45, -0.42, w, s, rec); bl('lShRz', 0.62, 0.08, w, s, rec); bl('lElbRx', -0.72, -0.42, w, s, rec); bl('lElbRz', 0.0, 0.30, w, s, rec);
           bl('lHipRx', -0.18, -0.34, w, s, rec); bl('lKneeRx', 0.24, 0.42, w, s, rec); bl('lHipRz', 0.10, 0.08, w, s, rec);
           bl('rHipRx', 0.12, 0.20, w, s, rec); bl('rKneeRx', 0.18, 0.22, w, s, rec); bl('rHipRz', -0.10, -0.10, w, s, rec);
-          bl('wepOffZ', 0.04, 0.09, w, s, rec);
+          bl('wepOffZ', 0.018, 0.018, w, s, rec);
           T.cloakRx += 0.10 * w + 0.25 * s * (1 - rec);
           T.cloakRz += 0.15 * s * (1 - rec);
         }
@@ -1305,7 +1311,7 @@
         bl('spineRx', -0.22, 0.16, w, s, rec); bl('spineRy', 0.10, 0.26, w, s, rec); bl('spineRz', -0.04, -0.06, w, s, rec);
         bl('headRx', -0.36, -0.18, w, s, rec); bl('headRy', -0.05, 0.12, w, s, rec);
         bl('rShRx', -2.75, -2.62, w, s, rec); bl('rShRy', 0.08, 0.05, w, s, rec); bl('rShRz', -0.20, -0.26, w, s, rec); bl('rElbRx', -0.25, -0.18, w, s, rec);
-        bl('wepRx', 3.00, 2.85, w, s, rec); bl('wepRy', 0.10, 0.08, w, s, rec); bl('wepRz', 0.05, 0.0, w, s, rec);
+        bl('wepRx', 3.05, 3.15, w, s, rec); bl('wepRy', 0.08, 0.06, w, s, rec); bl('wepRz', 0.12, 0.10, w, s, rec);
         bl('lShRx', -0.75, -1.44, w, s, rec); bl('lShRy', -0.30, -0.10, w, s, rec); bl('lShRz', 0.10, -0.02, w, s, rec); bl('lElbRx', -1.85, -0.08, w, s, rec); bl('lElbRz', 0.0, -0.20, w, s, rec);
         bl('lHipRx', -0.14, -0.20, w, s, rec); bl('lKneeRx', 0.20, 0.30, w, s, rec); bl('lHipRz', 0.14, 0.14, w, s, rec);
         bl('rHipRx', -0.10, 0.12, w, s, rec); bl('rKneeRx', 0.18, 0.24, w, s, rec); bl('rHipRz', -0.14, -0.14, w, s, rec);
@@ -1327,7 +1333,7 @@
         bl('spineRx', 0.32, -0.18, w, s, rec); bl('spineRy', -0.18, 0.32, w, s, rec); bl('spineRz', 0.05, -0.08, w, s, rec);
         bl('headRx', 0.25, -0.16, w, s, rec); bl('headRy', 0.10, -0.22, w, s, rec);
         bl('rShRx', -0.72, -1.25, w, s, rec); bl('rShRy', 0.35, -0.85, w, s, rec); bl('rShRz', 0.25, -0.72, w, s, rec); bl('rElbRx', -1.85, -0.45, w, s, rec);
-        bl('wepRx', 3.05, 2.20, w, s, rec); bl('wepRy', 0.20, 0.25, w, s, rec); bl('wepRz', 0.20, -0.30, w, s, rec);
+        bl('wepRx', 2.75, 2.35, w, s, rec); bl('wepRy', 0.14, 0.12, w, s, rec); bl('wepRz', 0.18, 0.24, w, s, rec);
         bl('lShRx', -0.80, -0.85, w, s, rec); bl('lShRy', -0.25, 0.60, w, s, rec); bl('lShRz', -0.10, 1.15, w, s, rec); bl('lElbRx', -1.75, -0.42, w, s, rec); bl('lElbRz', 0.0, 0.20, w, s, rec);
         bl('lHipRx', -0.62, -0.16, w, s, rec); bl('lKneeRx', 0.95, 0.24, w, s, rec); bl('lHipRz', 0.12, 0.10, w, s, rec); bl('lHipRy', -0.06, -0.12, w, s, rec);
         bl('rHipRx', -0.46, 0.22, w, s, rec); bl('rKneeRx', 0.88, 0.30, w, s, rec); bl('rHipRz', -0.12, -0.20, w, s, rec); bl('rHipRy', 0.06, 0.20, w, s, rec);
@@ -1350,7 +1356,7 @@
         bl('spineRx', 0.36, -0.30, w, s, rec); bl('spineRy', 0.0, 0.0, w, s, rec); bl('spineRz', 0.0, 0.0, w, s, rec);
         bl('headRx', 0.22, -0.34, w, s, rec); bl('headRy', 0.0, 0.0, w, s, rec); bl('headRz', 0, 0, w, s, rec);
         bl('rShRx', -0.80, -0.25, w, s, rec); bl('rShRy', 0.42, 0.15, w, s, rec); bl('rShRz', 0.35, -1.45, w, s, rec); bl('rElbRx', -1.95, -0.12, w, s, rec); bl('rElbRz', 0.0, -0.10, w, s, rec);
-        bl('wepRx', 3.05, 2.60, w, s, rec); bl('wepRy', 0.25, 0.0, w, s, rec); bl('wepRz', 0.25, -0.15, w, s, rec);
+        bl('wepRx', 2.95, 1.45, w, s, rec); bl('wepRy', 0.16, 0.0, w, s, rec); bl('wepRz', 0.20, 0.30, w, s, rec);
         bl('lShRx', -0.85, -0.25, w, s, rec); bl('lShRy', -0.42, -0.15, w, s, rec); bl('lShRz', -0.30, 1.45, w, s, rec); bl('lElbRx', -1.90, -0.12, w, s, rec); bl('lElbRz', 0.0, 0.10, w, s, rec);
         bl('lHipRx', -0.60, -0.06, w, s, rec); bl('lKneeRx', 0.95, 0.08, w, s, rec); bl('lHipRz', 0.14, 0.22, w, s, rec);
         bl('rHipRx', -0.60, -0.06, w, s, rec); bl('rKneeRx', 0.95, 0.08, w, s, rec); bl('rHipRz', -0.14, -0.22, w, s, rec);
@@ -1377,7 +1383,7 @@
         bl('headRx', -0.50, 0.20, w, s, rec); bl('headRy', 0.0, 0.0, w, s, rec);
         bl('rShRx', -2.80, -0.58, w, s, rec); bl('rShRy', 0.15, 0.10, w, s, rec); bl('rShRz', -0.15, 0.02, w, s, rec); bl('rElbRx', -0.50, -0.18, w, s, rec);
         bl('lShRx', -2.70, -0.35, w, s, rec); bl('lShRy', -0.20, 0.20, w, s, rec); bl('lShRz', 0.05, 0.62, w, s, rec); bl('lElbRx', -0.55, -0.90, w, s, rec);
-        bl('wepRx', 2.92, 3.00, w, s, rec); bl('wepRy', 0.05, 0.0, w, s, rec); bl('wepRz', 0.0, 0.0, w, s, rec);
+        bl('wepRx', 3.30, 1.96, w, s, rec); bl('wepRy', 0.05, 0.0, w, s, rec); bl('wepRz', 0.08, 0.06, w, s, rec);
         bl('lHipRx', -0.18, -0.88, w, s, rec); bl('lKneeRx', 0.20, 1.15, w, s, rec); bl('lHipRz', 0.12, 0.18, w, s, rec);
         bl('rHipRx', 0.18, -0.45, w, s, rec); bl('rKneeRx', 0.16, 1.05, w, s, rec); bl('rHipRz', -0.12, -0.18, w, s, rec);
         T.spineRx += skyTrem + impVib; T.rShRx += skyTrem * 0.8 + impVib; T.lShRx += skyTrem + impVib; T.headRx += skyTrem * 0.4 + impVib * 0.6;
@@ -1399,7 +1405,7 @@
         mixTo('lHipRx', -0.24 + 0.06 * c2, w); mixTo('lKneeRx', 0.48 + 0.08 * s2, w); mixTo('lHipRz', 0.11, w); mixTo('lHipRy', -0.10, w);
         mixTo('rHipRx', -0.12 - 0.06 * c2, w); mixTo('rKneeRx', 0.38 - 0.08 * s2, w); mixTo('rHipRz', -0.11, w); mixTo('rHipRy', 0.10, w);
         mixTo('rShRx', -1.85 + 0.20 * s1, w); mixTo('rShRy', 0.55 * s2, w); mixTo('rShRz', -0.55 + 0.32 * c1, w); mixTo('rElbRx', -0.62 + 0.22 * c2, w); mixTo('rElbRz', 0.10 * s1, w);
-        mixTo('wepRx', 2.35 + 0.30 * c2, w); mixTo('wepRy', 0.32 * s2, w); mixTo('wepRz', 0.28 * s1, w);
+        mixTo('wepRx', 2.75 + 0.22 * c2, w); mixTo('wepRy', 0.22 * s2, w); mixTo('wepRz', 0.20 + 0.16 * s1, w);
         mixTo('lShRx', -1.22 + 0.22 * c1, w); mixTo('lShRy', -0.45 * s2, w); mixTo('lShRz', 0.55 + 0.30 * s2, w); mixTo('lElbRx', -0.55 + 0.20 * s1, w); mixTo('lElbRz', 0.15 * c1, w);
         T.rootYOff += 0.14 * w + 0.02 * Math.sin(timeVal * 3.2) * w;
         T.cloakRx += 0.55 * w + 0.16 * Math.sin(th) * w;
@@ -1457,22 +1463,22 @@
 
     pose.rElbRz = 0; pose.lElbRz = 0;
     if (isMage) {
-      // staff angled cleanly outward/low: amethyst orb never clips the title roof lintel
-      pose.rShRx = -0.22 + breath * 0.020; pose.rShRy = 0.18; pose.rShRz = -0.32 - slowShift * 0.015; pose.rElbRx = -0.76 - breath * 0.025;
-      pose.lShRx = -0.44 + breath * 0.015; pose.lShRy = -0.28; pose.lShRz = 0.12; pose.lElbRx = -0.88 + breath * 0.020;
-      pose.wepRx = 1.16; pose.wepRy = 0.12; pose.wepRz = 0.34; pose.wepOffX = 0.02; pose.wepOffY = -0.29; pose.wepOffZ = 0.04;
+      // right hand grips hero_twisted_staff mid-shaft: butt (-0.92) plants cleanly on dirt, orb glows clear above shoulder
+      pose.rShRx = -0.26 + breath * 0.020; pose.rShRy = -0.10; pose.rShRz = -0.26 - slowShift * 0.015; pose.rElbRx = -0.68 - breath * 0.025;
+      pose.lShRx = -0.36 + breath * 0.015; pose.lShRy = -0.18; pose.lShRz = 0.18; pose.lElbRx = -0.78 + breath * 0.020;
+      pose.wepRx = 1.04; pose.wepRy = 0.06; pose.wepRz = 0.34; pose.wepOffX = 0; pose.wepOffY = -0.264; pose.wepOffZ = 0.02;
       pose.shieldRx = 0.65; pose.shieldRy = 0.46; pose.shieldRz = -0.06;
     } else if (isWarrior) {
-      // D2R Campfire Warrior: right arm hangs relaxed/outward, sword points heroically down & out to his right side (never clips chest!)
-      pose.rShRx = -0.06 + breath * 0.020; pose.rShRy = -0.10; pose.rShRz = -0.34 - slowShift * 0.015; pose.rElbRx = -0.24 - breath * 0.022;
-      pose.lShRx = -0.28 + breath * 0.020; pose.lShRy = -0.18; pose.lShRz = 0.16; pose.lElbRx = -0.68 + breath * 0.025;
-      pose.wepRx = 2.15; pose.wepRy = -0.15; pose.wepRz = -0.26; pose.wepOffX = -0.02; pose.wepOffY = -0.264; pose.wepOffZ = 0.03;
-      pose.shieldRx = 0.80; pose.shieldRy = 0.34; pose.shieldRz = -0.06;
+      // D2R Campfire Warrior: right arm hangs at low-ready, blade points down-forward-outward (+wepRz clears right leg/hip!)
+      pose.rShRx = -0.10 + breath * 0.020; pose.rShRy = -0.12; pose.rShRz = -0.28 - slowShift * 0.015; pose.rElbRx = -0.22 - breath * 0.022;
+      pose.lShRx = -0.24 + breath * 0.020; pose.lShRy = 0.14; pose.lShRz = 0.26; pose.lElbRx = -0.58 + breath * 0.025;
+      pose.wepRx = 2.55; pose.wepRy = -0.12; pose.wepRz = 0.30; pose.wepOffX = 0; pose.wepOffY = -0.264; pose.wepOffZ = 0.018;
+      pose.shieldRx = 0.84; pose.shieldRy = 0.58; pose.shieldRz = -0.04;
     } else {
-      // archer watchful poised stance
-      pose.rShRx = -0.14 + breath * 0.020; pose.rShRy = 0.08; pose.rShRz = -0.18; pose.rElbRx = -0.34 - breath * 0.025;
-      pose.lShRx = -0.14 + breath * 0.015; pose.lShRy = -0.06; pose.lShRz = 0.14 + slowShift * 0.015; pose.lElbRx = -0.26 + breath * 0.020;
-      pose.wepRx = 1.15; pose.wepRy = 0; pose.wepRz = 0; pose.wepOffX = 0; pose.wepOffY = -0.264; pose.wepOffZ = 0.03;
+      // archer holds hero_recurve_bow in left hand (+X), right hand poised near hip/quiver
+      pose.rShRx = -0.16 + breath * 0.020; pose.rShRy = 0.06; pose.rShRz = -0.18; pose.rElbRx = -0.44 - breath * 0.025;
+      pose.lShRx = -0.24 + breath * 0.015; pose.lShRy = 0.12; pose.lShRz = 0.22 + slowShift * 0.015; pose.lElbRx = -0.42 + breath * 0.020;
+      pose.wepRx = 0.76; pose.wepRy = -0.14; pose.wepRz = -0.16; pose.wepOffX = 0; pose.wepOffY = -0.264; pose.wepOffZ = 0.018;
       pose.shieldRx = 0.65; pose.shieldRy = 0.46; pose.shieldRz = -0.06;
     }
 
@@ -1480,7 +1486,7 @@
     pose.cloakRx = 0.075 + Math.sin(timeVal * 2.1 + breathPhase * 0.5) * 0.022 + Math.sin(timeVal * 7.3 + 0.6) * 0.008 + (isArcher ? 0.015 : 0);
     pose.cloakRz = Math.sin(timeVal * 1.4 + 0.8) * 0.035 + Math.cos(timeVal * 5.2) * 0.010;
 
-    pose.bowInLeftHand = false;
+    pose.bowInLeftHand = isArcher;
     pose.isSwingTrailActive = false;
     pose.trailColorHint = null;
     sanitizeHeroPose(pose);
@@ -1778,15 +1784,15 @@
     pose.lElbRx = clamp(fin(rig.lElbRx.x, 0), -2.75, 0.20);
     pose.lElbRz = clamp(fin(rig.lElbRz.x, 0), -0.75, 0.75);
 
-    pose.wepRx = clamp(fin(rig.wepRx.x, 1.12), -1.20, 4.10);
+    pose.wepRx = clamp(fin(rig.wepRx.x, 1.78), -1.20, 4.10);
     pose.wepRy = clamp(fin(rig.wepRy.x, 0), -1.65, 1.65);
     pose.wepRz = clamp(fin(rig.wepRz.x, 0), -3.60, 3.60);
     pose.wepOffX = clamp(fin(rig.wepOffX.x, 0), -0.16, 0.16);
     pose.wepOffY = clamp(fin(rig.wepOffY.x, -0.264), -0.40, -0.16);
-    pose.wepOffZ = clamp(fin(rig.wepOffZ.x, 0.025), -0.12, 0.24);
-    pose.shieldRx = clamp(fin(rig.shieldRx.x, 0.65), 0.10, 1.10);
-    pose.shieldRy = clamp(fin(rig.shieldRy.x, 0.46), -0.35, 1.05);
-    pose.shieldRz = clamp(fin(rig.shieldRz.x, -0.06), -0.65, 0.55);
+    pose.wepOffZ = clamp(fin(rig.wepOffZ.x, 0.018), -0.12, 0.24);
+    pose.shieldRx = clamp(fin(rig.shieldRx.x, 1.22), -0.20, 1.85);
+    pose.shieldRy = clamp(fin(rig.shieldRy.x, 0.48), -0.35, 1.05);
+    pose.shieldRz = clamp(fin(rig.shieldRz.x, -0.04), -0.65, 0.55);
     pose.cloakRx = clamp(fin(rig.cloakRx.x, 0.1), -0.30, 2.30);
     pose.cloakRz = clamp(fin(rig.cloakRz.x, 0), -1.15, 1.15);
 
@@ -1806,6 +1812,7 @@
     headRx: 0, headRy: 0, headRz: 0,
     rShRx: 0, rShRy: 0, rShRz: 0, rElbRx: 0,
     lShRx: 0, lShRy: 0, lShRz: 0, lElbRx: 0,
+    wepRx: 1.15, wepRy: 0, wepRz: 0,
     hammerStrikeFlash: 0
   };
   const npcRigMap = new WeakMap();
@@ -1820,14 +1827,17 @@
       headRx: createSpring(4.5, 0.88, 0.82, 0),
       headRy: createSpring(4.5, 0.88, 0.82, 0),
       headRz: createSpring(4.2, 0.88, 0.82, 0),
-      rShRx: createSpring(8.0, 0.78, 0.72, -0.4),
-      rShRy: createSpring(8.0, 0.80, 0.75, 0.08),
-      rShRz: createSpring(8.0, 0.80, 0.75, -0.12),
-      rElbRx: createSpring(8.0, 0.80, 0.75, -0.6),
+      rShRx: createSpring(10.5, 0.78, 0.72, -0.4),
+      rShRy: createSpring(10.5, 0.80, 0.75, 0.08),
+      rShRz: createSpring(10.5, 0.80, 0.75, -0.12),
+      rElbRx: createSpring(10.5, 0.80, 0.75, -0.6),
       lShRx: createSpring(6.5, 0.80, 0.75, -0.3),
       lShRy: createSpring(6.5, 0.80, 0.75, 0),
       lShRz: createSpring(6.5, 0.80, 0.75, 0.18),
       lElbRx: createSpring(6.5, 0.80, 0.75, -0.55),
+      wepRx: createSpring(10.5, 0.80, 0.75, 1.15),
+      wepRy: createSpring(10.5, 0.80, 0.75, 0),
+      wepRz: createSpring(10.5, 0.80, 0.75, 0),
       attention: createSpring(3.2, 0.85, 0.9, 0),
       hammerPhase: 0.35,
       roleType: -1
@@ -1879,29 +1889,30 @@
       rig.hammerPhase += dt * (1 - 0.96 * att) / 1.42;
       if (rig.hammerPhase >= 1) rig.hammerPhase -= Math.floor(rig.hammerPhase);
       const ph = rig.hammerPhase;
-      let armRx, elbRx, spineX, pelvisDip, headX, twist;
+      let armRx, elbRx, wepX, spineX, pelvisDip, headX, twist;
       if (ph < 0.58) {
         const t = sstep(ph / 0.58);
-        armRx = lerp(-0.55, -2.35, t); elbRx = lerp(-0.75, -1.25, t);
+        armRx = lerp(-0.55, -2.20, t); elbRx = lerp(-0.75, -0.95, t); wepX = lerp(1.20, 1.35, t);
         spineX = lerp(0.30, 0.10, t); pelvisDip = lerp(0.0, 0.018, t);
         headX = lerp(0.24, 0.16, t); twist = lerp(0.0, 0.12, t);
       } else if (ph < 0.68) {
         const t = (ph - 0.58) / 0.10;
-        const e = t * t; // accelerating downstroke
-        armRx = lerp(-2.35, -0.52, e); elbRx = lerp(-1.25, -0.55, e);
+        const e = t * t; // accelerating downstroke onto anvil face
+        armRx = lerp(-2.20, -0.12, e); elbRx = lerp(-0.95, -0.20, e); wepX = lerp(1.35, 1.72, e);
         spineX = lerp(0.10, 0.42, e); pelvisDip = lerp(0.018, -0.034, e);
         headX = lerp(0.16, 0.30, e); twist = lerp(0.12, -0.06, e);
       } else if (ph < 0.82) {
         const t = (ph - 0.68) / 0.14;
         const rebound = Math.exp(-t * 4.5) * Math.sin(t * PI * 2.0);
-        armRx = lerp(-0.52, -0.78, sstep(t)) - rebound * 0.16;
-        elbRx = lerp(-0.55, -0.72, sstep(t)) - rebound * 0.10;
+        armRx = lerp(-0.12, -0.68, sstep(t)) - rebound * 0.16;
+        elbRx = lerp(-0.20, -0.66, sstep(t)) - rebound * 0.10;
+        wepX = lerp(1.72, 1.24, sstep(t)) + rebound * 0.12;
         spineX = lerp(0.42, 0.28, sstep(t)) + rebound * 0.035;
         pelvisDip = lerp(-0.034, -0.006, sstep(t));
         headX = lerp(0.30, 0.23, sstep(t)); twist = lerp(-0.06, 0.0, sstep(t));
       } else {
         const t = sstep((ph - 0.82) / 0.18);
-        armRx = lerp(-0.78, -0.55, t); elbRx = lerp(-0.72, -0.75, t);
+        armRx = lerp(-0.68, -0.55, t); elbRx = lerp(-0.66, -0.75, t); wepX = lerp(1.24, 1.20, t);
         spineX = lerp(0.28, 0.30, t); pelvisDip = lerp(-0.006, 0.0, t);
         headX = lerp(0.23, 0.24, t); twist = 0.0;
       }
@@ -1928,12 +1939,15 @@
       stepSpring(rig.rShRy, dt, lerp(0.12, 0.10, att));
       stepSpring(rig.rShRz, dt, lerp(-0.14, -0.16, att));
       stepSpring(rig.rElbRx, dt, lerp(elbRx, -0.58, att));
+      stepSpring(rig.wepRx, dt, lerp(wepX, 1.15, att));
+      stepSpring(rig.wepRy, dt, 0);
+      stepSpring(rig.wepRz, dt, lerp(0.04, 0.10, att));
       stepSpring(rig.lShRx, dt, lerp(-0.86 + Math.sin(timeVal * 1.5) * 0.02, -0.30 + Math.sin(timeVal * 1.8) * 0.04, att));
       stepSpring(rig.lShRy, dt, lerp(-0.18, 0.10, att));
       stepSpring(rig.lShRz, dt, lerp(0.26, 0.22, att));
       stepSpring(rig.lElbRx, dt, lerp(-1.06, -0.66 + Math.sin(timeVal * 1.8 + 0.5) * 0.05, att));
     } else if (isApoth) {
-      // ---- Apothecary Lyra: gentle mortar / vial swirl + warm look-at tracking ----
+      // ---- Apothecary Lyra: upright alchemy flask swirl + warm look-at tracking ----
       const t = timeVal * 2.3;
       const sw = Math.sin(t), cw = Math.cos(t);
       const sw2 = Math.sin(t * 0.8 + 0.5), cw2 = Math.cos(t * 0.8 + 0.5);
@@ -1947,17 +1961,21 @@
       stepSpring(rig.headRx, dt, lerp(0.18 + 0.04 * Math.sin(t * 0.7), 0.02 - clamp((dist - 2.2) * 0.025, -0.04, 0.10), att));
       stepSpring(rig.headRy, dt, lerp(0.06 * Math.sin(t * 0.4), clamp(lookYaw * 0.62, -0.85, 0.85), att));
       stepSpring(rig.headRz, dt, att * 0.08 + Math.sin(timeVal * 1.2 + 0.3) * 0.02);
-      stepSpring(rig.rShRx, dt, -0.80 + 0.11 * sw);
-      stepSpring(rig.rShRy, dt, 0.26 + 0.15 * cw);
-      stepSpring(rig.rShRz, dt, 0.18 + 0.08 * Math.sin(t * 0.5));
-      stepSpring(rig.rElbRx, dt, -1.36 + 0.17 * Math.sin(t + 0.6));
+      const elbSw = Math.sin(t + 0.6);
+      stepSpring(rig.rShRx, dt, -0.68 + 0.08 * sw);
+      stepSpring(rig.rShRy, dt, 0.22 + 0.12 * cw);
+      stepSpring(rig.rShRz, dt, -0.12 + 0.06 * Math.sin(t * 0.5));
+      stepSpring(rig.rElbRx, dt, -1.02 + 0.10 * elbSw);
+      stepSpring(rig.wepRx, dt, 1.68 - 0.08 * sw - 0.10 * elbSw);
+      stepSpring(rig.wepRy, dt, 0);
+      stepSpring(rig.wepRz, dt, 0.14 * sw);
       stepSpring(rig.lShRx, dt, -0.62 + 0.09 * cw2);
       stepSpring(rig.lShRy, dt, -0.20 + 0.12 * sw2);
       stepSpring(rig.lShRz, dt, 0.22 + 0.05 * Math.sin(t * 0.6));
       stepSpring(rig.lElbRx, dt, -1.20 + 0.15 * Math.cos(t + 0.9));
       pose.hammerStrikeFlash = 0;
     } else {
-      // ---- Elder Aldric: wise staff-leaning posture, slow breath, welcoming gesture/nod ----
+      // ---- Elder Aldric: upright planted staff posture, slow breath, welcoming gesture/nod ----
       const t = timeVal * 1.1;
       const br = Math.sin(t);
       const lookYaw = clamp(rel, -0.95, 0.95);
@@ -1971,10 +1989,13 @@
       stepSpring(rig.headRx, dt, 0.06 + 0.02 * Math.sin(t + 0.4) + 0.15 * nod);
       stepSpring(rig.headRy, dt, clamp(lookYaw * 0.72, -0.85, 0.85) * att + 0.04 * Math.sin(timeVal * 0.45));
       stepSpring(rig.headRz, dt, att * 0.06 * Math.sin(timeVal * 1.1) + 0.02);
-      stepSpring(rig.rShRx, dt, -0.72 + 0.03 * br);
-      stepSpring(rig.rShRy, dt, 0.15);
+      stepSpring(rig.rShRx, dt, -0.36 + 0.03 * br);
+      stepSpring(rig.rShRy, dt, 0.06);
       stepSpring(rig.rShRz, dt, -0.16);
-      stepSpring(rig.rElbRx, dt, -1.15 - 0.02 * br);
+      stepSpring(rig.rElbRx, dt, -0.64 - 0.02 * br);
+      stepSpring(rig.wepRx, dt, 1.06 - 0.01 * br);
+      stepSpring(rig.wepRy, dt, 0);
+      stepSpring(rig.wepRz, dt, 0.14);
       stepSpring(rig.lShRx, dt, lerp(0.10 + 0.03 * br, -0.95 + 0.10 * Math.sin(timeVal * 2.1), gesture));
       stepSpring(rig.lShRy, dt, lerp(-0.12, -0.22, gesture));
       stepSpring(rig.lShRz, dt, lerp(0.22, 0.34, gesture));
@@ -1998,6 +2019,9 @@
     pose.lShRy = clamp(fin(rig.lShRy.x, 0), -0.9, 0.9);
     pose.lShRz = clamp(fin(rig.lShRz.x, 0.15), -0.6, 1.2);
     pose.lElbRx = clamp(fin(rig.lElbRx.x, -0.5), -2.4, 0.15);
+    pose.wepRx = clamp(fin(rig.wepRx.x, 1.15), -1.0, 3.6);
+    pose.wepRy = clamp(fin(rig.wepRy.x, 0), -1.65, 1.65);
+    pose.wepRz = clamp(fin(rig.wepRz.x, 0), -1.65, 1.65);
 
     if (!isSmith) pose.hammerStrikeFlash = 0;
     for (let i = 0; i < NPC_KEYS.length; i++) {

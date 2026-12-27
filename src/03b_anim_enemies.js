@@ -915,17 +915,17 @@
     tg.headRx = -0.12 - 0.05 * br + 0.10 * mv;
     tg.headRy = Math.sin(time * 0.8 + seed * 2) * 0.10 - sw * 0.06 * mv;
     tg.headRz = Math.sin(time * 0.7 + seed) * 0.03;
-    tg.rShRx = -0.55 + 0.05 * br + sw * 0.22 * mv;
+    tg.rShRx = -0.46 + 0.04 * br + sw * 0.18 * mv;
     tg.rShRy = 0.12;
     tg.rShRz = -0.26;
-    tg.rElbRx = -0.92 + 0.06 * br;
+    tg.rElbRx = -0.62 + 0.05 * br;
     tg.lShRx = -0.42 - sw * 0.28 * mv + 0.04 * br;
     tg.lShRy = -0.10;
     tg.lShRz = 0.30;
     tg.lElbRx = -0.88 + 0.05 * br;
-    tg.wepRx = 1.05 + 0.06 * br;
-    tg.wepRy = 0.08;
-    tg.wepRz = -0.10;
+    tg.wepRx = 1.84 + 0.04 * br;
+    tg.wepRy = 0.06;
+    tg.wepRz = 0.16;
     tg.wingFlare = 0.15 + 0.05 * br + 0.06 * mv;
     tg.wingPitch = -0.15 + 0.04 * br2;
     tg.wingSweep = 0.08 * Math.sin(time * 0.6 + seed) + 0.05 * mv;
@@ -964,15 +964,15 @@
     // Greatsword tip drops to rest on the stone, arms hang heavy
     tg.rShRx = lerp(bs.rShRx, -0.18 + sway * 0.4, kk);
     tg.rShRy = lerp(bs.rShRy, 0.05, kk);
-    tg.rShRz = lerp(bs.rShRz, -0.12, kk);
-    tg.rElbRx = lerp(bs.rElbRx, -0.25, kk);
+    tg.rShRz = lerp(bs.rShRz, -0.14, kk);
+    tg.rElbRx = lerp(bs.rElbRx, -0.24, kk);
     tg.lShRx = lerp(bs.lShRx, -0.62 + sway * 0.3, kk);
     tg.lShRy = lerp(bs.lShRy, -0.05, kk);
     tg.lShRz = lerp(bs.lShRz, 0.28, kk);
     tg.lElbRx = lerp(bs.lElbRx, -1.05, kk);
-    tg.wepRx = lerp(bs.wepRx, 1.56 + sway * 0.2, kk);
-    tg.wepRy = lerp(bs.wepRy, 0.05, kk);
-    tg.wepRz = lerp(bs.wepRz, -0.08, kk);
+    tg.wepRx = lerp(bs.wepRx, 2.72 + sway * 0.2, kk);
+    tg.wepRy = lerp(bs.wepRy, 0.06, kk);
+    tg.wepRz = lerp(bs.wepRz, 0.14, kk);
     tg.wingFlare = lerp(bs.wingFlare, -0.12, kk);
     tg.wingPitch = lerp(bs.wingPitch, 0.42 + sway * 0.4, kk);
     tg.wingSweep = lerp(bs.wingSweep, -0.08, kk);
@@ -1011,15 +1011,15 @@
     // Greatsword slips forward out of the failing grip
     tg.rShRx = lerp(bs.rShRx, -0.28 - 0.10 * slumpD, kk) - 0.12 * recoil;
     tg.rShRy = lerp(bs.rShRy, -0.05, kk);
-    tg.rShRz = lerp(bs.rShRz, -0.10, kk);
-    tg.rElbRx = lerp(bs.rElbRx, -0.30 - 0.08 * slumpD, kk);
+    tg.rShRz = lerp(bs.rShRz, -0.14, kk);
+    tg.rElbRx = lerp(bs.rElbRx, -0.28 - 0.06 * slumpD, kk);
     tg.lShRx = lerp(bs.lShRx, -0.55 - 0.12 * slumpD, kk);
     tg.lShRy = lerp(bs.lShRy, -0.08, kk);
     tg.lShRz = lerp(bs.lShRz, 0.22 + 0.22 * slumpD, kk);
     tg.lElbRx = lerp(bs.lElbRx, -0.85 + 0.15 * slumpD, kk);
-    tg.wepRx = lerp(bs.wepRx, 1.68 + 0.10 * slumpD, kk) - 0.18 * recoil;
-    tg.wepRy = lerp(bs.wepRy, 0.04, kk);
-    tg.wepRz = lerp(bs.wepRz, -0.05, kk);
+    tg.wepRx = lerp(bs.wepRx, 2.84 + 0.16 * slumpD, kk) - 0.18 * recoil;
+    tg.wepRy = lerp(bs.wepRy, 0.06, kk);
+    tg.wepRz = lerp(bs.wepRz, 0.14, kk);
     // Wings fold heavily, then droop flat
     tg.wingFlare = lerp(bs.wingFlare, 0.10 - 0.40 * slumpD, kk);
     tg.wingPitch = lerp(bs.wingPitch, 0.55 + 0.15 * slumpD, kk);
@@ -1054,13 +1054,14 @@
       tg.headRx = lerp(bs.headRx, 0.40, kk);
       tg.headRy = lerp(bs.headRy, 0.0, kk);
       tg.headRz = lerp(bs.headRz, 0.0, kk);
-      tg.rShRx = lerp(bs.rShRx, -0.30, kk);
-      tg.rShRz = lerp(bs.rShRz, -0.14, kk);
-      tg.rElbRx = lerp(bs.rElbRx, -0.45, kk);
+      tg.rShRx = lerp(bs.rShRx, -0.28, kk);
+      tg.rShRz = lerp(bs.rShRz, -0.16, kk);
+      tg.rElbRx = lerp(bs.rElbRx, -0.40, kk);
       tg.lShRx = lerp(bs.lShRx, -0.55, kk);
       tg.lShRz = lerp(bs.lShRz, 0.20, kk);
       tg.lElbRx = lerp(bs.lElbRx, -1.00, kk);
-      tg.wepRx = lerp(bs.wepRx, 1.48, kk);
+      tg.wepRx = lerp(bs.wepRx, 2.82, kk);
+      tg.wepRz = lerp(bs.wepRz, 0.14, kk);
       tg.wingFlare = lerp(bs.wingFlare, -0.10, kk);
       tg.wingPitch = lerp(bs.wingPitch, 0.38, kk);
       tg.wingSweep = lerp(bs.wingSweep, -0.10, kk);
@@ -1092,9 +1093,9 @@
       tg.lShRy = lerp(tg.lShRy, -0.10, rr);
       tg.lShRz = lerp(tg.lShRz, 1.18, rr);
       tg.lElbRx = lerp(tg.lElbRx, -0.48, rr);
-      tg.wepRx = lerp(tg.wepRx, 1.25, rr);
-      tg.wepRy = lerp(tg.wepRy, 0.06, rr);
-      tg.wepRz = lerp(tg.wepRz, -0.18, rr);
+      tg.wepRx = lerp(tg.wepRx, 1.86, rr);
+      tg.wepRy = lerp(tg.wepRy, 0.08, rr);
+      tg.wepRz = lerp(tg.wepRz, 0.22, rr);
       tg.wingFlare = lerp(tg.wingFlare, 1.22 + 0.06 * Math.sin(time * 5.2), rr);
       tg.wingPitch = lerp(tg.wingPitch, -0.66 + 0.04 * Math.sin(time * 4.4), rr);
       tg.wingSweep = lerp(tg.wingSweep, 0.14 + shake * 2.0, rr);
@@ -1186,23 +1187,23 @@
           tg.headRx = -0.10 - 0.06 * c;
           tg.headRy = 0.04 + 0.38 * hd * c;
           tg.headRz = 0.03 - 0.06 * hd * c;
-          tg.rShRx = -0.55 - 0.95 * c;
-          tg.rShRy = 0.12 + 0.38 * hd * c;
-          tg.rShRz = -0.26 - 0.48 * hd * c;
-          tg.rElbRx = -0.92 - 0.32 * c;
+          tg.rShRx = -0.46 - 0.72 * c;
+          tg.rShRy = 0.12 + 0.34 * hd * c;
+          tg.rShRz = -0.26 - 0.42 * hd * c;
+          tg.rElbRx = -0.62 - 0.10 * c;
           tg.lShRx = -0.42 - 0.42 * c;
           tg.lShRy = -0.10 + 0.12 * hd * c;
           tg.lShRz = 0.30 + 0.22 * c;
           tg.lElbRx = -0.88 - 0.22 * c;
-          tg.wepRx = 1.05 - 0.62 * c + (hit === 1 ? 0.30 * c : 0);
-          tg.wepRy = 0.08 - 0.30 * hd * c;
-          tg.wepRz = -0.10 - 0.22 * hd * c;
+          tg.wepRx = 1.84 - 0.32 * c + (hit === 1 ? 0.22 * c : 0);
+          tg.wepRy = 0.06 - 0.24 * hd * c;
+          tg.wepRz = 0.16 + 0.14 * hd * c;
           tg.wingFlare = 0.15 + 0.26 * c;
           tg.wingPitch = -0.15 - 0.22 * c;
           tg.wingSweep = 0.08 + 0.20 * hd * c;
         } else {
           // Explosive forehand / reverse backhand cleave with follow-through
-          const cwep = hit === 1 ? 0.73 : 0.43;
+          const cwep = hit === 1 ? 1.74 : 1.52;
           tg.rootYOff = lerp(-0.05, -0.11, a);
           tg.rootPitch = lerp(-0.05, 0.17, a);
           tg.rootRoll = lerp(-0.045, 0.07, a) * hd;
@@ -1220,17 +1221,17 @@
           tg.headRx = lerp(-0.16, 0.14, a);
           tg.headRy = 0.04 + lerp(0.38, -0.24, a) * hd;
           tg.headRz = 0.03 + lerp(-0.06, 0.08, a) * hd;
-          tg.rShRx = lerp(-1.50, -0.62, a);
-          tg.rShRy = 0.12 + lerp(0.38, -0.62, a) * hd;
-          tg.rShRz = -0.26 + lerp(-0.48, 0.78, a) * hd;
-          tg.rElbRx = lerp(-1.24, -0.42, a);
+          tg.rShRx = lerp(-1.18, -0.56, a);
+          tg.rShRy = 0.12 + lerp(0.34, -0.58, a) * hd;
+          tg.rShRz = -0.26 + lerp(-0.42, 0.72, a) * hd;
+          tg.rElbRx = lerp(-0.72, -0.34, a);
           tg.lShRx = lerp(-0.84, -0.20, a);
           tg.lShRy = -0.10 + lerp(0.12, 0.25, a) * hd;
           tg.lShRz = lerp(0.52, 0.62, a);
           tg.lElbRx = lerp(-1.10, -0.55, a);
-          tg.wepRx = lerp(cwep, 1.72, a);
-          tg.wepRy = 0.08 + lerp(-0.30, 0.48, a) * hd;
-          tg.wepRz = -0.10 + lerp(-0.22, 0.58, a) * hd;
+          tg.wepRx = lerp(cwep, 2.50, a);
+          tg.wepRy = 0.06 + lerp(-0.24, 0.38, a) * hd;
+          tg.wepRz = 0.16 + lerp(0.14, 0.26, a) * hd;
           tg.wingFlare = lerp(0.41, 0.62, a);
           tg.wingPitch = lerp(-0.37, -0.42, a);
           tg.wingSweep = lerp(0.20, -0.28, a) * hd;
@@ -1262,17 +1263,17 @@
           tg.headRx = -0.10 + 0.22 * c;
           tg.headRy = 0.04 + 0.12 * c;
           tg.headRz = 0.03;
-          tg.rShRx = -0.55 - 1.65 * c;
+          tg.rShRx = -0.46 - 1.59 * c;
           tg.rShRy = 0.12 + 0.25 * c;
           tg.rShRz = -0.26 - 0.12 * c;
-          tg.rElbRx = -0.92 - 0.35 * c;
+          tg.rElbRx = -0.62 - 0.06 * c;
           tg.lShRx = -0.42 - 1.45 * c;
           tg.lShRy = -0.10 - 0.20 * c;
           tg.lShRz = 0.30 - 0.22 * c;
           tg.lElbRx = -0.88 - 0.40 * c;
-          tg.wepRx = 1.05 - 1.35 * c;
-          tg.wepRy = 0.08 + 0.10 * c;
-          tg.wepRz = -0.10;
+          tg.wepRx = 1.84 + 0.41 * c;
+          tg.wepRy = 0.06 + 0.10 * c;
+          tg.wepRz = 0.16 - 0.04 * c;
           tg.wingFlare = 0.15 + 0.42 * c;
           tg.wingPitch = -0.15 - 0.32 * c;
           tg.wingSweep = 0.08;
@@ -1294,17 +1295,17 @@
           tg.headRx = lerp(0.12, 0.30, a);
           tg.headRy = lerp(0.16, 0.0, a);
           tg.headRz = 0.03;
-          tg.rShRx = lerp(-2.20, -0.22, a);
+          tg.rShRx = lerp(-2.05, -0.24, a);
           tg.rShRy = lerp(0.37, 0.12, a);
           tg.rShRz = lerp(-0.38, -0.18, a);
-          tg.rElbRx = lerp(-1.27, -0.18, a);
+          tg.rElbRx = lerp(-0.68, -0.16, a);
           tg.lShRx = lerp(-1.87, -0.20, a);
           tg.lShRy = lerp(-0.30, 0.18, a);
           tg.lShRz = lerp(0.08, 0.16, a);
           tg.lElbRx = lerp(-1.28, -0.22, a);
-          tg.wepRx = lerp(-0.30, 1.85, a);
-          tg.wepRy = lerp(0.18, 0.05, a);
-          tg.wepRz = lerp(-0.10, -0.05, a);
+          tg.wepRx = lerp(2.25, 2.26, a);
+          tg.wepRy = lerp(0.16, 0.06, a);
+          tg.wepRz = lerp(0.12, 0.12, a);
           tg.wingFlare = lerp(0.57, 0.50, a);
           tg.wingPitch = lerp(-0.47, -0.20, a);
           tg.wingSweep = lerp(0.08, -0.15, a);
@@ -1337,17 +1338,17 @@
           tg.headRx = -0.10 + 0.04 * c;
           tg.headRy = 0.04 + 0.65 * hd * c;
           tg.headRz = 0.03;
-          tg.rShRx = -0.55 - 0.45 * c;
-          tg.rShRy = 0.12 + 0.50 * hd * c;
-          tg.rShRz = -0.26 - 0.85 * hd * c;
-          tg.rElbRx = -0.92 - 0.15 * c;
+          tg.rShRx = -0.46 - 0.46 * c;
+          tg.rShRy = 0.12 + 0.44 * hd * c;
+          tg.rShRz = -0.26 - 0.72 * hd * c;
+          tg.rElbRx = -0.62 - 0.16 * c;
           tg.lShRx = -0.42 + 0.20 * c;
           tg.lShRy = -0.10 - 0.30 * hd * c;
           tg.lShRz = 0.30 + 0.55 * c;
           tg.lElbRx = -0.88 + 0.25 * c;
-          tg.wepRx = 1.05 - 0.35 * c;
-          tg.wepRy = 0.08 + 0.50 * hd * c;
-          tg.wepRz = -0.10 - 0.55 * hd * c;
+          tg.wepRx = 1.84 - 0.30 * c;
+          tg.wepRy = 0.06 + 0.34 * hd * c;
+          tg.wepRz = 0.16 + 0.22 * hd * c;
           tg.wingFlare = 0.15 + 0.55 * c;
           tg.wingPitch = -0.15 - 0.30 * c;
           tg.wingSweep = 0.08 + 0.35 * hd * c;
@@ -1369,17 +1370,17 @@
           tg.headRx = lerp(-0.06, 0.06, a);
           tg.headRy = 0.04 + lerp(0.65, -0.45, a) * hd;
           tg.headRz = 0.03 + 0.05 * hd * a;
-          tg.rShRx = lerp(-1.00, -0.78, a);
-          tg.rShRy = 0.12 + lerp(0.50, -0.40, a) * hd;
-          tg.rShRz = -0.26 + lerp(-0.85, 1.15, a) * hd;
-          tg.rElbRx = lerp(-1.07, -0.28, a);
+          tg.rShRx = lerp(-0.92, -0.72, a);
+          tg.rShRy = 0.12 + lerp(0.44, -0.36, a) * hd;
+          tg.rShRz = -0.26 + lerp(-0.72, 1.02, a) * hd;
+          tg.rElbRx = lerp(-0.78, -0.26, a);
           tg.lShRx = lerp(-0.22, -0.35, a);
           tg.lShRy = -0.10 + lerp(-0.30, 0.35, a) * hd;
           tg.lShRz = lerp(0.85, 0.62, a);
           tg.lElbRx = lerp(-0.63, -0.60, a);
-          tg.wepRx = lerp(0.70, 1.52, a);
-          tg.wepRy = 0.08 + lerp(0.50, -0.55, a) * hd;
-          tg.wepRz = -0.10 + lerp(-0.55, 0.95, a) * hd;
+          tg.wepRx = lerp(1.54, 2.54, a);
+          tg.wepRy = 0.06 + lerp(0.34, -0.42, a) * hd;
+          tg.wepRz = 0.16 + lerp(0.22, 0.28, a) * hd;
           tg.wingFlare = lerp(0.70, 0.78, a);
           tg.wingPitch = lerp(-0.45, -0.36, a);
           tg.wingSweep = lerp(0.35, -0.45, a) * hd;
@@ -1415,17 +1416,17 @@
         tg.headRx = lerp(bs.headRx, -0.35, u);
         tg.headRy = lerp(bs.headRy, 0.04, u);
         tg.headRz = lerp(bs.headRz, 0.03, u);
-        tg.rShRx = lerp(bs.rShRx, -2.40, u);
+        tg.rShRx = lerp(bs.rShRx, -2.15, u);
         tg.rShRy = lerp(bs.rShRy, 0.32, u);
         tg.rShRz = lerp(bs.rShRz, -0.32, u);
-        tg.rElbRx = lerp(bs.rElbRx, -1.22, u);
+        tg.rElbRx = lerp(bs.rElbRx, -0.62, u);
         tg.lShRx = lerp(bs.lShRx, -2.12, u);
         tg.lShRy = lerp(bs.lShRy, -0.28, u);
         tg.lShRz = lerp(bs.lShRz, 0.02, u);
         tg.lElbRx = lerp(bs.lElbRx, -1.23, u);
-        tg.wepRx = lerp(bs.wepRx, -0.50, u);
-        tg.wepRy = lerp(bs.wepRy, 0.16, u);
-        tg.wepRz = lerp(bs.wepRz, -0.10, u);
+        tg.wepRx = lerp(bs.wepRx, 2.22, u);
+        tg.wepRy = lerp(bs.wepRy, 0.12, u);
+        tg.wepRz = lerp(bs.wepRz, 0.12, u);
         tg.wingFlare = lerp(bs.wingFlare, 0.53, u);
         tg.wingPitch = lerp(bs.wingPitch, -0.43, u);
         tg.wingSweep = lerp(bs.wingSweep, 0.0, u);
@@ -1450,17 +1451,17 @@
       tg.headRx = lerp(-0.35, 0.34, a);
       tg.headRy = 0.04;
       tg.headRz = 0.03;
-      tg.rShRx = lerp(-2.40, -0.35, a);
-      tg.rShRy = lerp(0.32, 0.42, a);
-      tg.rShRz = lerp(-0.32, 0.22, a);
-      tg.rElbRx = lerp(-1.22, -0.12, a);
+      tg.rShRx = lerp(-2.15, -0.32, a);
+      tg.rShRy = lerp(0.32, 0.38, a);
+      tg.rShRz = lerp(-0.32, 0.18, a);
+      tg.rElbRx = lerp(-0.62, -0.12, a);
       tg.lShRx = lerp(-2.12, -0.32, a);
       tg.lShRy = lerp(-0.28, 0.32, a);
       tg.lShRz = lerp(0.02, -0.12, a);
       tg.lElbRx = lerp(-1.23, -0.16, a);
-      tg.wepRx = lerp(-0.50, 1.92, a);
-      tg.wepRy = lerp(0.16, 0.06, a);
-      tg.wepRz = -0.10;
+      tg.wepRx = lerp(2.22, 2.84, a);
+      tg.wepRy = lerp(0.12, 0.06, a);
+      tg.wepRz = lerp(0.12, 0.10, a);
       tg.wingFlare = lerp(0.53, 0.68, a);
       tg.wingPitch = lerp(-0.43, -0.50, a);
       tg.wingSweep = lerp(0.0, -0.12, a);
@@ -1509,10 +1510,10 @@
       tg.rShRx = -0.22;
       tg.rShRy = 0.16;
       tg.rShRz = -0.24;
-      tg.rElbRx = -0.32;
-      tg.wepRx = 1.58;
-      tg.wepRy = 0.14;
-      tg.wepRz = -0.14;
+      tg.rElbRx = -0.30;
+      tg.wepRx = 2.76;
+      tg.wepRy = 0.10;
+      tg.wepRz = 0.18;
       tg.lShRx = -2.55 + 0.05 * Math.sin(time * 7.2 + seed) * (0.5 + 0.5 * met);
       tg.lShRy = -0.12 + 0.05 * Math.sin(time * 5.1);
       tg.lShRz = 0.30 + 0.05 * Math.sin(time * 1.4 + seed);
@@ -1550,17 +1551,17 @@
         tg.headRx = lerp(bs.headRx, -0.24, u);
         tg.headRy = lerp(bs.headRy, 0, u);
         tg.headRz = lerp(bs.headRz, 0, u);
-        tg.rShRx = lerp(bs.rShRx, -0.15, u);
+        tg.rShRx = lerp(bs.rShRx, -0.18, u);
         tg.rShRy = lerp(bs.rShRy, 0.22, u);
         tg.rShRz = lerp(bs.rShRz, -0.30, u);
-        tg.rElbRx = lerp(bs.rElbRx, -0.65, u);
+        tg.rElbRx = lerp(bs.rElbRx, -0.58, u);
         tg.lShRx = lerp(bs.lShRx, -0.10, u);
         tg.lShRy = lerp(bs.lShRy, -0.15, u);
         tg.lShRz = lerp(bs.lShRz, 0.35, u);
         tg.lElbRx = lerp(bs.lElbRx, -0.70, u);
-        tg.wepRx = lerp(bs.wepRx, 1.62, u);
-        tg.wepRy = lerp(bs.wepRy, 0.18, u);
-        tg.wepRz = lerp(bs.wepRz, -0.12, u);
+        tg.wepRx = lerp(bs.wepRx, 2.42, u);
+        tg.wepRy = lerp(bs.wepRy, 0.12, u);
+        tg.wepRz = lerp(bs.wepRz, 0.16, u);
         tg.wingFlare = lerp(bs.wingFlare, 0.72, u);
         tg.wingPitch = lerp(bs.wingPitch, -0.55, u);
         tg.wingSweep = lerp(bs.wingSweep, 0.18, u);
@@ -1588,17 +1589,17 @@
         tg.headRx = 0.16 + 0.16 * dive;
         tg.headRy = 0.04;
         tg.headRz = 0.03;
-        tg.rShRx = -1.18 - 0.15 * dive;
+        tg.rShRx = -1.05 - 0.15 * dive;
         tg.rShRy = 0.10;
         tg.rShRz = -0.18;
-        tg.rElbRx = -0.55 + 0.15 * dive;
+        tg.rElbRx = -0.42 + 0.12 * dive;
         tg.lShRx = -1.26 - 0.12 * dive;
         tg.lShRy = -0.10;
         tg.lShRz = 0.20;
         tg.lElbRx = -0.60 + 0.12 * dive;
-        tg.wepRx = 2.22 + 0.12 * dive;
+        tg.wepRx = 3.02 + 0.04 * dive;
         tg.wepRy = 0.05;
-        tg.wepRz = -0.08;
+        tg.wepRz = 0.14;
         tg.wingFlare = -0.34 - 0.22 * dive + flap;
         tg.wingPitch = 0.42 + 0.22 * dive - flap * 0.6;
         tg.wingSweep = -0.28 - 0.12 * dive;
@@ -1622,17 +1623,17 @@
       tg.headRx = 0.26;
       tg.headRy = 0.04;
       tg.headRz = 0.03;
-      tg.rShRx = -0.45;
+      tg.rShRx = -0.42;
       tg.rShRy = 0.12;
-      tg.rShRz = -0.05;
-      tg.rElbRx = -0.25;
+      tg.rShRz = -0.14;
+      tg.rElbRx = -0.22;
       tg.lShRx = -0.15;
       tg.lShRy = -0.10;
       tg.lShRz = 0.72;
       tg.lElbRx = -0.55;
-      tg.wepRx = 1.88;
+      tg.wepRx = 2.66;
       tg.wepRy = 0.06;
-      tg.wepRz = -0.06;
+      tg.wepRz = 0.14;
       tg.wingFlare = 0.86;
       tg.wingPitch = -0.42;
       tg.wingSweep = -0.18;
@@ -1664,17 +1665,17 @@
         tg.headRx = lerp(bs.headRx, -0.30, u);
         tg.headRy = lerp(bs.headRy, 0, u);
         tg.headRz = lerp(bs.headRz, 0, u);
-        tg.rShRx = lerp(bs.rShRx, -0.82, u);
+        tg.rShRx = lerp(bs.rShRx, -0.76, u);
         tg.rShRy = lerp(bs.rShRy, 0.12, u);
-        tg.rShRz = lerp(bs.rShRz, -1.00, u);
-        tg.rElbRx = lerp(bs.rElbRx, -0.62, u);
+        tg.rShRz = lerp(bs.rShRz, -0.92, u);
+        tg.rElbRx = lerp(bs.rElbRx, -0.52, u);
         tg.lShRx = lerp(bs.lShRx, -0.62, u);
         tg.lShRy = lerp(bs.lShRy, -0.10, u);
         tg.lShRz = lerp(bs.lShRz, 1.05, u);
         tg.lElbRx = lerp(bs.lElbRx, -0.60, u);
-        tg.wepRx = lerp(bs.wepRx, 1.30, u);
+        tg.wepRx = lerp(bs.wepRx, 2.12, u);
         tg.wepRy = lerp(bs.wepRy, 0.08, u);
-        tg.wepRz = lerp(bs.wepRz, -0.40, u);
+        tg.wepRz = lerp(bs.wepRz, 0.18, u);
         tg.wingFlare = lerp(bs.wingFlare, 1.00, u);
         tg.wingPitch = lerp(bs.wingPitch, -0.57, u);
         tg.wingSweep = lerp(bs.wingSweep, 0.14, u);
@@ -1700,17 +1701,17 @@
       tg.headRx = -0.30 - 0.12 * roar + 0.04 * Math.sin(time * 11);
       tg.headRy = 0.36 * sweep;
       tg.headRz = 0.09 * sweep;
-      tg.rShRx = -0.82 + 0.06 * Math.sin(time * 5.2 + seed);
+      tg.rShRx = -0.76 + 0.06 * Math.sin(time * 5.2 + seed);
       tg.rShRy = 0.12;
-      tg.rShRz = -1.00 - 0.12 * sweep;
-      tg.rElbRx = -0.62 + 0.08 * Math.sin(time * 4.7);
+      tg.rShRz = -0.92 - 0.12 * sweep;
+      tg.rElbRx = -0.52 + 0.06 * Math.sin(time * 4.7);
       tg.lShRx = -0.62 + 0.05 * Math.sin(time * 5.2 + seed + 0.8);
       tg.lShRy = -0.10;
       tg.lShRz = 1.05 - 0.10 * sweep;
       tg.lElbRx = -0.60 + 0.06 * Math.sin(time * 4.7 + 1);
-      tg.wepRx = 1.30 + 0.06 * Math.sin(time * 4.4);
+      tg.wepRx = 2.12 + 0.06 * Math.sin(time * 4.4);
       tg.wepRy = 0.08;
-      tg.wepRz = -0.40 - 0.16 * sweep;
+      tg.wepRz = 0.18 + 0.10 * sweep;
       tg.wingFlare = 1.00 + 0.07 * Math.sin(time * 5.1) + 0.04 * roar;
       tg.wingPitch = -0.57 + 0.05 * Math.sin(time * 4.2 + 1);
       tg.wingSweep = 0.14 + 0.18 * sweep;
@@ -1742,16 +1743,16 @@
         tg.headRy = lerp(bs.headRy, 0, u);
         tg.headRz = lerp(bs.headRz, 0, u);
         tg.rShRx = lerp(bs.rShRx, -0.10, u);
-        tg.rShRy = lerp(bs.rShRy, 0.37, u);
-        tg.rShRz = lerp(bs.rShRz, -0.41, u);
+        tg.rShRy = lerp(bs.rShRy, 0.30, u);
+        tg.rShRz = lerp(bs.rShRz, -0.36, u);
         tg.rElbRx = lerp(bs.rElbRx, -0.24, u);
         tg.lShRx = lerp(bs.lShRx, -1.10, u);
         tg.lShRy = lerp(bs.lShRy, -0.10, u);
         tg.lShRz = lerp(bs.lShRz, 0.52, u);
         tg.lElbRx = lerp(bs.lElbRx, -0.64, u);
-        tg.wepRx = lerp(bs.wepRx, 1.77, u);
-        tg.wepRy = lerp(bs.wepRy, 0.30, u);
-        tg.wepRz = lerp(bs.wepRz, -0.28, u);
+        tg.wepRx = lerp(bs.wepRx, 2.46, u);
+        tg.wepRy = lerp(bs.wepRy, 0.16, u);
+        tg.wepRz = lerp(bs.wepRz, 0.20, u);
         tg.wingFlare = lerp(bs.wingFlare, -0.30, u);
         tg.wingPitch = lerp(bs.wingPitch, 0.40, u);
         tg.wingSweep = lerp(bs.wingSweep, -0.24, u);
@@ -1781,17 +1782,17 @@
       tg.headRx = -0.42 + 0.03 * Math.sin(time * 11);
       tg.headRy = 0.04;
       tg.headRz = 0.03;
-      tg.rShRx = lerp(0.05, -0.88, lift);
-      tg.rShRy = 0.32;
-      tg.rShRz = -0.36;
-      tg.rElbRx = lerp(-0.12, -0.55, lift);
+      tg.rShRx = lerp(0.02, -0.78, lift);
+      tg.rShRy = 0.26;
+      tg.rShRz = -0.34;
+      tg.rElbRx = lerp(-0.14, -0.44, lift);
       tg.lShRx = -0.95 + 0.20 * lift;
       tg.lShRy = -0.10;
       tg.lShRz = 0.48;
       tg.lElbRx = -0.55;
-      tg.wepRx = lerp(1.76, 0.86, lift);
-      tg.wepRy = 0.30;
-      tg.wepRz = -0.28 + 0.10 * lift;
+      tg.wepRx = lerp(2.34, 2.32, lift);
+      tg.wepRy = 0.16;
+      tg.wepRz = 0.20;
       tg.wingFlare = -0.42;
       tg.wingPitch = 0.48;
       tg.wingSweep = -0.30 + 0.18 * lift;
@@ -1823,17 +1824,17 @@
       tg.headRx = -0.32 + 0.03 * Math.sin(time * 3.4);
       tg.headRy = -0.26 * sweep;
       tg.headRz = 0.05 * sweep;
-      tg.rShRx = -1.10 + 0.05 * Math.sin(time * 3.1 + seed);
+      tg.rShRx = -1.02 + 0.05 * Math.sin(time * 3.1 + seed);
       tg.rShRy = 0.12;
-      tg.rShRz = -1.28 + 0.04 * Math.sin(time * 2.5 + 1);
-      tg.rElbRx = -0.20 + 0.04 * Math.sin(time * 5.0);
+      tg.rShRz = -1.20 + 0.04 * Math.sin(time * 2.5 + 1);
+      tg.rElbRx = -0.22 + 0.04 * Math.sin(time * 5.0);
       tg.lShRx = -0.92 + 0.05 * Math.sin(time * 3.1 + seed + 0.6);
       tg.lShRy = -0.10;
       tg.lShRz = 1.35 + 0.04 * Math.sin(time * 2.5);
       tg.lElbRx = -0.20 + 0.04 * Math.sin(time * 5.0 + 1);
-      tg.wepRx = 1.60 + 0.04 * Math.sin(time * 4.6);
+      tg.wepRx = 1.98 + 0.04 * Math.sin(time * 4.6);
       tg.wepRy = 0.08;
-      tg.wepRz = -0.35;
+      tg.wepRz = 0.22;
       tg.wingFlare = 1.17 + 0.06 * Math.sin(time * 5.4 + seed);
       tg.wingPitch = -0.67 + 0.05 * Math.sin(time * 4.6);
       tg.wingSweep = 0.10 + 0.08 * Math.sin(time * 3.4 + seed);
@@ -2021,15 +2022,16 @@
     tg.headRx = -0.05 - 0.03 * br;
     tg.headRy = 0.06 * Math.sin(time * 0.8 + seed) - sw * 0.03 * mv;
     tg.headRz = 0.025 * Math.sin(time * 0.65 + seed);
-    // Right arm: tall Eclipse Crozier held upright
+    // Right arm: tall Eclipse Crozier held upright (totalPitch ≈ +0.12)
     tg.rShRx = -0.42 + 0.03 * br;
     tg.rShRy = 0.08;
     tg.rShRz = -0.18;
-    tg.rElbRx = -0.55 + 0.04 * br;
-    tg.wepRx = 0.32 + 0.03 * br;
+    tg.rElbRx = -0.56 + 0.04 * br;
+    tg.wepRx = 1.10 - 0.05 * br;
     tg.wepRy = 0.05;
-    tg.wepRz = 0.06;
+    tg.wepRz = 0.10;
     // Left arm: ceremonial censer cradled forward, gently swaying
+    // (censerSwing is a pure gravity pendulum sway offset around 0; renderer cancels forearm pitch)
     tg.lShRx = -0.72 + 0.10 * Math.sin(time * 1.2 + seed) + 0.04 * br;
     tg.lShRy = -0.05;
     tg.lShRz = 0.28 + 0.05 * Math.sin(time * 0.9 + seed);
@@ -2073,9 +2075,9 @@
     tg.rShRy = lerp(bs.rShRy, 0.05, kk);
     tg.rShRz = lerp(bs.rShRz, -0.15, kk);
     tg.rElbRx = lerp(bs.rElbRx, -0.28, kk);
-    tg.wepRx = lerp(bs.wepRx, 0.82 + sway * 0.4, kk);
+    tg.wepRx = lerp(bs.wepRx, 1.45 + sway * 0.4, kk);
     tg.wepRy = lerp(bs.wepRy, 0.05, kk);
-    tg.wepRz = lerp(bs.wepRz, 0.18, kk);
+    tg.wepRz = lerp(bs.wepRz, 0.14, kk);
     tg.lShRx = lerp(bs.lShRx, -0.90 + sway * 0.3, kk);
     tg.lShRy = lerp(bs.lShRy, 0.15, kk);
     tg.lShRz = lerp(bs.lShRz, 0.18, kk);
@@ -2120,9 +2122,9 @@
     tg.rShRy = lerp(bs.rShRy, 0.06, kk);
     tg.rShRz = lerp(bs.rShRz, -0.12, kk);
     tg.rElbRx = lerp(bs.rElbRx, -0.22 - 0.05 * slumpD, kk);
-    tg.wepRx = lerp(bs.wepRx, 0.95 + 0.35 * slumpD, kk) - 0.15 * recoil;
+    tg.wepRx = lerp(bs.wepRx, 1.60 + 0.45 * slumpD, kk) - 0.15 * recoil;
     tg.wepRy = lerp(bs.wepRy, 0.08, kk);
-    tg.wepRz = lerp(bs.wepRz, 0.20 + 0.06 * slumpD, kk);
+    tg.wepRz = lerp(bs.wepRz, 0.18 + 0.04 * slumpD, kk);
     tg.lShRx = lerp(bs.lShRx, -0.55 - 0.22 * slumpD, kk);
     tg.lShRy = lerp(bs.lShRy, 0.12, kk);
     tg.lShRz = lerp(bs.lShRz, 0.16 + 0.16 * slumpD, kk);
@@ -2168,7 +2170,8 @@
       tg.rShRx = lerp(bs.rShRx, -0.25, kk);
       tg.rShRz = lerp(bs.rShRz, -0.15, kk);
       tg.rElbRx = lerp(bs.rElbRx, -0.30, kk);
-      tg.wepRx = lerp(bs.wepRx, 0.86, kk);
+      tg.wepRx = lerp(bs.wepRx, 1.40, kk);
+      tg.wepRz = lerp(bs.wepRz, 0.14, kk);
       tg.lShRx = lerp(bs.lShRx, -0.85, kk);
       tg.lShRz = lerp(bs.lShRz, 0.18, kk);
       tg.lElbRx = lerp(bs.lElbRx, -1.20, kk);
@@ -2201,9 +2204,9 @@
       tg.rShRy = lerp(tg.rShRy, 0.15, rr);
       tg.rShRz = lerp(tg.rShRz, -1.15, rr);
       tg.rElbRx = lerp(tg.rElbRx, -0.28, rr);
-      tg.wepRx = lerp(tg.wepRx, 1.05, rr);
+      tg.wepRx = lerp(tg.wepRx, 1.58, rr);
       tg.wepRy = lerp(tg.wepRy, 0.08, rr);
-      tg.wepRz = lerp(tg.wepRz, -0.25, rr);
+      tg.wepRz = lerp(tg.wepRz, 0.16, rr);
       tg.lShRx = lerp(tg.lShRx, -1.10, rr);
       tg.lShRy = lerp(tg.lShRy, -0.15, rr);
       tg.lShRz = lerp(tg.lShRz, 1.25, rr);
@@ -2249,14 +2252,14 @@
       tg.headRx = -0.36 - 0.03 * pulse;
       tg.headRy = 0.08 * Math.sin(time * 0.8 + seed);
       tg.headRz = 0.04 * Math.sin(time * 1.1 + seed);
-      // Crozier raised high aloft
-      tg.rShRx = -2.35 + 0.05 * Math.sin(time * 3.1 + seed);
+      // Crozier raised high aloft (totalPitch ≈ +0.05 upright)
+      tg.rShRx = -2.15 + 0.05 * Math.sin(time * 3.1 + seed);
       tg.rShRy = 0.12;
-      tg.rShRz = -0.10;
-      tg.rElbRx = -0.45 + 0.04 * Math.sin(time * 2.7);
-      tg.wepRx = -0.32 + 0.04 * Math.sin(time * 3.1);
+      tg.rShRz = -0.12;
+      tg.rElbRx = -0.35 + 0.04 * Math.sin(time * 2.7);
+      tg.wepRx = 2.55 - 0.05 * Math.sin(time * 3.1 + seed);
       tg.wepRy = 0.05;
-      tg.wepRz = 0.0;
+      tg.wepRz = 0.08;
       // Left hand blessing / directing sky-lances downward
       tg.lShRx = -1.98 + 0.16 * Math.sin(time * 2.8 + seed) - 0.20 * c;
       tg.lShRy = -0.10 + 0.14 * Math.sin(time * 2.1);
@@ -2298,10 +2301,10 @@
         tg.rShRx = -0.42 + 0.30 * c;
         tg.rShRy = 0.08 + 0.42 * c * hd;
         tg.rShRz = -0.18 - 0.65 * c * hd;
-        tg.rElbRx = -0.55 - 0.45 * c;
-        tg.wepRx = 0.32 + 0.55 * c;
-        tg.wepRy = 0.05 + 0.35 * c * hd;
-        tg.wepRz = 0.06 - 0.38 * c * hd;
+        tg.rElbRx = -0.56 - 0.44 * c;
+        tg.wepRx = 1.10 + 0.25 * c;
+        tg.wepRy = 0.05 + 0.32 * c * hd;
+        tg.wepRz = 0.10 + 0.10 * c * hd;
         tg.lShRx = -0.72 - 0.25 * c;
         tg.lShRy = -0.05;
         tg.lShRz = 0.28 + 0.12 * c;
@@ -2334,9 +2337,9 @@
       tg.rShRy = 0.08 + lerp(0.42, -0.55, a) * hd;
       tg.rShRz = -0.18 + lerp(-0.65, 0.95, a) * hd;
       tg.rElbRx = lerp(-1.00, -0.22, a);
-      tg.wepRx = lerp(0.87, 1.62, a);
-      tg.wepRy = 0.05 + lerp(0.35, -0.42, a) * hd;
-      tg.wepRz = 0.06 + lerp(-0.38, 0.68, a) * hd;
+      tg.wepRx = lerp(1.35, 2.72, a);
+      tg.wepRy = 0.05 + lerp(0.32, -0.38, a) * hd;
+      tg.wepRz = 0.10 + lerp(0.10, 0.28, a) * hd;
       tg.lShRx = lerp(-0.97, -0.38, a);
       tg.lShRy = -0.05 + 0.10 * a * hd;
       tg.lShRz = lerp(0.40, 0.62, a);
@@ -2376,13 +2379,13 @@
       tg.headRx = -0.10 + 0.03 * Math.sin(orb * 2);
       tg.headRy = -0.12 * Math.sin(orb * 0.5);
       tg.headRz = 0.05 * os;
-      tg.rShRx = -1.55 + 0.42 * os;
-      tg.rShRy = 0.55 * oc;
-      tg.rShRz = -0.72 + 0.50 * Math.cos(orb + 0.5);
-      tg.rElbRx = -0.42 + 0.25 * Math.sin(orb - 0.7);
-      tg.wepRx = 0.62 + 0.35 * oc;
-      tg.wepRy = 0.35 * os;
-      tg.wepRz = 0.18 * Math.sin(orb * 2);
+      tg.rShRx = -1.15 + 0.32 * os;
+      tg.rShRy = 0.45 * oc;
+      tg.rShRz = -0.68 + 0.42 * Math.cos(orb + 0.5);
+      tg.rElbRx = -0.42 + 0.20 * Math.sin(orb - 0.7);
+      tg.wepRx = 1.92 + 0.25 * oc;
+      tg.wepRy = 0.28 * os;
+      tg.wepRz = 0.16 + 0.12 * Math.sin(orb * 2);
       tg.lShRx = -0.95 + 0.32 * Math.sin(orb + PI);
       tg.lShRy = -0.18 * Math.cos(orb);
       tg.lShRz = 0.78 + 0.38 * Math.cos(orb + PI + 0.4);
@@ -2425,10 +2428,10 @@
         tg.rShRx = -0.42 - 0.32 * p;
         tg.rShRy = 0.08 + 0.35 * p * hd;
         tg.rShRz = -0.18 - 0.52 * p * hd;
-        tg.rElbRx = -0.55 - 0.30 * p;
-        tg.wepRx = 0.32 + 0.42 * p;
-        tg.wepRy = 0.05 + 0.28 * p * hd;
-        tg.wepRz = 0.06 - 0.30 * p * hd;
+        tg.rElbRx = -0.56 - 0.29 * p;
+        tg.wepRx = 1.10 + 0.72 * p;
+        tg.wepRy = 0.05 + 0.25 * p * hd;
+        tg.wepRz = 0.10 + 0.12 * p * hd;
         tg.lShRx = -0.72 - 0.55 * p;
         tg.lShRy = -0.05 - 0.15 * p;
         tg.lShRz = 0.28 + 0.38 * p;
@@ -2458,13 +2461,13 @@
       tg.headRx = -0.12;
       tg.headRy = 0.06 + hd * (0.42 - p * 1.30);
       tg.headRz = 0.03;
-      tg.rShRx = -1.25 + 0.35 * Math.sin(p * PI * 2);
+      tg.rShRx = -1.05 + 0.30 * Math.sin(p * PI * 2);
       tg.rShRy = 0.08 + hd * (0.35 - p * 1.90);
       tg.rShRz = -0.18 + hd * (-0.52 + p * 1.80);
       tg.rElbRx = -0.28 - 0.15 * Math.cos(p * PI * 2);
-      tg.wepRx = 1.45 - 0.30 * p;
-      tg.wepRy = 0.05 + hd * (0.28 - p * 0.90);
-      tg.wepRz = 0.06 + hd * (-0.30 + p * 1.10);
+      tg.wepRx = 2.45 - 0.30 * p;
+      tg.wepRy = 0.05 + hd * (0.25 - p * 0.85);
+      tg.wepRz = 0.10 + hd * (0.12 + p * 0.28);
       tg.lShRx = -0.95 + 0.20 * Math.sin(p * PI * 2 + 1);
       tg.lShRy = -0.05 - 0.20 * hd * swp;
       tg.lShRz = 0.60 + 0.30 * Math.cos(p * PI * 2);
@@ -2502,13 +2505,13 @@
       tg.headRx = -0.26 + 0.03 * Math.sin(time * 3.2);
       tg.headRy = -0.12 * sweep;
       tg.headRz = 0.05 * sweep;
-      tg.rShRx = -1.20 + 0.06 * Math.sin(time * 4.2 + seed);
-      tg.rShRy = 0.20 + 0.35 * sweep;
-      tg.rShRz = -1.18 + 0.22 * sweep;
+      tg.rShRx = -1.15 + 0.06 * Math.sin(time * 4.2 + seed);
+      tg.rShRy = 0.20 + 0.32 * sweep;
+      tg.rShRz = -1.12 + 0.22 * sweep;
       tg.rElbRx = -0.22 + 0.05 * Math.sin(time * 3.3);
-      tg.wepRx = 0.95 + 0.25 * sweep;
-      tg.wepRy = 0.15 + 0.30 * sweep;
-      tg.wepRz = 0.06 + 0.25 * sweep;
+      tg.wepRx = 1.82 + 0.20 * sweep;
+      tg.wepRy = 0.12 + 0.24 * sweep;
+      tg.wepRz = 0.16 + 0.18 * sweep;
       tg.lShRx = -1.12 + 0.06 * Math.sin(time * 4.2 + seed + 0.8);
       tg.lShRy = -0.18 - 0.25 * sweep;
       tg.lShRz = 1.22 + 0.16 * sweep;
@@ -2743,14 +2746,14 @@
     tg.headRx = -0.06 - 0.04 * br + 0.08 * mv;
     tg.headRy = 0.08 * Math.sin(time * 0.7 + seed * 2) - sw * 0.05 * mv;
     tg.headRz = 0.025 * Math.sin(time * 0.9 + seed);
-    // Warhammer carried heavy over the right shoulder / low guard
-    tg.rShRx = -0.70 + 0.04 * br + sw * 0.10 * mv;
-    tg.rShRy = 0.20;
-    tg.rShRz = -0.42;
-    tg.rElbRx = -1.15 + 0.06 * br;
-    tg.wepRx = 0.95 + 0.06 * br;
-    tg.wepRy = 0.18;
-    tg.wepRz = -0.14;
+    // Warhammer carried in heavy forward-up guard (totalPitch ≈ +0.98)
+    tg.rShRx = -0.42 + 0.03 * br + sw * 0.10 * mv;
+    tg.rShRy = 0.16;
+    tg.rShRz = -0.30;
+    tg.rElbRx = -0.56 + 0.04 * br;
+    tg.wepRx = 1.96 - 0.05 * br;
+    tg.wepRy = 0.10;
+    tg.wepRz = 0.14;
     // Left gauntlet swaying opposite the stride
     tg.lShRx = -0.32 - sw * 0.30 * mv + 0.05 * br;
     tg.lShRy = -0.12;
@@ -2788,12 +2791,12 @@
     tg.headRy = lerp(bs.headRy, -0.06, kk);
     tg.headRz = lerp(bs.headRz, sway, kk);
     tg.rShRx = lerp(bs.rShRx, -0.22 + sway * 0.3, kk);
-    tg.rShRy = lerp(bs.rShRy, 0.18, kk);
+    tg.rShRy = lerp(bs.rShRy, 0.16, kk);
     tg.rShRz = lerp(bs.rShRz, -0.18, kk);
-    tg.rElbRx = lerp(bs.rElbRx, -0.35, kk);
-    tg.wepRx = lerp(bs.wepRx, 1.62 + sway * 0.3, kk);
-    tg.wepRy = lerp(bs.wepRy, 0.16, kk);
-    tg.wepRz = lerp(bs.wepRz, -0.05, kk);
+    tg.rElbRx = lerp(bs.rElbRx, -0.32, kk);
+    tg.wepRx = lerp(bs.wepRx, 2.42 + sway * 0.3, kk);
+    tg.wepRy = lerp(bs.wepRy, 0.10, kk);
+    tg.wepRz = lerp(bs.wepRz, 0.10, kk);
     tg.lShRx = lerp(bs.lShRx, -0.58 + sway * 0.3, kk);
     tg.lShRy = lerp(bs.lShRy, -0.08, kk);
     tg.lShRz = lerp(bs.lShRz, 0.26, kk);
@@ -2831,12 +2834,12 @@
     tg.headRy = lerp(bs.headRy, -0.06 * slumpD, kk);
     tg.headRz = lerp(bs.headRz, 0.09 * slumpD, kk);
     tg.rShRx = lerp(bs.rShRx, -0.25 - 0.10 * slumpD, kk) - 0.10 * recoil;
-    tg.rShRy = lerp(bs.rShRy, 0.16, kk);
-    tg.rShRz = lerp(bs.rShRz, 0.10 * slumpD, kk);
+    tg.rShRy = lerp(bs.rShRy, 0.14, kk);
+    tg.rShRz = lerp(bs.rShRz, -0.14 - 0.06 * slumpD, kk);
     tg.rElbRx = lerp(bs.rElbRx, -0.25, kk);
-    tg.wepRx = lerp(bs.wepRx, 1.72 + 0.10 * slumpD, kk) - 0.16 * recoil;
-    tg.wepRy = lerp(bs.wepRy, 0.16, kk);
-    tg.wepRz = lerp(bs.wepRz, -0.05, kk);
+    tg.wepRx = lerp(bs.wepRx, 2.55 + 0.15 * slumpD, kk) - 0.16 * recoil;
+    tg.wepRy = lerp(bs.wepRy, 0.10, kk);
+    tg.wepRz = lerp(bs.wepRz, 0.12, kk);
     tg.lShRx = lerp(bs.lShRx, -0.48 - 0.15 * slumpD, kk);
     tg.lShRy = lerp(bs.lShRy, -0.16, kk);
     tg.lShRz = lerp(bs.lShRz, 0.30 + 0.30 * slumpD, kk);
@@ -2877,14 +2880,14 @@
       tg.headRx = lerp(bs.headRx, 0.20, kk);
       tg.headRy = lerp(bs.headRy, 0, kk);
       tg.headRz = lerp(bs.headRz, 0, kk);
-      // Arms crossed tightly over chest
-      tg.rShRx = lerp(bs.rShRx, -1.12, kk);
-      tg.rShRy = lerp(bs.rShRy, -0.42, kk);
-      tg.rShRz = lerp(bs.rShRz, 0.26, kk);
-      tg.rElbRx = lerp(bs.rElbRx, -1.42, kk);
-      tg.wepRx = lerp(bs.wepRx, 0.36, kk);
-      tg.wepRy = lerp(bs.wepRy, -0.20, kk);
-      tg.wepRz = lerp(bs.wepRz, 0.35, kk);
+      // Arms crossed tightly over chest, hammer held upright clear of torso
+      tg.rShRx = lerp(bs.rShRx, -0.85, kk);
+      tg.rShRy = lerp(bs.rShRy, -0.32, kk);
+      tg.rShRz = lerp(bs.rShRz, 0.16, kk);
+      tg.rElbRx = lerp(bs.rElbRx, -1.05, kk);
+      tg.wepRx = lerp(bs.wepRx, 2.12, kk);
+      tg.wepRy = lerp(bs.wepRy, -0.10, kk);
+      tg.wepRz = lerp(bs.wepRz, 0.18, kk);
       tg.lShRx = lerp(bs.lShRx, -1.02, kk);
       tg.lShRy = lerp(bs.lShRy, 0.42, kk);
       tg.lShRz = lerp(bs.lShRz, -0.26, kk);
@@ -2914,9 +2917,9 @@
       tg.rShRy = lerp(tg.rShRy, 0.20, bb);
       tg.rShRz = lerp(tg.rShRz, -1.25 + 0.05 * Math.sin(time * 4.0), bb);
       tg.rElbRx = lerp(tg.rElbRx, -0.25, bb);
-      tg.wepRx = lerp(tg.wepRx, 0.85, bb);
-      tg.wepRy = lerp(tg.wepRy, 0.15, bb);
-      tg.wepRz = lerp(tg.wepRz, -0.45, bb);
+      tg.wepRx = lerp(tg.wepRx, 2.15, bb);
+      tg.wepRy = lerp(tg.wepRy, 0.12, bb);
+      tg.wepRz = lerp(tg.wepRz, 0.22, bb);
       tg.lShRx = lerp(tg.lShRx, -0.95, bb);
       tg.lShRy = lerp(tg.lShRy, -0.20, bb);
       tg.lShRz = lerp(tg.lShRz, 1.35 + 0.05 * Math.sin(time * 4.0 + 0.7), bb);
@@ -2958,17 +2961,17 @@
         tg.headRx = lerp(bs.headRx, -0.28, u);
         tg.headRy = lerp(bs.headRy, 0.04, u);
         tg.headRz = lerp(bs.headRz, 0, u);
-        tg.rShRx = lerp(bs.rShRx, -0.55, u);
-        tg.rShRy = lerp(bs.rShRy, 0.25, u);
-        tg.rShRz = lerp(bs.rShRz, -0.38, u);
-        tg.rElbRx = lerp(bs.rElbRx, -0.70, u);
+        tg.rShRx = lerp(bs.rShRx, -0.46, u);
+        tg.rShRy = lerp(bs.rShRy, 0.20, u);
+        tg.rShRz = lerp(bs.rShRz, -0.34, u);
+        tg.rElbRx = lerp(bs.rElbRx, -0.62, u);
         tg.lShRx = lerp(bs.lShRx, -0.77, u);
         tg.lShRy = lerp(bs.lShRy, -0.10, u);
         tg.lShRz = lerp(bs.lShRz, 0.62, u);
         tg.lElbRx = lerp(bs.lElbRx, -0.72, u);
-        tg.wepRx = lerp(bs.wepRx, 1.20, u);
-        tg.wepRy = lerp(bs.wepRy, 0.22, u);
-        tg.wepRz = lerp(bs.wepRz, -0.16, u);
+        tg.wepRx = lerp(bs.wepRx, 2.08, u);
+        tg.wepRy = lerp(bs.wepRy, 0.12, u);
+        tg.wepRz = lerp(bs.wepRz, 0.16, u);
         tg.hoverY = 0;
         return false;
       }
@@ -2993,13 +2996,13 @@
         tg.headRx = -0.12 - 0.16 * (1 - desc);
         tg.headRy = 0.04;
         tg.headRz = 0.03;
-        tg.rShRx = -2.35 + 0.20 * Math.sin(lp * PI * 2) * (1 - desc);
-        tg.rShRy = 0.28;
-        tg.rShRz = -0.32;
-        tg.rElbRx = -0.65;
-        tg.wepRx = -0.55;
-        tg.wepRy = 0.18;
-        tg.wepRz = -0.10;
+        tg.rShRx = -2.15 + 0.18 * Math.sin(lp * PI * 2) * (1 - desc);
+        tg.rShRy = 0.22;
+        tg.rShRz = -0.28;
+        tg.rElbRx = -0.55;
+        tg.wepRx = 2.20;
+        tg.wepRy = 0.12;
+        tg.wepRz = 0.10;
         tg.lShRx = -2.10 + 0.18 * Math.sin(lp * PI * 2 + 0.5) * (1 - desc);
         tg.lShRy = -0.25;
         tg.lShRz = 0.36;
@@ -3027,12 +3030,12 @@
       tg.headRy = 0.04;
       tg.headRz = 0.03;
       tg.rShRx = lerp(-2.15, -0.30, a);
-      tg.rShRy = lerp(0.28, 0.34, a);
-      tg.rShRz = lerp(-0.28, 0.16, a);
-      tg.rElbRx = lerp(-0.65, -0.18, a);
-      tg.wepRx = lerp(-0.55, 1.86, a);
-      tg.wepRy = lerp(0.18, 0.16, a);
-      tg.wepRz = lerp(-0.10, -0.05, a);
+      tg.rShRy = lerp(0.22, 0.28, a);
+      tg.rShRz = lerp(-0.28, 0.12, a);
+      tg.rElbRx = lerp(-0.55, -0.18, a);
+      tg.wepRx = lerp(2.20, 2.28, a);
+      tg.wepRy = lerp(0.12, 0.10, a);
+      tg.wepRz = lerp(0.10, 0.08, a);
       tg.lShRx = lerp(-1.92, -0.45, a);
       tg.lShRy = lerp(-0.25, 0.24, a);
       tg.lShRz = lerp(0.36, -0.12, a);
@@ -3067,14 +3070,14 @@
       tg.headRx = 0.10 + 0.05 * Math.sin(time * 3.1 + seed);
       tg.headRy = -0.26 * sway - 0.08 * arc;
       tg.headRz = 0.04 * sway;
-      // Right hand plants hammer upright like a plague staff
+      // Right hand plants hammer upright like a plague staff (totalPitch ≈ +0.32)
       tg.rShRx = -0.40;
       tg.rShRy = 0.15;
-      tg.rShRz = -0.30;
-      tg.rElbRx = -0.60;
-      tg.wepRx = 1.55;
-      tg.wepRy = 0.12;
-      tg.wepRz = -0.08;
+      tg.rShRz = -0.26;
+      tg.rElbRx = -0.58;
+      tg.wepRx = 1.30;
+      tg.wepRy = 0.10;
+      tg.wepRz = 0.10;
       // Left arm hunched sweeping beckon, fingertips curling
       tg.lShRx = -1.25 + 0.35 * Math.sin(time * 5.2 + seed) - 0.22 * arc;
       tg.lShRy = -0.15 + 0.55 * arc;
@@ -3109,13 +3112,13 @@
       tg.headRx = 0.20 + 0.05 * Math.sin(time * 3.6 + seed);
       tg.headRy = 0.04 * Math.sin(time * 1.1);
       tg.headRz = 0.025;
-      tg.rShRx = lerp(-1.15, -0.78, inw) + pulse;
-      tg.rShRy = lerp(0.55, -0.25, inw);
-      tg.rShRz = lerp(-0.95, -0.18, inw);
-      tg.rElbRx = lerp(-0.35, -1.15, inw);
-      tg.wepRx = lerp(0.90, 0.45, inw);
+      tg.rShRx = lerp(-1.10, -0.76, inw) + pulse;
+      tg.rShRy = lerp(0.45, -0.22, inw);
+      tg.rShRz = lerp(-0.85, -0.22, inw);
+      tg.rElbRx = lerp(-0.35, -1.05, inw);
+      tg.wepRx = lerp(2.10, 2.25, inw);
       tg.wepRy = 0.10;
-      tg.wepRz = lerp(-0.35, 0.10, inw);
+      tg.wepRz = 0.16;
       tg.lShRx = lerp(-1.05, -0.70, inw) + pulse;
       tg.lShRy = lerp(-0.55, 0.25, inw);
       tg.lShRz = lerp(0.95, 0.18, inw);
@@ -3148,13 +3151,13 @@
         tg.headRx = lerp(bs.headRx, -0.16, u);
         tg.headRy = lerp(bs.headRy, 0, u);
         tg.headRz = lerp(bs.headRz, 0, u);
-        tg.rShRx = lerp(bs.rShRx, -1.05, u);
+        tg.rShRx = lerp(bs.rShRx, -1.02, u);
         tg.rShRy = lerp(bs.rShRy, 0.18, u);
-        tg.rShRz = lerp(bs.rShRz, -1.15, u);
-        tg.rElbRx = lerp(bs.rElbRx, -0.25, u);
-        tg.wepRx = lerp(bs.wepRx, 0.75, u);
-        tg.wepRy = lerp(bs.wepRy, 0.15, u);
-        tg.wepRz = lerp(bs.wepRz, -0.45, u);
+        tg.rShRz = lerp(bs.rShRz, -1.12, u);
+        tg.rElbRx = lerp(bs.rElbRx, -0.26, u);
+        tg.wepRx = lerp(bs.wepRx, 2.08, u);
+        tg.wepRy = lerp(bs.wepRy, 0.12, u);
+        tg.wepRz = lerp(bs.wepRz, 0.20, u);
         tg.lShRx = lerp(bs.lShRx, -0.95, u);
         tg.lShRy = lerp(bs.lShRy, -0.15, u);
         tg.lShRz = lerp(bs.lShRz, 1.22, u);
@@ -3186,17 +3189,17 @@
           tg.headRx = -0.06 - 0.04 * c;
           tg.headRy = 0.04 + 0.42 * c * hd;
           tg.headRz = 0.03;
-          tg.rShRx = -0.70 - 0.95 * c;
-          tg.rShRy = 0.20 + 0.35 * c * hd;
-          tg.rShRz = -0.42 - 0.38 * c * hd;
-          tg.rElbRx = -1.15 - 0.15 * c;
+          tg.rShRx = -0.42 - 0.68 * c;
+          tg.rShRy = 0.16 + 0.30 * c * hd;
+          tg.rShRz = -0.30 - 0.34 * c * hd;
+          tg.rElbRx = -0.56 - 0.32 * c;
           tg.lShRx = -0.32 - 0.70 * c;
           tg.lShRy = -0.12 + 0.25 * c * hd;
           tg.lShRz = 0.32 + 0.12 * c;
           tg.lElbRx = -0.62 - 0.25 * c;
-          tg.wepRx = 0.95 - 0.55 * c;
-          tg.wepRy = 0.18 - 0.32 * c * hd;
-          tg.wepRz = -0.14 - 0.25 * c * hd;
+          tg.wepRx = 1.96 - 0.16 * c;
+          tg.wepRy = 0.10 - 0.24 * c * hd;
+          tg.wepRz = 0.14 + 0.08 * c * hd;
           tg.hoverY = 0;
           return false;
         }
@@ -3217,17 +3220,17 @@
         tg.headRx = lerp(-0.10, 0.15, a);
         tg.headRy = 0.04 + lerp(0.42, -0.26, a) * hd;
         tg.headRz = 0.03 + lerp(0, 0.07, a) * hd;
-        tg.rShRx = lerp(-1.65, -0.58, a);
-        tg.rShRy = 0.20 + lerp(0.35, -0.55, a) * hd;
-        tg.rShRz = -0.42 + lerp(-0.38, 0.95, a) * hd;
-        tg.rElbRx = lerp(-1.30, -0.35, a);
+        tg.rShRx = lerp(-1.10, -0.48, a);
+        tg.rShRy = 0.16 + lerp(0.30, -0.48, a) * hd;
+        tg.rShRz = -0.30 + lerp(-0.34, 0.85, a) * hd;
+        tg.rElbRx = lerp(-0.88, -0.30, a);
         tg.lShRx = lerp(-1.02, -0.20, a);
         tg.lShRy = -0.12 + lerp(0.25, 0.20, a) * hd;
         tg.lShRz = lerp(0.44, 0.66, a);
         tg.lElbRx = lerp(-0.87, -0.55, a);
-        tg.wepRx = lerp(0.40, 1.72, a);
-        tg.wepRy = 0.18 + lerp(-0.32, 0.45, a) * hd;
-        tg.wepRz = -0.14 + lerp(-0.25, 0.62, a) * hd;
+        tg.wepRx = lerp(1.80, 2.48, a);
+        tg.wepRy = 0.10 + lerp(-0.24, 0.36, a) * hd;
+        tg.wepRz = 0.14 + lerp(0.08, 0.14, a) * hd;
         tg.hoverY = 0;
         if (isRec) {
           blendTargetsToBase(rig, 1 - 0.84 * smoothstep(0, 1, lp));
@@ -3255,17 +3258,17 @@
         tg.headRx = -0.06 + 0.14 * c;
         tg.headRy = 0.04 + 0.02 * c;
         tg.headRz = 0.03;
-        tg.rShRx = -0.70 - 1.40 * c;
-        tg.rShRy = 0.20 + 0.08 * c;
-        tg.rShRz = -0.42 + 0.17 * c;
-        tg.rElbRx = -1.15 + 0.30 * c;
+        tg.rShRx = -0.42 - 1.53 * c;
+        tg.rShRy = 0.16 + 0.08 * c;
+        tg.rShRz = -0.30 + 0.08 * c;
+        tg.rElbRx = -0.56 - 0.06 * c;
         tg.lShRx = -0.32 - 1.53 * c;
         tg.lShRy = -0.12 - 0.10 * c;
         tg.lShRz = 0.32 - 0.04 * c;
         tg.lElbRx = -0.62 - 0.26 * c;
-        tg.wepRx = 0.95 - 1.30 * c;
-        tg.wepRy = 0.18 - 0.02 * c;
-        tg.wepRz = -0.14 + 0.06 * c;
+        tg.wepRx = 1.96 + 0.16 * c;
+        tg.wepRy = 0.10 + 0.02 * c;
+        tg.wepRz = 0.14 - 0.04 * c;
         tg.hoverY = 0;
         return false;
       }
@@ -3286,17 +3289,17 @@
       tg.headRx = lerp(0.08, 0.28, a);
       tg.headRy = lerp(0.06, 0.04, a);
       tg.headRz = 0.03;
-      tg.rShRx = lerp(-2.10, -0.32, a);
-      tg.rShRy = lerp(0.28, 0.32, a);
-      tg.rShRz = lerp(-0.25, 0.14, a);
-      tg.rElbRx = lerp(-0.85, -0.18, a);
+      tg.rShRx = lerp(-1.95, -0.32, a);
+      tg.rShRy = lerp(0.24, 0.28, a);
+      tg.rShRz = lerp(-0.22, 0.12, a);
+      tg.rElbRx = lerp(-0.62, -0.18, a);
       tg.lShRx = lerp(-1.85, -0.42, a);
       tg.lShRy = lerp(-0.22, 0.24, a);
       tg.lShRz = lerp(0.28, -0.10, a);
       tg.lElbRx = lerp(-0.88, -0.25, a);
-      tg.wepRx = lerp(-0.35, 1.86, a);
-      tg.wepRy = lerp(0.16, 0.16, a);
-      tg.wepRz = lerp(-0.08, -0.05, a);
+      tg.wepRx = lerp(2.12, 2.34, a);
+      tg.wepRy = lerp(0.12, 0.10, a);
+      tg.wepRz = lerp(0.10, 0.08, a);
       tg.hoverY = 0;
       if (isRec) {
         blendTargetsToBase(rig, 1 - 0.84 * smoothstep(0, 1, lp));
@@ -3329,13 +3332,13 @@
       tg.headRy = -0.20 * sway;
       tg.headRz = 0.10 * sway2;
       // Arms wide, torso swaying, channeling swirling rot storm
-      tg.rShRx = -1.15 + 0.14 * Math.sin(time * 3.8 + seed);
+      tg.rShRx = -1.10 + 0.14 * Math.sin(time * 3.8 + seed);
       tg.rShRy = 0.20 + 0.22 * sway2;
-      tg.rShRz = -1.25 + 0.16 * Math.cos(time * 3.8 + seed);
-      tg.rElbRx = -0.30 + 0.16 * Math.sin(time * 4.6 + 1);
-      tg.wepRx = 0.85 + 0.30 * Math.sin(time * 3.8 + 0.7 + seed);
-      tg.wepRy = 0.16 + 0.24 * sway;
-      tg.wepRz = -0.35 + 0.22 * Math.cos(time * 3.8 + seed);
+      tg.rShRz = -1.20 + 0.16 * Math.cos(time * 3.8 + seed);
+      tg.rElbRx = -0.30 + 0.14 * Math.sin(time * 4.6 + 1);
+      tg.wepRx = 2.15 + 0.22 * Math.sin(time * 3.8 + 0.7 + seed);
+      tg.wepRy = 0.12 + 0.18 * sway;
+      tg.wepRz = 0.20 + 0.12 * Math.cos(time * 3.8 + seed);
       tg.lShRx = -1.05 - 0.14 * Math.sin(time * 3.8 + 0.6 + seed);
       tg.lShRy = -0.20 - 0.22 * sway2;
       tg.lShRz = 1.30 + 0.16 * Math.sin(time * 3.8 + 0.7 + seed);
@@ -3433,6 +3436,21 @@
     return 'knight';
   }
 
+  function resolveIsArcher(e) {
+    let raw = e.meshType;
+    if (typeof raw === 'string' && raw.toLowerCase().indexOf('archer') !== -1) return true;
+    raw = e.typeId;
+    if (typeof raw === 'string' && raw.toLowerCase().indexOf('archer') !== -1) return true;
+    raw = e.type;
+    if (typeof raw === 'string' && raw.toLowerCase().indexOf('archer') !== -1) return true;
+    raw = e.kind;
+    if (typeof raw === 'string' && raw.toLowerCase().indexOf('archer') !== -1) return true;
+    raw = e.archetype;
+    if (typeof raw === 'string' && raw.toLowerCase().indexOf('archer') !== -1) return true;
+    if (e.weapon === 'bow') return true;
+    return false;
+  }
+
   function getEnemyRig(e) {
     let rig = enemyRigs.get(e);
     if (!rig) {
@@ -3440,6 +3458,7 @@
       const sc = ENEMY_ARCH_SCALE[arch] || ENEMY_ARCH_SCALE.knight;
       rig = createRig(ENEMY_FIELDS, ENEMY_EXTRA, sc[0], sc[1]);
       rig.arch = arch;
+      rig.isArcher = resolveIsArcher(e);
       rig.seed = seedFromEntity(e);
       let ds = (rig.seed * 0.61803398875) % 1;
       if (ds < 0) ds += 1;
@@ -3478,17 +3497,33 @@
       // twitchy skull scan
       tg.headRy = 0.16 + Math.sin(time * 2.4 + seed) * 0.14 + Math.sin(time * 7.3 + seed * 3) * 0.04 - sw * 0.05 * mv;
       tg.headRz = Math.sin(time * 1.9 + seed * 2) * 0.035;
-      tg.rShRx = -0.50 + 0.04 * b + sw * 0.34 * mv;
-      tg.rShRy = 0.0;
-      tg.rShRz = -0.16;
-      tg.rElbRx = -0.80 + 0.05 * b;
-      tg.lShRx = -0.30 - sw * 0.34 * mv + 0.04 * b;
-      tg.lShRy = 0.0;
-      tg.lShRz = 0.14;
-      tg.lElbRx = -0.60 + 0.04 * b;
-      tg.wepRx = 1.10 + 0.05 * b;
-      tg.wepRy = 0.05;
-      tg.wepRz = -0.05;
+      if (rig.isArcher || e.weapon === 'bow' || e.ai === 'ranged') {
+        // Bow mounted in LEFT hand (+X): wepRx cancels left arm pitch so bow stays vertical (totalPitch === 0)
+        tg.lShRx = -1.04 + 0.03 * b - sw * 0.08 * mv;
+        tg.lShRy = 0.04;
+        tg.lShRz = 0.08;
+        tg.lElbRx = -0.28 + 0.02 * b;
+        tg.rShRx = -0.82 + 0.03 * b + sw * 0.12 * mv;
+        tg.rShRy = 0.08;
+        tg.rShRz = -0.14;
+        tg.rElbRx = -1.32 + 0.04 * b;
+        tg.wepRx = -(tg.lShRx + tg.lElbRx);
+        tg.wepRy = 0.0;
+        tg.wepRz = 0.0;
+      } else {
+        // Melee skeleton: right hand forward-up guard (totalPitch ≈ +0.78), left buckler outward
+        tg.rShRx = -0.34 + 0.03 * b + sw * 0.24 * mv;
+        tg.rShRy = 0.04;
+        tg.rShRz = -0.18;
+        tg.rElbRx = -0.46 + 0.04 * b;
+        tg.lShRx = -0.42 - sw * 0.18 * mv + 0.03 * b;
+        tg.lShRy = 0.10;
+        tg.lShRz = 0.26;
+        tg.lElbRx = -0.78 + 0.04 * b;
+        tg.wepRx = 1.58 - 0.04 * b;
+        tg.wepRy = 0.04;
+        tg.wepRz = 0.12;
+      }
       tg.wingFlap = 0;
       tg.hoverY = 0;
     } else if (arch === 'cultist') {
@@ -3511,17 +3546,18 @@
       tg.headRx = -0.14 + 0.05 * b;
       tg.headRy = 0.08 * Math.sin(time * 0.8 + seed) - sw * 0.04 * mv;
       tg.headRz = 0.03 * Math.sin(time * 1.6 + seed);
-      tg.rShRx = -0.85 + 0.08 * b + sw * 0.08 * mv;
+      // Staff held upright-forward in right hand (totalPitch ≈ +0.18)
+      tg.rShRx = -0.56 + 0.06 * b + sw * 0.08 * mv;
       tg.rShRy = 0.05;
       tg.rShRz = -0.18;
-      tg.rElbRx = -0.68 + 0.06 * b;
+      tg.rElbRx = -0.62 + 0.05 * b;
       tg.lShRx = -0.55 - 0.07 * Math.sin(time * 1.5 + seed + 0.5) - sw * 0.10 * mv;
-      tg.lShRy = -0.05;
-      tg.lShRz = 0.30;
+      tg.lShRy = 0.04;
+      tg.lShRz = 0.28;
       tg.lElbRx = -0.82 - 0.05 * b;
-      tg.wepRx = 0.55 + 0.06 * b;
-      tg.wepRy = 0.05;
-      tg.wepRz = 0.04;
+      tg.wepRx = 1.36 - 0.06 * b;
+      tg.wepRy = 0.04;
+      tg.wepRz = 0.10;
       tg.wingFlap = 0;
       tg.hoverY = 0;
     } else if (arch === 'ghoul') {
@@ -3545,18 +3581,18 @@
       tg.headRx = 0.18 + 0.06 * Math.sin(time * 1.9 + seed);
       tg.headRy = 0.20 * Math.sin(time * 0.9 + seed * 2) - sw * 0.06 * mv;
       tg.headRz = -0.24 + 0.05 * Math.sin(time * 1.4 + seed);
-      // uneven grasping arms
-      tg.rShRx = -0.95 + 0.09 * Math.sin(time * 2.0 + seed) + sw * 0.14 * mv;
-      tg.rShRy = -0.05;
+      // uneven grasping arms (right blade guard totalPitch ≈ +0.81)
+      tg.rShRx = -0.62 + 0.08 * Math.sin(time * 2.0 + seed) + sw * 0.14 * mv;
+      tg.rShRy = 0.04;
       tg.rShRz = -0.22;
-      tg.rElbRx = -0.38 + 0.07 * Math.sin(time * 1.6 + seed);
+      tg.rElbRx = -0.45 + 0.06 * Math.sin(time * 1.6 + seed);
       tg.lShRx = -0.70 - 0.10 * Math.sin(time * 2.0 + seed + 1.1) - sw * 0.12 * mv;
       tg.lShRy = 0.05;
       tg.lShRz = 0.25;
       tg.lElbRx = -0.62 + 0.06 * Math.sin(time * 1.5 + seed);
-      tg.wepRx = 0.90;
+      tg.wepRx = 1.88;
       tg.wepRy = 0.05;
-      tg.wepRz = -0.05;
+      tg.wepRz = 0.12;
       tg.wingFlap = 0;
       tg.hoverY = 0;
     } else if (arch === 'knight') {
@@ -3578,17 +3614,18 @@
       tg.headRx = -0.02 - 0.015 * b + 0.04 * mv;
       tg.headRy = 0.04 * Math.sin(time * 0.7 + seed) - sw * 0.04 * mv;
       tg.headRz = 0.01 * Math.sin(time * 0.9 + seed);
-      tg.rShRx = -0.55 + 0.03 * b + sw * 0.12 * mv;
+      // Martial forward-up guard (totalPitch ≈ +0.82), left flank arm outward
+      tg.rShRx = -0.36 + 0.03 * b + sw * 0.12 * mv;
       tg.rShRy = 0.05;
-      tg.rShRz = -0.15;
-      tg.rElbRx = -0.70 + 0.03 * b;
-      tg.lShRx = -0.32 - sw * 0.14 * mv + 0.03 * b;
-      tg.lShRy = -0.05;
-      tg.lShRz = 0.15;
-      tg.lElbRx = -0.65 + 0.03 * b;
-      tg.wepRx = 1.08 + 0.03 * b;
-      tg.wepRy = 0.05;
-      tg.wepRz = -0.06;
+      tg.rShRz = -0.18;
+      tg.rElbRx = -0.48 + 0.03 * b;
+      tg.lShRx = -0.34 - sw * 0.14 * mv + 0.03 * b;
+      tg.lShRy = 0.08;
+      tg.lShRz = 0.24;
+      tg.lElbRx = -0.68 + 0.03 * b;
+      tg.wepRx = 1.66 - 0.03 * b;
+      tg.wepRy = 0.04;
+      tg.wepRz = 0.14;
       tg.wingFlap = 0;
       tg.hoverY = 0;
     } else if (arch === 'demon') {
@@ -3610,14 +3647,14 @@
       tg.headRx = 0.05 - 0.03 * b + 0.04 * mv;
       tg.headRy = 0.08 * Math.sin(time * 0.7 + seed * 2) - sw * 0.05 * mv;
       tg.headRz = 0.025 * Math.sin(time * 0.8 + seed);
-      // massive axe carried over the right shoulder
-      tg.rShRx = -1.25 + 0.05 * b + sw * 0.08 * mv;
+      // heavy axe held in forward-up guard (totalPitch ≈ +0.92)
+      tg.rShRx = -0.38 + 0.04 * b + sw * 0.10 * mv;
       tg.rShRy = 0.10;
-      tg.rShRz = -0.32;
-      tg.rElbRx = -1.35 + 0.05 * b;
-      tg.wepRx = 1.15 + 0.05 * b;
-      tg.wepRy = 0.12;
-      tg.wepRz = 0.12;
+      tg.rShRz = -0.26;
+      tg.rElbRx = -0.52 + 0.04 * b;
+      tg.wepRx = 1.82 - 0.04 * b;
+      tg.wepRy = 0.06;
+      tg.wepRz = 0.14;
       tg.lShRx = -0.25 + sw * 0.30 * mv + 0.04 * b;
       tg.lShRy = 0.0;
       tg.lShRz = 0.25;
@@ -3810,7 +3847,7 @@
   // --------------------------------------------------------------------------
   function applyEnemyAttack(tg, styleId, c, s) {
     if (styleId === 1) {
-      // Cast / channel: draw back gathering power -> thrust staff/hand forward
+      // Cast / channel: raise staff tall -> extend forward-up (totalPitch ≈ +0.10 -> +0.76)
       tg.rootYOff += 0.02 * c - 0.04 * s;
       tg.rootPitch += 0.04 * s;
       tg.pelvisY += -0.03 * c - 0.03 * s;
@@ -3822,15 +3859,16 @@
       tg.spineRy += -0.20 * c + 0.24 * s;
       tg.headRx += -0.12 * c + 0.08 * s;
       tg.headRy += 0.10 * c - 0.08 * s;
-      tg.rShRx += -0.85 * c + 0.95 * s;
-      tg.rShRz += -0.10 * c + 0.16 * s;
-      tg.rElbRx += -0.10 * c + 0.38 * s;
-      tg.wepRx += -0.30 * c + 0.55 * s;
+      tg.rShRx += -0.50 * c - 0.28 * s;
+      tg.rShRz += -0.10 * c + 0.08 * s;
+      tg.rElbRx += -0.14 * c + 0.24 * s;
+      tg.wepRx += 0.56 * c + 0.62 * s;
+      tg.wepRz += 0.04 * c + 0.06 * s;
       tg.lShRx += -0.55 * c + 0.35 * s;
       tg.lShRz += 0.20 * c - 0.10 * s;
       tg.lElbRx += -0.25 * c + 0.30 * s;
     } else if (styleId === 2) {
-      // Sweep / cleave: big torso coil -> wide horizontal follow-through
+      // Sweep / cleave: big torso coil -> wide horizontal follow-through (totalPitch ≈ -0.08 -> +1.56)
       tg.rootYOff += -0.04 * c - 0.06 * s;
       tg.rootPitch += 0.02 * c + 0.10 * s;
       tg.rootRoll += -0.03 * c + 0.04 * s;
@@ -3845,17 +3883,18 @@
       tg.spineRz += -0.08 * c + 0.10 * s;
       tg.headRx += 0.02 * c + 0.08 * s;
       tg.headRy += 0.25 * c - 0.20 * s;
-      tg.rShRx += -0.55 * c + 0.10 * s;
-      tg.rShRy += 0.25 * c - 0.55 * s;
-      tg.rShRz += -0.45 * c + 0.85 * s;
-      tg.rElbRx += -0.25 * c + 0.48 * s;
-      tg.wepRx += -0.25 * c + 0.62 * s;
-      tg.wepRy += -0.20 * c + 0.42 * s;
+      tg.rShRx += -0.52 * c + 0.08 * s;
+      tg.rShRy += 0.25 * c - 0.52 * s;
+      tg.rShRz += -0.45 * c + 0.80 * s;
+      tg.rElbRx += -0.22 * c + 0.36 * s;
+      tg.wepRx += -0.12 * c + 0.34 * s;
+      tg.wepRy += -0.18 * c + 0.36 * s;
+      tg.wepRz += 0.24 * c + 0.18 * s;
       tg.lShRx += -0.35 * c + 0.20 * s;
-      tg.lShRz += 0.20 * c + 0.30 * s;
+      tg.lShRz += 0.20 * c + 0.24 * s;
       tg.lElbRx += -0.20 * c + 0.20 * s;
     } else if (styleId === 3) {
-      // Thrust / lunge: crouched draw-back -> snapping forward lunge
+      // Thrust / lunge: crouched draw-back -> snapping forward lunge (totalPitch ≈ +1.54..+1.58)
       tg.rootYOff += -0.08 * c + 0.04 * s;
       tg.rootPitch += -0.04 * c + 0.15 * s;
       tg.pelvisY += -0.08 * c - 0.02 * s;
@@ -3868,15 +3907,15 @@
       tg.spineRy += -0.30 * c + 0.32 * s;
       tg.headRx += -0.05 * c + 0.12 * s;
       tg.headRy += 0.10 * c - 0.10 * s;
-      tg.rShRx += 0.10 * c - 0.72 * s;
-      tg.rShRy += 0.20 * c - 0.35 * s;
-      tg.rElbRx += -0.55 * c + 0.42 * s;
-      tg.wepRx += 0.15 * c + 0.30 * s;
+      tg.rShRx += 0.16 * c - 0.62 * s;
+      tg.rShRy += 0.20 * c - 0.30 * s;
+      tg.rElbRx += -0.52 * c + 0.44 * s;
+      tg.wepRx += 0.32 * c + 0.94 * s;
       tg.lShRx += -0.25 * c + 0.15 * s;
       tg.lShRz += 0.15 * s;
       tg.lElbRx += -0.25 * c + 0.15 * s;
     } else if (styleId === 4) {
-      // Overhead / slam: heave high -> smash down with whole body
+      // Overhead / slam: cock high overhead (≈ -0.4..-0.5) -> downward cleave (≈ +1.61..+1.75)
       tg.rootYOff += 0.04 * c - 0.12 * s;
       tg.rootPitch += -0.06 * c + 0.14 * s;
       tg.pelvisY += 0.02 * c - 0.10 * s;
@@ -3888,12 +3927,12 @@
       tg.spineRx += -0.26 * c + 0.40 * s;
       tg.spineRy += -0.15 * c + 0.10 * s;
       tg.headRx += 0.12 * c + 0.15 * s;
-      tg.rShRx += -1.25 * c + 1.15 * s;
-      tg.rShRz += -0.10 * c + 0.08 * s;
-      tg.rElbRx += -0.25 * c + 0.55 * s;
-      tg.wepRx += -0.38 * c + 0.85 * s;
+      tg.rShRx += -0.95 * c + 0.10 * s;
+      tg.rShRz += -0.12 * c + 0.08 * s;
+      tg.rElbRx += -0.25 * c + 0.45 * s;
+      tg.wepRx += -0.10 * c + 0.28 * s;
       tg.lShRx += -0.85 * c + 0.65 * s;
-      tg.lShRz += -0.20 * c + 0.15 * s;
+      tg.lShRz += -0.15 * c + 0.15 * s;
       tg.lElbRx += -0.30 * c + 0.35 * s;
     } else if (styleId === 5) {
       // Imp: gather fire at mouth, flare wings, hop-spit forward
@@ -3982,6 +4021,20 @@
       tg.hoverY += 0.12 * c - 0.06 * s;
       tg.lHipRx += -0.15 * s;
       tg.lKneeRx += 0.18 * s;
+    } else if (styleId === 10) {
+      // Archer: left hand (+X) braces bow steady aiming forward; right hand (-X) draws string back & releases
+      tg.spineRy += -0.20 * c - 0.08 * s;
+      tg.headRy += 0.18 * c + 0.08 * s;
+      tg.lShRx += -0.22 * c - 0.18 * s;
+      tg.lElbRx += -0.02 * c + 0.02 * s;
+      tg.rShRx += -0.44 * c - 0.34 * s;
+      tg.rShRy += 0.08 * c;
+      tg.rShRz += -0.06 * c - 0.10 * s;
+      tg.rElbRx += -0.14 * c + 0.42 * s;
+      // Keep bow limbs vertical (±Y) and arrow pointed straight forward (+Z)
+      tg.wepRx = -(tg.lShRx + tg.lElbRx);
+      tg.wepRy = 0.0;
+      tg.wepRz = 0.0;
     }
   }
 
@@ -4068,7 +4121,8 @@
         else if (arch === 'wraith') styleId = 9;
         else if (arch === 'cultist') styleId = 1;
         else if (arch === 'skeleton') {
-          if (e.ai === 'ranged' || e.weapon === 'bow' || ws === 'cast' || ws === 'channel') styleId = 1;
+          if (rig.isArcher || e.ai === 'ranged' || e.weapon === 'bow') styleId = 10;
+          else if (ws === 'cast' || ws === 'channel') styleId = 1;
           else if (ws === 'sweep' || ws === 'cleave') styleId = 2;
           else styleId = 4;
         } else if (arch === 'demon') {
