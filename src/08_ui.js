@@ -2349,19 +2349,40 @@
       lastMouseY = e.clientY;
       pointerOverUI = checkPointerOverUI(e.target);
 
-      // Update tooltip position if visible
-      if (currentTooltipData && tooltipEl && !tooltipEl.classList.contains('hidden')) {
-        positionTooltip(e.clientX, e.clientY);
-      }
-
       // Check loot nameplate hover when not over modal/HUD
       if (!pointerOverUI && SOA.State.mode === 'playing' && !SOA.State.activeModal) {
         const hit = hitTestLootLabel(e.clientX, e.clientY);
         if (hit && hit.loot && hit.loot.item) {
-          showItemTooltip(hit.loot.item, e.clientX, e.clientY, { hint: 'Click to Pick Up' });
+          showItemTooltip(hit.loot.item, e.clientX, e.clientY, {
+            hint: 'Click to Pick Up',
+            source: 'worldLoot',
+            lootRef: hit.loot
+          });
+          return;
         } else if (currentTooltipData && currentTooltipData.source === 'worldLoot') {
           hideTooltip();
         }
+      } else if (currentTooltipData && currentTooltipData.source === 'worldLoot') {
+        hideTooltip();
+      }
+
+      // Update tooltip position if visible
+      if (currentTooltipData && tooltipEl && !tooltipEl.classList.contains('hidden')) {
+        positionTooltip(e.clientX, e.clientY);
+      }
+    }, true);
+
+    // Clear tooltips immediately when pointer leaves viewport or window loses focus
+    window.addEventListener('blur', () => hideTooltip());
+    document.addEventListener('mouseleave', () => hideTooltip());
+    window.addEventListener('pointerleave', () => hideTooltip());
+    window.addEventListener('pointercancel', () => hideTooltip());
+
+    // Capture-phase Escape clear so tooltips vanish on the very first Escape
+    // even if combat key handler stops immediate propagation
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        hideTooltip();
       }
     }, true);
 
@@ -2605,9 +2626,12 @@
         else openModal('controls');
         return;
       }
-      if (e.key === 'Escape' && SOA.State.activeModal) {
-        playClick();
-        closeModal();
+      if (e.key === 'Escape') {
+        hideTooltip();
+        if (SOA.State.activeModal) {
+          playClick();
+          closeModal();
+        }
       }
     });
 
@@ -2626,6 +2650,7 @@
         if (d && d.name) showToast(d.name, d.subtitle || '', d.color || getBiomeColor(d.biomeId), { isZone: true });
       });
       SOA.Events.on('zone_change', (d) => {
+        hideTooltip();
         if (!d) return;
         const fMeta = SOA.FLOOR_LIST[d.floor];
         const bMeta = SOA.BIOMES[d.biomeId];
@@ -2652,8 +2677,14 @@
           closeModal();
         }
       });
-      SOA.Events.on('game_started', () => showScreen('playing'));
-      SOA.Events.on('player_dead', () => showScreen('dead'));
+      SOA.Events.on('game_started', () => {
+        hideTooltip();
+        showScreen('playing');
+      });
+      SOA.Events.on('player_dead', () => {
+        hideTooltip();
+        showScreen('dead');
+      });
       SOA.Events.on('victory', () => showScreen('victory'));
       SOA.Events.on('levelUp', (d) => {
         const lv = (d && d.level) || (SOA.State.player && SOA.State.player.level) || '';
@@ -2933,6 +2964,7 @@
   // --------------------------------------------------------------------------
   function openModal(name) {
     if (!name || SOA.State.mode === 'title') return;
+    hideTooltip();
     SOA.State.activeModal = name;
     lastModalRendered = null;
     if (els.modalBackdrop) els.modalBackdrop.classList.remove('hidden');
@@ -3951,6 +3983,20 @@
   function showItemTooltip(item, mx, my, opts) {
     if (!tooltipEl || !item) return;
     opts = opts || {};
+    const src = opts.source || 'ui';
+    const lootRef = opts.lootRef || null;
+    const itemId = item.id || null;
+    if (
+      src === 'worldLoot' &&
+      currentTooltipData &&
+      currentTooltipData.source === 'worldLoot' &&
+      currentTooltipData.lootRef === lootRef &&
+      currentTooltipData.itemId === itemId &&
+      !tooltipEl.classList.contains('hidden')
+    ) {
+      positionTooltip(mx, my);
+      return;
+    }
     const rDef = SOA.RARITY[item.rarity] || SOA.RARITY.common;
     const p = SOA.State.player;
     const eqItem = (!opts.noCompare && p && p.equipped && item.slot && item.slot !== 'consumable')
@@ -4051,7 +4097,11 @@
         <span>${escapeHtml(opts.hint || '')}</span>
       </div>`;
 
-    currentTooltipData = { source: opts.source || 'ui' };
+    currentTooltipData = {
+      source: src,
+      lootRef: lootRef,
+      itemId: itemId
+    };
     tooltipEl.classList.remove('hidden');
     positionTooltip(mx, my);
   }
@@ -4989,11 +5039,21 @@
     const W = window.innerWidth;
     const H = window.innerHeight;
     overlayCtx.clearRect(0, 0, W, H);
+
+    const prevHit = (!pointerOverUI && SOA.State.mode === 'playing' && !SOA.State.activeModal)
+      ? hitTestLootLabel(lastMouseX, lastMouseY)
+      : null;
     lootLabelRects = [];
 
-    if (SOA.State.mode === 'title') return;
+    if (SOA.State.mode === 'title') {
+      if (currentTooltipData && currentTooltipData.source === 'worldLoot') hideTooltip();
+      return;
+    }
     const p = SOA.State.player;
-    if (!p) return;
+    if (!p) {
+      if (currentTooltipData && currentTooltipData.source === 'worldLoot') hideTooltip();
+      return;
+    }
 
     // 1. Low-Health Dramatic Pulsing Crimson Vignette
     const hpRatio = (p.hp || 0) / Math.max(1, p.maxHp || 1);
@@ -5065,20 +5125,40 @@
     // 4. Diablo-Style Ground Loot Nameplates (with overlap nudging)
     const hoveredLoot = SOA.State.mouse && SOA.State.mouse.hoveredLoot;
     const showAll = !!SOA.State.showAllLootLabels;
+    const drops = SOA.State.lootDrops || SOA.State.loot || [];
     const lootLabels = [];
-    (SOA.State.lootDrops || []).forEach(drop => {
+    drops.forEach(drop => {
       if (!drop) return;
       const it = drop.item;
-      const isGold = drop.type === 'gold' || !it;
-      const r = (!isGold && it && it.rarity) || 'common';
+      const isGold = drop.kind === 'gold' || drop.type === 'gold';
+      const isShards = drop.kind === 'shards' || drop.type === 'shards';
+      const isPotion = drop.kind === 'potion' || drop.type === 'potion';
+      const r = it ? (it.rarity || 'common') : (isShards ? 'epic' : (drop.rarity || 'common'));
       const isHigh = r === 'legendary' || r === 'epic';
-      const isHover = hoveredLoot === drop;
+      const isHover = hoveredLoot === drop || (prevHit && prevHit.loot === drop);
       if (!showAll && !isHigh && !isHover) return;
 
       const s = worldToScreen(drop.x, 0.72, drop.z);
       if (!s || s.x < -80 || s.x > W + 80 || s.y < -40 || s.y > H + 40) return;
-      const label = isGold ? `${formatNum(drop.amount || drop.gold || 0)} Gold` : (it.name + (it.temper > 0 ? ` +${it.temper}` : ''));
-      const color = isGold ? '#ffd966' : ((SOA.RARITY[r] && SOA.RARITY[r].color) || '#c8c4bc');
+      let label;
+      let color;
+      if (isGold) {
+        label = `${formatNum(drop.amount || drop.gold || 0)} Gold`;
+        color = '#ffd966';
+      } else if (isShards) {
+        const amt = drop.amount || 1;
+        label = drop.label || `${formatNum(amt)} Ash Shard${amt > 1 ? 's' : ''}`;
+        color = '#c78cff';
+      } else if (isPotion) {
+        label = drop.label || 'Potion';
+        color = '#e06c75';
+      } else if (it) {
+        label = it.name + (it.temper > 0 ? ` +${it.temper}` : '');
+        color = (SOA.RARITY[r] && SOA.RARITY[r].color) || '#c8c4bc';
+      } else {
+        label = drop.label || `${formatNum(drop.amount || drop.gold || 0)} Gold`;
+        color = '#ffd966';
+      }
       lootLabels.push({ drop, sx: s.x, sy: s.y, label, color, r });
     });
 
@@ -5116,6 +5196,25 @@
       overlayCtx.fillText(L.label, x + w / 2, y + h / 2 + 0.5);
     }
     overlayCtx.restore();
+
+    // Per-frame stale ground-loot tooltip guard
+    if (currentTooltipData && currentTooltipData.source === 'worldLoot') {
+      const ref = currentTooltipData.lootRef;
+      const invalidState = SOA.State.mode !== 'playing' || !!SOA.State.activeModal || pointerOverUI;
+      const missingDrop = !ref || drops.indexOf(ref) === -1;
+      const curHit = invalidState ? null : hitTestLootLabel(lastMouseX, lastMouseY);
+      if (invalidState || missingDrop || !curHit || curHit.loot !== ref) {
+        if (!invalidState && curHit && curHit.loot && curHit.loot.item && drops.indexOf(curHit.loot) !== -1) {
+          showItemTooltip(curHit.loot.item, lastMouseX, lastMouseY, {
+            hint: 'Click to Pick Up',
+            source: 'worldLoot',
+            lootRef: curHit.loot
+          });
+        } else {
+          hideTooltip();
+        }
+      }
+    }
 
     // 5. Interactable Hover Prompt (Shrine, Stairs, Portal, Chest, Waypoint)
     const inter = SOA.State.mouse && SOA.State.mouse.hoveredInteractable;
@@ -5251,6 +5350,7 @@
     refreshModal,
     showToast,
     showScreen,
+    hideTooltip,
     isPointerOverUI() {
       return pointerOverUI;
     }

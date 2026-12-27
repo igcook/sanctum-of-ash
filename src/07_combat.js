@@ -881,30 +881,101 @@
     return false;
   }
 
+  function clearActiveTooltip() {
+    if (SOA.UI && typeof SOA.UI.hideTooltip === 'function') {
+      SOA.UI.hideTooltip();
+    }
+  }
+
+  const VALID_WEAPON_SUBTYPES = ['sword', 'greatsword', 'axe', 'hammer', 'bow', 'crossbow', 'staff', 'wand'];
+  const VALID_OFFHAND_SUBTYPES = ['shield', 'tower_shield', 'quiver', 'focus'];
+
+  function inferWeaponSubtype(item, classId) {
+    if (!item) return null;
+    if (VALID_WEAPON_SUBTYPES.includes(item.subtype)) return item.subtype;
+    const raw = `${item.subtype || ''} ${item.name || ''} ${item.icon || ''}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    if (raw.includes('greatsword') || raw.includes('great sword') || raw.includes('claymore') || raw.includes('ashbringer')) return 'greatsword';
+    if (raw.includes('crossbow') || raw.includes('arbalest') || raw.includes('repeater') || raw.includes('xbow')) return 'crossbow';
+    if (raw.includes('wand') || raw.includes('scepter')) return 'wand';
+    if (raw.includes('staff') || raw.includes('stave')) return 'staff';
+    if (raw.includes('hammer') || raw.includes('maul') || raw.includes('mace')) return 'hammer';
+    if (raw.includes('axe') || raw.includes('hatchet') || raw.includes('cleaver')) return 'axe';
+    if (raw.includes('bow') || raw.includes('recurve')) return 'bow';
+    if (raw.includes('sword') || raw.includes('blade') || raw.includes('fang')) return 'sword';
+    const clsPref = SOA.CLASSES[classId] && SOA.CLASSES[classId].preferredWeapons && SOA.CLASSES[classId].preferredWeapons[0];
+    return VALID_WEAPON_SUBTYPES.includes(clsPref) ? clsPref : 'sword';
+  }
+
+  function inferOffhandSubtype(item, classId) {
+    if (!item) return null;
+    if (VALID_OFFHAND_SUBTYPES.includes(item.subtype)) return item.subtype;
+    const raw = `${item.subtype || ''} ${item.name || ''} ${item.icon || ''}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    if (raw.includes('tower shield') || raw.includes('tower_shield') || raw.includes('aegis') || raw.includes('bulwark') || raw.includes('pavise')) return 'tower_shield';
+    if (raw.includes('shield') || raw.includes('buckler') || raw.includes('kite')) return 'shield';
+    if (raw.includes('quiver') || raw.includes('arrow')) return 'quiver';
+    if (raw.includes('focus') || raw.includes('tome') || raw.includes('grimoire') || raw.includes('book') || raw.includes('orb')) return 'focus';
+    const clsPref = SOA.CLASSES[classId] && SOA.CLASSES[classId].preferredOffhand;
+    if (VALID_OFFHAND_SUBTYPES.includes(clsPref)) return clsPref;
+    if (classId === 'archer') return 'quiver';
+    if (classId === 'mage') return 'focus';
+    return 'shield';
+  }
+
+  function syncHeroEquipmentVisuals(player, emitEvent) {
+    if (!player) return;
+    if (!player.equipped) player.equipped = {};
+    const wep = player.equipped.weapon || null;
+    const off = player.equipped.offhand || null;
+    if (wep && !VALID_WEAPON_SUBTYPES.includes(wep.subtype)) {
+      wep.subtype = inferWeaponSubtype(wep, player.classId);
+    }
+    if (off && !VALID_OFFHAND_SUBTYPES.includes(off.subtype)) {
+      off.subtype = inferOffhandSubtype(off, player.classId);
+    }
+    player.weaponSubtype = wep ? wep.subtype : null;
+    player.offhandSubtype = off ? off.subtype : null;
+    if (emitEvent && SOA.Events && typeof SOA.Events.emit === 'function') {
+      SOA.Events.emit('equipment_changed', {
+        slot: 'all',
+        item: wep,
+        weapon: wep,
+        offhand: off
+      });
+    }
+  }
+
   function pickupLoot(dropIdOrObj) {
     const idx = resolveInvIndex(S.lootDrops, dropIdOrObj);
     if (idx === -1 || !S.player) return false;
     const d = S.lootDrops[idx];
+    const finishPickup = () => {
+      S.lootDrops.splice(idx, 1);
+      if (S.mouse && S.mouse.hoveredLoot === d) S.mouse.hoveredLoot = null;
+      if (S.player && S.player.interactTarget && (S.player.interactTarget === d || (d.id !== undefined && S.player.interactTarget.id === d.id))) {
+        S.player.interactTarget = null;
+      }
+      clearActiveTooltip();
+    };
     if (d.kind === 'gold') {
       S.player.gold += d.amount;
       S.player.statsSummary.goldEarned += d.amount;
       SOA.Audio.play('coin');
       spawnFloatingText(d.x, 1.5, d.z, `+${d.amount}g`, '#ffd857', 0.9);
-      S.lootDrops.splice(idx, 1);
+      finishPickup();
       return true;
     }
     if (d.kind === 'shards') {
       S.player.ashShards += d.amount;
       SOA.Audio.play('loot_drop');
       spawnFloatingText(d.x, 1.6, d.z, `+${d.amount} Shard`, '#c77dff', 1.0);
-      S.lootDrops.splice(idx, 1);
+      finishPickup();
       return true;
     }
     if (d.kind === 'potion') {
       if (addConsumableToBelt(d.subtype, 1)) {
         SOA.Audio.play('potion');
         spawnFloatingText(d.x, 1.6, d.z, `+1 ${d.label}`, '#6fffa0', 0.9);
-        S.lootDrops.splice(idx, 1);
+        finishPickup();
         SOA.Events.emit('ui_refresh');
         return true;
       }
@@ -916,7 +987,7 @@
         SOA.Audio.play('ui_click');
         const col = SOA.RARITY[d.item.rarity]?.color || '#ffffff';
         spawnFloatingText(d.x, 1.7, d.z, d.item.name, col, 0.95);
-        S.lootDrops.splice(idx, 1);
+        finishPickup();
         SOA.Events.emit('inventoryChanged');
         SOA.Events.emit('ui_refresh');
         return true;
@@ -1180,6 +1251,7 @@
       S.mode = 'dead';
       S.bossActive = null;
       syncBossAudioTheme(null);
+      clearActiveTooltip();
       SOA.Events.emit('player_dead');
     }
     return dmg;
@@ -1884,7 +1956,7 @@
 
     // Loot drop
     if (target.kind === 'item' || target.kind === 'gold' || target.kind === 'shards' || target.kind === 'potion') {
-      pickupLoot(target.id);
+      pickupLoot(target.id !== undefined ? target.id : target);
       return;
     }
 
@@ -2102,6 +2174,12 @@
     S.bossCameraScale = 1.0;
     syncBossAudioTheme(null);
     S.activeModal = null;
+    if (S.mouse) {
+      S.mouse.hoveredLoot = null;
+      S.mouse.hoveredInteractable = null;
+      S.mouse.hoveredEntity = null;
+    }
+    clearActiveTooltip();
     inputBuffer = null;
 
     if (S.player) {
@@ -2162,6 +2240,7 @@
 
   function resurrectInTown() {
     if (!S.player) return;
+    clearActiveTooltip();
     S.mode = 'playing';
     S.player.anim.state = 'idle';
     S.player.hp = S.player.maxHp;
@@ -2253,6 +2332,7 @@
     SOA.Items.computePlayerStats(S.player);
     S.player.hp = M.clamp(S.player.hp, 0, S.player.maxHp);
     S.player.mp = M.clamp(S.player.mp, 0, S.player.maxMp);
+    syncHeroEquipmentVisuals(S.player, false);
 
     playEquipSfx(slot);
     const rCol = (SOA.RARITY[item.rarity] && SOA.RARITY[item.rarity].color) || '#f2d99b';
@@ -2276,6 +2356,7 @@
     SOA.Items.computePlayerStats(S.player);
     S.player.hp = M.clamp(S.player.hp, 0, S.player.maxHp);
     S.player.mp = M.clamp(S.player.mp, 0, S.player.maxMp);
+    syncHeroEquipmentVisuals(S.player, false);
 
     playEquipSfx(slot);
     toast(`Unequipped ${item.name}`, '#d6cbb6');
@@ -3677,11 +3758,19 @@
     }
     if (S.mouse.hoveredEntity) return;
 
-    // Loot
+    // Loot (pick closest drop within responsive hover radius)
+    let bestLoot = null;
+    let bestLootD = 1.35;
     for (let i = 0; i < S.lootDrops.length; i++) {
       const l = S.lootDrops[i];
-      if (M.dist2D(wx, wz, l.x, l.z) <= 1.25) { S.mouse.hoveredLoot = l; return; }
+      if (!l) continue;
+      const d = M.dist2D(wx, wz, l.x, l.z);
+      if (d < bestLootD || (d === bestLootD && !bestLoot)) {
+        bestLootD = d;
+        bestLoot = l;
+      }
     }
+    if (bestLoot) { S.mouse.hoveredLoot = bestLoot; return; }
 
     // NPCs
     for (let i = 0; i < S.npcs.length; i++) {
@@ -3783,6 +3872,7 @@
       if (e.code === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        clearActiveTooltip();
         if (S.activeModal) {
           S.activeModal = null;
           S.paused = false;
@@ -3933,6 +4023,7 @@
       S.quests = data.quests || SOA.Items.getInitialQuests();
       S.stash = data.stash || [];
       SOA.Items.computePlayerStats(S.player);
+      syncHeroEquipmentVisuals(S.player, true);
       S.merchantStock = SOA.Items.generateMerchantStock(S.player.level, S.player.classId);
       S.mode = 'playing';
       S.paused = false;
@@ -4220,8 +4311,10 @@
   }
 
   function startNewGame(classId) {
+    clearActiveTooltip();
     floorCache = Object.create(null);
     S.player = createPlayer(classId || S.previewClass || 'warrior');
+    syncHeroEquipmentVisuals(S.player, true);
     S.unlockedFloors = [0, 1];
     S.quests = SOA.Items.getInitialQuests();
     S.stash = [];

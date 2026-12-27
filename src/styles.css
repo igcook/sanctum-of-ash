@@ -2169,39 +2169,113 @@ html, body {
 }
 
 /* ============================================================================
-   FLOATING DIABLO-STYLE TOOLTIP
+   FLOATING DIABLO-STYLE TOOLTIP (D2R Carved Obsidian-Stone & Gold Bevel)
+   Always strictly non-interactive so hover banners never block/flicker input.
    ============================================================================ */
-#soa-tooltip {
+#soa-tooltip,
+.item-tooltip {
   position: fixed;
-  z-index: 40;
-  pointer-events: none;
+  z-index: 60;
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: none !important;
+  animation: none !important;
   width: 280px;
   max-width: 90vw;
-  background: rgba(9, 8, 12, 0.96);
-  border: 2px solid var(--tt-border, #756245);
+  background-color: rgba(10, 8, 12, 0.97);
+  border: 2px solid var(--tt-border, #8f744c);
+  border-radius: 2px;
   box-shadow:
-    inset 0 0 22px rgba(0, 0, 0, 0.92),
-    0 0 0 1px #000,
-    0 12px 32px rgba(0, 0, 0, 0.92),
-    0 0 16px var(--tt-glow, transparent);
+    inset 0 1px 0 rgba(255, 228, 174, 0.22),
+    inset 0 0 0 1px rgba(185, 147, 76, 0.20),
+    inset 0 0 24px rgba(0, 0, 0, 0.94),
+    0 0 0 1px #050406,
+    0 0 0 2px rgba(138, 108, 62, 0.36),
+    0 0 0 3px rgba(0, 0, 0, 0.90),
+    0 14px 36px rgba(0, 0, 0, 0.95),
+    0 0 18px var(--tt-glow, transparent);
   padding: 0;
   overflow: hidden;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96);
+}
+
+#soa-tooltip *,
+#soa-tooltip::before,
+#soa-tooltip::after,
+.item-tooltip *,
+.item-tooltip::before,
+.item-tooltip::after {
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#soa-tooltip.hidden,
+.item-tooltip.hidden {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Carved inner gold-bronze double-border hairline frame */
+#soa-tooltip::before,
+.item-tooltip::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid color-mix(in srgb, var(--tt-border, #8f744c) 36%, rgba(208, 172, 106, 0.26));
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.12);
+  z-index: 2;
+}
+
+/* Top gold specular bevel glint */
+#soa-tooltip::after,
+.item-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--tt-border, #c9a468) 70%, #ffe6b0) 50%,
+    transparent 100%
+  );
+  opacity: 0.72;
+  z-index: 3;
 }
 
 .tt-header {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 11px;
-  background: linear-gradient(180deg, var(--tt-band, rgba(80, 65, 45, 0.35)), rgba(10, 8, 12, 0.95));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 10px;
+  padding: 10px 12px 9px;
+  background:
+    linear-gradient(180deg,
+      var(--tt-band, rgba(80, 65, 45, 0.34)) 0%,
+      rgba(14, 11, 16, 0.94) 85%,
+      rgba(10, 8, 12, 0.97) 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--tt-border, #8f744c) 42%, rgba(42, 34, 26, 0.85));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 178, 0.14),
+    0 1px 0 rgba(0, 0, 0, 0.85);
 }
 
 .tt-icon {
   width: 40px;
   height: 40px;
-  border: 1px solid var(--tt-border, #6e5c42);
-  background: #0b090e;
+  border: 1px solid color-mix(in srgb, var(--tt-border, #7c6646) 76%, #2a2016);
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--tt-glow, transparent) 55%, rgba(28, 22, 26, 0.75)), #070609 78%);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.92),
+    0 0 0 1px #050406;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2211,87 +2285,111 @@ html, body {
   width: 88%;
   height: 88%;
   object-fit: contain;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
 
 .tt-name {
   font-family: var(--font-display);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--tt-color, #ece2cc);
-  line-height: 1.15;
-  text-shadow: 0 1px 3px #000;
+  letter-spacing: 0.03em;
+  color: var(--tt-color, #f0e4ca);
+  line-height: 1.18;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 10px rgba(0, 0, 0, 0.92),
+    0 0 12px color-mix(in srgb, var(--tt-glow, transparent) 55%, transparent);
 }
 
 .tt-sub {
-  font-size: 10.5px;
-  color: var(--text-muted);
-  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #b4a68e;
+  margin-top: 3px;
+  text-shadow: 0 1px 2px #000;
 }
 
 .tt-body {
-  padding: 8px 11px 10px;
+  padding: 9px 12px 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
+  line-height: 1.32;
 }
 
 .tt-primary {
   font-family: var(--font-num);
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
-  color: #f5ebd6;
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  letter-spacing: 0.02em;
+  color: #f6ebd4;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(201, 164, 104, 0.16);
+  text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.85);
 }
 
 .tt-stat {
-  color: #96beff;
-  font-size: 11.5px;
+  color: #9ec2ff;
+  font-size: 11.8px;
+  line-height: 1.32;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.82);
 }
-.tt-stat-delta-up   { color: #4ce395; font-size: 11px; margin-left: 5px; font-weight: 700; }
-.tt-stat-delta-down { color: #ff6b61; font-size: 11px; margin-left: 5px; font-weight: 700; }
+.tt-stat-delta-up   { color: #6ed884; font-size: 11px; margin-left: 5px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.tt-stat-delta-down { color: #e86a61; font-size: 11px; margin-left: 5px; font-weight: 700; text-shadow: 0 1px 2px #000; }
 
 .tt-legendary {
-  margin-top: 4px;
-  padding: 5px 7px;
-  background: rgba(255, 123, 28, 0.12);
-  border-left: 2px solid #ff7b1c;
-  color: #ffae5c;
+  margin-top: 5px;
+  padding: 6px 8px;
+  background: linear-gradient(90deg, rgba(216, 92, 20, 0.16), rgba(24, 12, 8, 0.52));
+  border-left: 2px solid #e07224;
+  border-top: 1px solid rgba(216, 92, 20, 0.22);
+  border-bottom: 1px solid rgba(216, 92, 20, 0.18);
+  color: #f2aa66;
   font-size: 11.5px;
-  line-height: 1.35;
+  line-height: 1.38;
+  text-shadow: 0 1px 2px #000;
 }
 
 .tt-flavor {
   font-style: italic;
-  color: #9a8d77;
-  font-size: 10.5px;
-  margin-top: 3px;
+  color: #a89a82;
+  font-size: 10.6px;
+  line-height: 1.35;
+  margin-top: 4px;
+  text-shadow: 0 1px 2px #000;
 }
 
 .tt-compare-block {
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(185, 147, 76, 0.20);
   font-size: 11px;
 }
 .tt-compare-title {
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-dim);
+  color: #9c8f79;
   margin-bottom: 2px;
+  text-shadow: 0 1px 2px #000;
 }
 
 .tt-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 11px;
-  background: rgba(0, 0, 0, 0.55);
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 6px 12px;
+  background: linear-gradient(180deg, rgba(7, 5, 9, 0.88), rgba(4, 3, 6, 0.96));
+  border-top: 1px solid rgba(168, 134, 78, 0.26);
   font-size: 10.5px;
-  color: var(--text-muted);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #b8aa92;
+  text-shadow: 0 1px 2px #000;
 }
 
 /* ============================================================================
@@ -2777,30 +2875,42 @@ html, body {
   color: #efe4cc;
 }
 
-/* Heavy Obsidian-Iron Tooltips */
-#soa-tooltip {
-  background-color: #0b090d;
-  background-image: var(--tex-soot-leather);
-  background-size: 256px 256px;
-  border: 2px solid var(--tt-border, #5c4b37);
+/* Heavy Obsidian-Basalt / Gold-Beveled Tooltips */
+#soa-tooltip,
+.item-tooltip {
+  background-color: rgba(10, 8, 12, 0.97);
+  background-image:
+    linear-gradient(180deg, rgba(26, 20, 28, 0.36) 0%, rgba(10, 8, 12, 0.96) 28%, rgba(7, 6, 9, 0.98) 100%),
+    var(--tex-soot-leather);
+  background-size: 100% 100%, 256px 256px;
+  border: 2px solid var(--tt-border, #755f3e);
   box-shadow:
+    inset 0 1px 0 rgba(255, 228, 174, 0.24),
+    inset 0 0 0 1px rgba(185, 147, 76, 0.22),
     inset 0 0 26px rgba(0, 0, 0, 0.95),
     0 0 0 1px #060507,
-    0 14px 36px rgba(0, 0, 0, 0.96);
+    0 0 0 2px rgba(128, 98, 56, 0.36),
+    0 0 0 3px rgba(0, 0, 0, 0.92),
+    0 16px 40px rgba(0, 0, 0, 0.96),
+    0 0 20px var(--tt-glow, transparent);
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: none !important;
 }
 
-.tt-stat-delta-up   { color: #6eb86e; }
-.tt-stat-delta-down { color: #c9544c; }
+.tt-stat-delta-up   { color: #74c974; }
+.tt-stat-delta-down { color: #d65f56; }
 
 .tt-legendary {
-  background: rgba(216, 92, 20, 0.12);
-  border-left-color: #d85c14;
-  color: #d99558;
+  background: linear-gradient(90deg, rgba(216, 92, 20, 0.16), rgba(20, 10, 7, 0.56));
+  border-left-color: #d86518;
+  color: #eba25e;
 }
 
 .tt-footer {
-  background: rgba(5, 4, 7, 0.82);
-  border-top-color: #2e2620;
+  background: linear-gradient(180deg, rgba(6, 5, 8, 0.88), rgba(4, 3, 6, 0.96));
+  border-top-color: rgba(154, 122, 72, 0.28);
 }
 
 /* ============================================================================
@@ -2985,8 +3095,10 @@ html, body {
 }
 
 /* 5. Enhanced Stat-Delta Tooltip Comparison Block */
-#soa-tooltip {
+#soa-tooltip,
+.item-tooltip {
   width: 294px;
+  pointer-events: none !important;
 }
 
 .tt-compare-head {
@@ -3977,10 +4089,12 @@ html, body {
   gap: 5px;
   margin-top: 5px;
   padding: 3px 7px;
-  background: rgba(8, 6, 10, 0.62);
-  border-left: 2px solid rgba(168, 138, 82, 0.45);
+  background: rgba(8, 6, 10, 0.68);
+  border-left: 2px solid rgba(168, 138, 82, 0.50);
   font-size: 10.8px;
   line-height: 1.3;
+  pointer-events: none !important;
+  text-shadow: 0 1px 2px #000;
 }
 
 .tt-req-label {
